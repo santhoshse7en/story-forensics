@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"proof-slice","runtimeExecutable":"python3","runtimeArgs":["infra/pages/serve.py","data/_site_local","--port","8731","--quiet"],"port":8731}]}
