@@ -50,6 +50,12 @@ data_image_suffixes = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".svg"
 # Non-site files that must never be published (deployment.md 12.5; P1S-09 N-1). Matched case-insensitively.
 # A path fails if any directory in it is in dir_names, or its file name matches a glob in file_globs.
 # Any path component starting with "." (dotfile or dot-directory) also fails (check_site.py, no config needed).
-dir_names = ["test", "tests", "__tests__", "node_modules", "coverage"]
+# ui-preview/, tools/, *.py, *sidecar*, json_kinds: the dev-only UI preview sidecar (pilot Story DNA, failed QC; quotes
+# from the full overview can pass max_overview_chars) and its generator must never ship (06 P1S_UI_WORDING_REVIEW M7).
+# "*sidecar*" applies to every file name at any depth, data/ included (stricter than JSON-outside-data/).
+dir_names = ["test", "tests", "__tests__", "node_modules", "coverage", "ui-preview", "tools"]
 file_globs = ["*.test.*", "*.spec.*", "*.mjs", "readme*", "*.md", "changelog*", "package.json", "package-lock.json",
-              "*.map"]
+              "*.map", "*.py", "*sidecar*"]
+# Any .json file outside data/ whose top-level "kind" is listed here fails, whatever its name or directory
+# (web/tools/ui_preview_sidecar.py writes kind "ui-preview-sidecar" to a caller-chosen path).
+json_kinds = ["ui-preview-sidecar"]

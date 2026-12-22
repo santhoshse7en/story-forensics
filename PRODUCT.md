@@ -24,7 +24,9 @@ Both, at researcher grade (owner, 2026-12-22):
 
 Story Forensics investigates narrative similarity across the TMDB film catalogue. A visitor brings a film or a story
 text; the site finds films whose synopses describe similar stories and shows, with quoted source text, why they are
-similar and where they differ. Tagline: "Investigating the DNA of every story."
+similar and where they differ. Headline: "Find films that tell a similar story, and see the evidence." (Changed
+2026-12-22 by owner decision on 06's UI wording review, item M1: the earlier tagline claimed Story DNA, which is not
+published, and coverage of every story, which no build has.)
 
 ## What makes it different
 

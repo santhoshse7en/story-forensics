@@ -263,6 +263,80 @@ class NonSiteFilesTest(unittest.TestCase):
             self.assertEqual(check_site.non_site_reason(rel, CFG["deny"]), "", rel)
 
 
+class PreviewSidecarTest(unittest.TestCase):
+    """06 P1S_UI_WORDING_REVIEW M7: the dev-only UI preview sidecar (pilot Story DNA) must never be published."""
+
+    SIDECAR = json.dumps({"kind": "ui-preview-sidecar", "dna": {"1": {"premise": "x" * 900}}})
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def assembled(self, web: Path) -> tuple[Path, subprocess.CompletedProcess]:
+        out = self.tmp / "_site"
+        r = subprocess.run(["bash", str(HERE / "assemble.sh"), str(web), str(make_build(self.tmp / "b")), str(out),
+                            "--noindex"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return out, r
+
+    def test_assemble_skips_preview_and_tools(self):
+        web = make_web(self.tmp)
+        for rel in ["ui-preview/sidecar.json", "ui/ui-preview/sidecar.json", "tools/ui_preview_sidecar.py",
+                    "tools/helper.js", "js/build.py", "preview-sidecar.json", "UI-Preview/x.json"]:
+            (web / rel).parent.mkdir(parents=True, exist_ok=True)
+            (web / rel).write_text(self.SIDECAR)
+        out, r = self.assembled(web)
+        got = sorted(p.relative_to(out).as_posix() for p in out.rglob("*")
+                     if p.is_file() and not p.relative_to(out).as_posix().startswith("data/"))
+        self.assertEqual(got, ["app.js", "index.html", "robots.txt"])
+        self.assertIn("skip web/ui-preview/sidecar.json (dev-only preview or tooling dir)", r.stderr)
+        self.assertIn("skip web/tools/ui_preview_sidecar.py (dev-only preview or tooling dir)", r.stderr)
+        self.assertIn("skip web/js/build.py (python tooling)", r.stderr)
+        self.assertIn("skip web/preview-sidecar.json (dev-only preview sidecar)", r.stderr)
+        self.assertEqual(check_site.check(out, CFG, "test")[0], [])
+
+    def test_checker_fails_on_preview_paths(self):
+        out, _ = self.assembled(make_web(self.tmp))
+        bad = ["ui-preview/sidecar.json", "ui/UI-Preview/a.json", "tools/x.js", "web/tools/ui_preview_sidecar.py",
+               "x.py", "sidecar.json", "Preview.Sidecar.json.gz", "data/sidecar.json"]
+        for rel in bad:
+            (out / rel).parent.mkdir(parents=True, exist_ok=True)
+            (out / rel).write_text("{}")
+        errors, _ = check_site.check(out, CFG, "test")
+        for rel in bad:
+            self.assertTrue(any(e.startswith("non-site file") and e.endswith(f": {rel}") for e in errors), rel)
+
+    def test_checker_fails_on_renamed_sidecar_by_kind(self):
+        out, _ = self.assembled(make_web(self.tmp))
+        (out / "story.json").write_text(self.SIDECAR)
+        (out / "js").mkdir(exist_ok=True)
+        (out / "js" / "d.json.gz").write_bytes(gzip.compress(self.SIDECAR.encode()))
+        (out / "other.json").write_text(json.dumps({"kind": "site-config"}))
+        (out / "broken.json").write_text("{not json")
+        (out / "list.json").write_text("[1, 2]")
+        errors, _ = check_site.check(out, CFG, "test")
+        kind_errors = sorted(e for e in errors if e.startswith("dev-only JSON"))
+        self.assertEqual(kind_errors, ["dev-only JSON (kind 'ui-preview-sidecar'; 06 M7): js/d.json.gz",
+                                       "dev-only JSON (kind 'ui-preview-sidecar'; 06 M7): story.json"])
+
+    def test_preview_rules_allow_site_paths(self):
+        for rel in ["ui/data.js", "ui/views/compare.js", "js/engine/tooltip.js", "toolsbar.css", "preview.js",
+                    "data/v1/films/011.0123456789abcdef.json.gz"]:
+            self.assertEqual(check_site.non_site_reason(rel, CFG["deny"]), "", rel)
+
+    def test_real_web_dir_ships_no_preview(self):
+        web = ROOT / "web"
+        if not (web / "index.html").is_file():
+            self.skipTest("no web/index.html")
+        out, _ = self.assembled(web)
+        self.assertFalse((out / "tools").exists())
+        self.assertFalse((out / "ui-preview").exists())
+        self.assertEqual([p for p in out.rglob("*.py")], [])
+        self.assertEqual([p for p in out.rglob("*") if "sidecar" in p.name.lower()], [])
+
+
 class PosterAndCspTest(unittest.TestCase):
     """Owner decision 2026-12-22: posters hot-linked from image.tmdb.org, never rehosted."""
 

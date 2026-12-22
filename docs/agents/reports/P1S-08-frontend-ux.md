@@ -470,3 +470,65 @@ them). `?preview` with a real sidecar. Real poster rendering (blocked on this ne
 `web/js/app.js`, `web/style.css`.
 
 Completed: tasks 1-4. Pending: none from this list. Blocked: none.
+
+## Fix 5 (2026-12-22): wording (06 review)
+
+Source: `docs/research/evidence/P1S_UI_WORDING_REVIEW.md` (06, line numbers at c74eb25). Owner decision on M1 relayed
+by 00: use 06's headline everywhere, keep the test-build line under the H1, update `PRODUCT.md`.
+
+| Item | File(s) | Done | Note |
+|---|---|---|---|
+| M1 headline | `web/ui/copy.js` (`HEADLINE`, `C.tagline`), `web/ui/views/home.js` (H1), `web/index.html` (`<title>`), `web/ui/views/read.js` (About lede via `C.tagline`), `web/ui/app.js` (title via `C.tagline`, unchanged), `PRODUCT.md` | Done | "Find films that tell a similar story, and see the evidence." One constant; the static `<title>` repeats it and a test fails if they differ. Old tagline absent (test). `PRODUCT.md` line notes the change and reason. Hero H1 size lowered from `--fs-84`/12ch to `--fs-64`/17ch so the longer line keeps the console in the first screen. |
+| M1 status line | `copy.js` (`testBuildStatus`), `home.js` | Done | Directly under the H1, count from `manifest.counts.published_films`, test builds only (`!m.public`). Replaces the old `hero-sample` line below the console. |
+| M2 | `web/ui/casebook.js` | Done | All five `kind: "Remake (Wikidata)"`; fact sentences unchanged. |
+| M3 | `copy.js` (Story mode get/limit), `read.js`, `views/investigate.js` | Done | 06's texts. No rarest-words claim remains; engine unchanged. |
+| M4 | `home.js` principles | Done | 06's texts; heading "Tropes are named (planned)". |
+| M5 | `home.js` casebook lede | Done | 06's text. |
+| M6 | `copy.js` (`relationNone`, `relationNoneBody`), `views/compare.js` | Done | "Not checked" + 06's explanation. |
+| M7 | `infra/pages/*` | Not mine | Release gate, owned by 10/07. |
+| S1 | `copy.js` (`relationNote`), `compare.js` | Done | Note added under the kind; card not moved. |
+| S2 | `casebook.js` | Done | "same director" dropped (kind is "Remake (Wikidata)" for all; director is in the facts table). |
+| S3 | `home.js` specimen caption | Done | 06's text. |
+| S4 | `copy.js` (`sharedCount`), `compare.js` | Done | "First 30 shared words" when the 30 cap is hit. |
+| S5 | `copy.js` `compareScope` | Done | |
+| S6 | `copy.js` `inData` | Done | |
+| S7 | `copy.js` `differBody` | Done | |
+| S8 | `copy.js` `comparable` | Done | "Stated in both, not matched". |
+| S9 | `copy.js` (mode 1 get, `resultsSummary`) | Done | |
+| S10 | `home.js` hero lede | Done | |
+| S11 | `investigate.js` header | Done | |
+| S12 | `copy.js` LABELS (Structural similarity) | Done | |
+| S13 | `read.js` facts section | Done | Reworded to avoid nested brackets: "remake links recorded in Wikidata as P144 "based on" or P4969 "derivative work"". |
+| S14 | `home.js` limits, `read.js` limits | Done | Count from `manifest.counts.published_films`. |
+| S15 | `film.js`, `investigate.js`, `web/styles/components.css` | Done | New `.chip-status` (dashed, plain); no longer `chip-label`. |
+| S16 | `components.js` | Already done | Committed in ef05c71 (Fix 4). Not re-checked here beyond the smoke. |
+| S17 | `read.js` | Done | "will be rejected by code". |
+
+**Tests (Measured).**
+- `node web/test/run.mjs` -> `862 passed, 0 failed`.
+- `node --test web/ui/test/ui.test.mjs` -> `tests 14, pass 14, fail 0` (7 before, 7 new: M1 headline + old tagline
+  absent + `<title>` sync, M1 status line, M2 no "official" anywhere + all kinds, M3 no rarest-words claim, M4/M5,
+  M6 "Not checked" present and "None recorded" absent, S-items: no hard-coded "5,000 films", "will be rejected",
+  "Not assessed" not `chip-label`, retired phrases absent, `sharedCount`).
+- Note: `node --test web/ui/test/` (directory form, as in the file header) fails on Node 24.13.1 with
+  MODULE_NOT_FOUND before any test runs; pass the file path instead. Unrelated to this change.
+
+**Smoke (Measured).** `infra/pages/assemble.sh web data/site/2026-12-15-8150f71e-s5000 data/_site_local_08 --noindex`
+(5,164 files; `check_site.py`: 0 errors, 0 warnings), `serve.py --port 8751`, headless Chrome over CDP
+(`tests/e2e/cdp.mjs`). Home: new H1 and `<title>`, status line "Test build: 5,000 films. Story DNA is not published
+yet. ...", casebook 5x "Remake (Wikidata)", "It holds a sample of 5,000 films". `#/compare/10775/1422`: relation
+note shown. `#/compare/578/9360`: "Not checked" + body. Methodology: "All three modes run the same search", "will be
+rejected by code", count from manifest. Investigate (story mode): "Struck words appear in no synopsis of this
+build."; "Not assessed" chip class `chip chip-status` (also on `#/film/578`). No "30 rarest", "every story", "DNA of",
+"None recorded" on any page; one "official" is TMDB synopsis text (Jaws), not UI copy. No page exceptions. Mobile
+emulation 390 px: no horizontal overflow, H1 105 px tall. Server stopped; `data/_site_local_08` removed.
+
+**Not checked.** Other browsers; screen readers; the hero at widths between 390 and 1440 px other than by CSS
+reasoning. M7 remains open with 10/07.
+
+**Files changed (Fix 5).** `web/ui/copy.js`, `web/ui/casebook.js`, `web/ui/views/home.js`, `web/ui/views/read.js`,
+`web/ui/views/compare.js`, `web/ui/views/investigate.js`, `web/ui/views/film.js`, `web/index.html`,
+`web/styles/components.css`, `web/styles/pages.css`, `web/ui/test/ui.test.mjs`, `PRODUCT.md` (one line, on 00's
+instruction), this report. No commits.
+
+Completed: M1-M6, S1-S15, S17. Pending: none. Blocked: none. Not mine: M7 (10/07).

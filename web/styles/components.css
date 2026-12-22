@@ -181,6 +181,7 @@ mark.ev.nested.lit { background: rgba(188, 157, 95, 0.5); }
 }
 .chip svg { width: 0.85rem; height: 0.85rem; }
 .chip-label { font-family: var(--font-slug); text-transform: uppercase; letter-spacing: 0.05em; border-radius: var(--r-1); color: var(--ivory); background: var(--desk-2); }
+.chip-status { border-style: dashed; color: var(--ivory-2); }
 .chip-how { color: var(--teal-text); border-color: rgba(147, 179, 187, 0.35); }
 .chip-pilot { color: var(--teal-text); border-color: rgba(147, 179, 187, 0.4); font-family: var(--font-slug); text-transform: uppercase; letter-spacing: 0.05em; border-radius: var(--r-1); }
 button.chip { cursor: pointer; }

@@ -1,23 +1,29 @@
 // Every UI string of the presentation layer, in one file for 06's wording review (frontend.md 4.2).
 // The banned list is the engine's (web/js/strings.js); web/test checks both files.
 
+// The home headline, in one place (06 review M1; owner decision 2026-12-22). The H1 (home.js), the page title
+// (app.js) and the About lede (read.js) all read it. web/index.html repeats it in its static <title>;
+// web/ui/test/ui.test.mjs fails if the two differ.
+export const HEADLINE = { lead: "Find films that tell a similar story, and see the ", em: "evidence", tail: "." };
+
 export const C = {
   brand: "Story Forensics",
-  tagline: "Investigating the DNA of every story.",
+  tagline: HEADLINE.lead + HEADLINE.em + HEADLINE.tail,
   nav: { home: "Home", investigate: "Investigate", explore: "Explore cinema", method: "Methodology", about: "About", cta: "Investigate a story", menu: "Menu" },
 
+  testBuildStatus: (n) => `Test build: ${n.toLocaleString("en")} films. Story DNA is not published yet. Results are based on shared words and similar synopses.`,
   testBuild: (n) => `Test build: ${n.toLocaleString("en")} films, a sample of the catalogue. Results are computed among these films only.`,
 
   modes: [
     { id: "synopsis", n: "1", label: "Synopsis", slug: "SYNOPSIS INVESTIGATION",
       bring: "A short summary of a story, a few sentences.",
-      get: "Films whose synopses share its distinctive words, each with the matched words lined.",
+      get: "Films whose synopses share its rarer words, each with the matched words lined.",
       limit: "Keyword search covers English text only.",
       placeholder: "A man with short-term memory loss hunts the people who killed his wife, using notes and tattoos to keep track of what he learns…" },
     { id: "story", n: "2", label: "Story", slug: "STORY INVESTIGATION",
       bring: "A longer telling: characters, what happens, how it ends.",
-      get: "The same search, using the 30 rarest words of your text so common words do not drown the signal.",
-      limit: "Long texts are reduced to their rarest words. Story DNA is not extracted from your text in the browser.",
+      get: "The same keyword search, over a longer text. Longer texts share words with more films, so check the matched words.",
+      limit: "Story DNA is not extracted from your text in the browser. Only shared words are compared.",
       placeholder: "Write the story in your own words. Name the main characters, what they want, what stands in their way, the turns, and the ending if you know it…" },
     { id: "scene", n: "3", label: "Scene", slug: "SCENE INVESTIGATION",
       bring: "One scene or situation: who is there, what happens.",
@@ -40,7 +46,7 @@ export const C = {
   tooFewWords: "Your text has no searchable words yet. Use words of three or more letters; very common words are ignored.",
   noResults: "No synopsis in this build shares these words. That does not mean no similar film exists: keyword search only finds shared words.",
   resultsSummary: (shown, total, kept) =>
-    `${total.toLocaleString("en")} ${total === 1 ? "film shares" : "films share"} at least one word with your text. Showing the ${shown} with the most distinctive overlap, from ${kept} index words.`,
+    `${total.toLocaleString("en")} ${total === 1 ? "film shares" : "films share"} at least one word with your text. Showing the ${shown} that share the rarest words, from ${kept} index words.`,
   rankExplain: "Ranked by keyword overlap (BM25). The rank orders the list; it is not a similarity percentage.",
   matched: "Matched words",
   matchedNote: "Shared words, not evidence of similarity.",
@@ -88,11 +94,11 @@ export const C = {
 
   // Compare
   compareHead: "Comparison",
-  compareScope: (date) => `Based on the TMDB synopses (snapshot ${date}), at premise level.`,
+  compareScope: (date) => `Based on the TMDB synopses (snapshot ${date}). Synopses are short and mostly describe the premise.`,
   labelHead: "Classification",
   labelNotAssessed: "Not assessed",
   labelWhy: "A label needs a reviewed Story DNA comparison. This build has none, so no label is given. That is not a finding that the films are different.",
-  inData: "How the two films are connected in the data",
+  inData: "Where each film appears in the other's similar-films list",
   rankIn: (a, r, b) => `${b} is number ${r} among the films listed as similar to ${a}.`,
   notInList: (a, b) => `${b} is not among the 50 films listed as similar to ${a}.`,
   linedHead: "The synopses, lined",
@@ -100,13 +106,18 @@ export const C = {
   noShared: "The two synopses share no index words.",
   dnaSideHead: "Story elements side by side",
   dnaSideExplain: "Elements extracted from each synopsis. A row is comparable only when both synopses state it. A missing element is not a difference.",
-  comparable: "Both state this",
+  comparable: "Stated in both, not matched",
   notComparable: "Cannot be compared",
   factsHead: "Documented facts",
   factsNote: "From TMDB records. Facts, not interpretation.",
   readingNote: "Model's reading, not a quote",
   differHead: "Where they differ",
-  differBody: "Story differences need a reviewed Story DNA comparison, which this build does not include. Only the documented facts above differ for certain.",
+  differBody: "Story differences need a reviewed Story DNA comparison, which this build does not include. Only the documented facts above can be compared for certain.",
+  relationHead: "Documented relation",
+  relationNote: "A recorded fact about the films' history, from Wikidata. It is not a finding from the synopses.",
+  relationNone: "Not checked",
+  relationNoneBody: "This build checks documented links for five listed remakes only. No record was looked up for this pair. Text similarity does not indicate influence.",
+  sharedCount: (n, capped) => capped ? `First ${n} shared words` : `${n} shared ${n === 1 ? "word" : "words"}`,
   sceneRow: "Scene-level verification cannot be performed: no scene text is available.",
   provenance: "Provenance",
   pickSecond: "Choose a film to compare with",
@@ -143,7 +154,7 @@ export const C = {
 export const LABELS = [
   ["Strong narrative similarity", "Several distinctive story elements match, quoted from both synopses, beyond shared tropes."],
   ["Possible creative influence", "Strong similarity plus a documented external link, such as a credited remake or a cited statement. Never from text alone."],
-  ["Structural similarity", "The stories are built the same way (roles, turns, arc) while their surface details differ."],
+  ["Structural similarity", "The stories are built the same way (roles, turns, arc) while their surface details differ. Needs plot text that gives the order of events. TMDB synopses do not, so this build cannot issue it."],
   ["Shared cinematic trope", "The overlap is a common device found in many films, such as revenge or a heist crew."],
   ["Scene resemblance", "A specific situation matches. Needs real scene text, which the catalogue does not have."],
   ["Superficial resemblance", "Shared words or setting, without matching story elements."],

@@ -356,3 +356,72 @@ Nothing new.
   `assemble.sh`, or it is skipped (printed to stderr). Site modules must stay `.js`; `.mjs` is treated as tooling.
   Do not name shipped directories `test`/`tests`.
 - 09: use `python3 infra/pages/serve.py <_site>` instead of `python3 -m http.server` in acceptance runs.
+
+## Addendum 3 (2026-12-22): 06 M7, keep the UI preview sidecar off the site
+
+Objective: enforce `copy.js`'s promise that pilot Story DNA "will not appear on the public site". The dev-only
+sidecar (`web/tools/ui_preview_sidecar.py` writes it; `web/ui/data.js` fetches `ui-preview/sidecar.json` only with
+`?preview`) holds pilot Story DNA that failed QC, and its quotes come from the full overview, so they can pass the
+600-character cap. Before this change `assemble.sh` copied any `*.json` in `web/`, and `check_site.py` had no rule.
+
+Files inspected: `docs/research/evidence/P1S_UI_WORDING_REVIEW.md` (M7), `docs/decisions/0004-ui-identity-posters-fonts.md`,
+`web/tools/ui_preview_sidecar.py` (output path is caller-chosen; writes `"kind": "ui-preview-sidecar"`), `web/ui/data.js`.
+
+### Rule (config/site.toml [deny])
+
+- `dir_names` += `ui-preview`, `tools`: any path with such a directory at any depth fails.
+- `file_globs` += `*.py`, `*sidecar*`: any file name containing "sidecar", any type, any depth, **data/ included**.
+  This is stricter than "JSON outside data/ named sidecar". 07's export has no such names (Measured: 0 hits below).
+- New `json_kinds = ["ui-preview-sidecar"]`: any `.json`/`.json.gz` outside `data/` whose top-level `kind` is listed
+  fails, whatever its name or directory. This catches a renamed sidecar. Unparsable files are left to other checks.
+- `assemble.sh` skips `*/ui-preview/*`, `*/tools/*`, `*.py` and `*sidecar*` names, with the reason printed.
+
+### Files modified
+
+`infra/pages/assemble.sh`, `infra/pages/check_site.py` (`dev_json_kind`), `infra/pages/test_check_site.py`
+(class `PreviewSidecarTest`, 5 tests), `config/site.toml`, `docs/architecture/deployment.md` §12.5 (new row).
+
+### Evidence (Measured)
+
+```
+$ python3 -m unittest discover -s infra/pages -p 'test_*.py'
+Ran 41 tests in 12.468s
+OK                                  # 36 before + 5 new
+$ bash infra/pages/assemble.sh web data/site/2026-12-15-8150f71e-s5000 <scratch>/m7_site --noindex
+skip web/tools/ui_preview_sidecar.py (dev-only preview or tooling dir)
+web: 42 files copied, 3 skipped
+assembled ...: 5164 files, 22092 KiB on disk
+$ python3 infra/pages/check_site.py <scratch>/m7_site --config config/site.toml --mode test
+"ok": true, files 5164, bytes 4,762,628, errors [], warnings []          # exit 0
+$ find <site> -iname '*sidecar*' -o -name '*.py' -o -type d \( -name tools -o -name ui-preview \) | wc -l
+0
+# Negative: same tree plus ui-preview/sidecar.json and a copy renamed to renamed.json ({"kind":"ui-preview-sidecar"})
+exit 1: "dev-only JSON (kind 'ui-preview-sidecar'; 06 M7): renamed.json",
+        "non-site file (under ui-preview/): ui-preview/sidecar.json",
+        "dev-only JSON (kind 'ui-preview-sidecar'; 06 M7): ui-preview/sidecar.json"
+```
+
+Tests cover: assembly skips `ui-preview/` (top level and nested, any case), `tools/`, `*.py`, `*sidecar*`; the checker
+flags each such path (including `data/sidecar.json` and `.json.gz`); a renamed sidecar is caught by `kind` (plain and
+gzip) while other `kind` values, broken JSON and JSON arrays are not; `ui/data.js`, `tooltip.js`, `toolsbar.css`,
+`preview.js` are allowed; the real `web/` ships no `tools/`, `ui-preview/`, `*.py` or sidecar file.
+
+Not checked: the negative run used a hand-made sidecar, not the generator's output. `ui_preview_sidecar.py` could not
+open the source DB from this worktree (`DB = REPO.parent / "cinematic-universe/..."` resolves under `.claude/worktrees/`,
+"unable to open database file"); it is 08's file. The checker does not look inside JS for inline Story DNA; a
+sidecar inlined into a `.js` file would not be caught.
+
+### Completed
+1. M7 gate in `assemble.sh` and `check_site.py`, rule in `config/site.toml`, 5 tests, deployment.md §12.5 row.
+2. Real proof-slice tree re-assembled and checked: ok true.
+
+### Pending
+- 06: re-check M7 against this rule and close it, or name a gap.
+
+### Blocked
+Nothing.
+
+### Dependencies
+- 08: do not name a shipped directory `tools` or `ui-preview`, or a shipped file `*sidecar*`; they are dropped and fail
+  the gate. Keep the sidecar `kind` as `ui-preview-sidecar` (the gate keys on it). Optional: make the generator's DB
+  path work from a worktree.

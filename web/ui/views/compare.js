@@ -62,7 +62,7 @@ function linedPages(fa, fb, xa, xb, headA, headB) {
     return s;
   };
   const sec = h("section", { class: "cmp-sec", "aria-labelledby": "lined-h" },
-    h("div", { class: "sec-row" }, h("h2", { class: "h3", id: "lined-h" }, C.linedHead), h("span", { class: "small faint num" }, `${terms.size} shared ${terms.size === 1 ? "word" : "words"}`)),
+    h("div", { class: "sec-row" }, h("h2", { class: "h3", id: "lined-h" }, C.linedHead), h("span", { class: "small faint num" }, C.sharedCount(terms.size, terms.size >= 30))),
     h("p", { class: "small muted measure" }, C.linedExplain),
     terms.size ? h("div", { class: "cmp-keys" }, evKeys(terms)) : note(C.noShared),
     h("div", { class: "pages" }, page(fa, xa, headA), page(fb, xb, headB)));
@@ -85,10 +85,10 @@ function twoFilms(A, B, fa, fb, m, dA, dB) {
     h("p", { class: "small muted" }, C.labelWhy),
     h("a", { class: "small", href: "#/methodology#labels" }, "What the labels mean"));
   const relation = h("div", { class: "verdict-card" },
-    h("p", { class: "field-label" }, "Documented relation"),
-    rel ? [h("p", { class: "verdict-label" }, rel.kind), h("p", { class: "small muted" }, rel.fact),
+    h("p", { class: "field-label" }, C.relationHead),
+    rel ? [h("p", { class: "verdict-label" }, rel.kind), h("p", { class: "small muted" }, C.relationNote), h("p", { class: "small muted" }, rel.fact),
       h("p", { class: "tiny faint" }, "Sources: Wikidata ", rel.refs.map((q, i) => [i ? ", " : "", h("a", { href: wikidataUrl(q), rel: "noopener noreferrer", target: "_blank" }, q)]), ". Listed in the project's set of documented remakes.")]
-      : [h("p", { class: "verdict-label" }, "None recorded"), h("p", { class: "small muted" }, "No documented link between these films is recorded here. Text similarity does not indicate influence.")]);
+      : [h("p", { class: "verdict-label" }, C.relationNone), h("p", { class: "small muted" }, C.relationNoneBody)]);
   const data = h("div", { class: "verdict-card" },
     h("p", { class: "field-label" }, C.inData),
     h("p", { class: "small" }, inA ? C.rankIn(ty(fa), inA.rank, ty(fb)) : C.notInList(ty(fa), ty(fb))),

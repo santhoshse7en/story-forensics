@@ -29,12 +29,16 @@ skip_reason() {
   # Excluded directories anywhere in the path; dot-directories and dotfiles at any depth.
   case "/$rel/" in
     */test/*|*/tests/*|*/__tests__/*|*/node_modules/*|*/coverage/*) echo "test or tooling dir"; return ;;
+    # Dev-only UI preview (pilot Story DNA failed QC; quotes can pass the 600-char cap) and build scripts (M7).
+    */ui-preview/*|*/tools/*) echo "dev-only preview or tooling dir"; return ;;
     */.*) echo "dotfile or dot-directory"; return ;;
   esac
   # Excluded file names (tests, docs, tooling).
   case "$lower" in
     *.test.*|*.spec.*) echo "test file"; return ;;
     *.mjs) echo ".mjs (test/tooling script; site modules are .js)"; return ;;
+    *.py) echo "python tooling"; return ;;
+    *sidecar*) echo "dev-only preview sidecar"; return ;;
     readme*|*.md|changelog*|package.json|package-lock.json|*.map) echo "docs or tooling"; return ;;
   esac
   # Include list: types the page serves. Fonts and their OFL licence texts (.txt) included.

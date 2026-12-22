@@ -122,8 +122,13 @@ identical, 11239→4380 near-identical 0.973); 02 tags them in pairs.csv. Next: 
 UI merged (owner request): `ui-design` fast-forwarded into `p1-proof-slice` at c74eb25. web/index.html is the new UI;
 engine unchanged. 00 checked: check_site ok on the clean build `2026-12-15-8150f71e-s5000` (passes with 0 errors);
 UI tests pass; 3 old-page tests in web/test fail (08 replacing them); console empty; scene limits stated; no
-Story DNA on the site (dev sidecar only). ADR 0004 is Proposed, awaiting 00 review. In progress: 08 test
-cleanup + API completeness, 06 wording review (headline "DNA of every story", casebook labels), 09 re-run on new UI.
+Story DNA on the site (dev sidecar only). ADR 0004 is Proposed, awaiting 00 review. 08 integration done (ef05c71; web
+tests 862 pass, re-run by 00). 06 wording review: 7 must-fix, 17 should-fix
+(`docs/research/evidence/P1S_UI_WORDING_REVIEW.md`). Owner decision (2026-12-22): headline becomes "Find films that
+tell a similar story, and see the evidence." Done: 08 applied M1-M6, S1-S15, S17 (ui tests
+14 pass, web 862; re-run by 00; new headline seen in the built-in browser, console empty); 10 blocks the dev Story DNA
+sidecar from assembly and check_site (41 tests; re-run by 00). 06 to re-review changed strings before any deploy.
+In progress: 09 re-run on the new UI. The UI design session has ended; 08 maintains web/ui/ on this branch.
 Earlier plan:
 Owner asked to adopt the UI session's design (branch `ui-design`, uncommitted: web/ui/, web/styles/, web/fonts/ OFL;
 uses 08's worker unchanged). Plan sent: after 08's fixes, commit; UI session rebases; posters from `p` (drop sidecar);

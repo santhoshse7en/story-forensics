@@ -1,7 +1,7 @@
 // Home: a cinema research publication front page with a working investigation input.
 
 import { h, icon } from "../dom.js";
-import { C, LABELS } from "../copy.js";
+import { C, LABELS, HEADLINE } from "../copy.js";
 import { filmRecord, manifest } from "../data.js";
 import { poster, sheet, evKeys } from "../components.js";
 import { sharedTerms, linedText, linkEvidence, drawMarginRules } from "../lining.js";
@@ -84,7 +84,7 @@ function heroSpecimen() {
       h("div", { class: "specimen-posters" }, poster(fa, "xs"), poster(fb, "xs")),
       h("div", {},
         h("p", { class: "small" }, h("span", { class: "italic" }, fa.t), ` (${fa.y}) and `, h("span", { class: "italic" }, fb.t), ` (${fb.y}). `,
-          `Numbered rules mark the ${terms.size} words both synopses use. Shared words are not evidence; the comparison shows what is.`),
+          `Numbered rules mark the first ${terms.size} words both synopses use. Shared words are not evidence of similarity. The full comparison adds the documented facts and what cannot be compared.`),
         h("a", { class: "specimen-link small", href: `#/compare/${fa.id}/${fb.id}` }, "Open the full comparison", icon("arrow"))));
     const keys = h("div", { class: "specimen-keys" }, evKeys(terms));
     loading.replaceWith(h("div", { class: "specimen-pages" }, page(fa, "A"), page(fb, "B")), keys, cap);
@@ -130,7 +130,7 @@ function casebook() {
     h("div", { class: "wrap" },
       h("div", { class: "sec-head" },
         h("h2", { class: "h2", id: "cases" }, "From the ", h("em", {}, "casebook")),
-        h("p", { class: "lede" }, "Five documented remakes from the research set. Each page shows what the two synopses support, what they do not, and the sourced fact that links them."))),
+        h("p", { class: "lede" }, "Five remakes recorded in Wikidata. Each page lines the two synopses word by word, lists the documented facts, cites the record that links them, and states what cannot be compared."))),
     h("div", { class: "casebook-rail" }, h("div", { class: "wrap" }, list)));
 }
 
@@ -161,8 +161,8 @@ function principles() {
         h("p", { class: "lede" }, "Two stories can share a shape because they share a source, a genre, or simply a good idea. The site shows what the text supports and stops there.")),
       h("ul", { class: "principles-list" },
         [["Quoted, both sides", "Every similarity cites the words of both synopses, with the source and snapshot date."],
-          ["Differences, too", "Each comparison says where the films differ. A detail missing from a synopsis is never counted as a difference."],
-          ["Tropes are named", "Common devices such as revenge or amnesia are marked as tropes, apart from distinctive matches."],
+          ["Differences, too", "Each comparison has a 'Where they differ' section. Until Story DNA passes review it lists documented facts only. A detail missing from a synopsis is never counted as a difference."],
+          ["Tropes are named (planned)", "When labels are issued, common devices such as revenge or amnesia will be marked as tropes, apart from distinctive matches. This build marks no tropes."],
           ["Facts apart from readings", "Documented facts come from records. Model interpretations are marked as readings, not quotes."],
           ["No scores", "No percentages or gauges. Results are ranked, and the rank is never presented as a probability."]]
           .map(([t, b]) => h("li", {}, h("h3", { class: "h4" }, t), h("p", { class: "muted small" }, b))))),
@@ -172,11 +172,13 @@ function principles() {
 }
 
 function limits() {
+  const count = h("span", { class: "num" }, "a sample of");
+  manifest().then((m) => { count.textContent = `a sample of ${(m.counts.published_films || 0).toLocaleString("en")}`; }).catch(() => {});
   return h("section", { class: "sec wrap", "aria-labelledby": "limits" },
     h("div", { class: "limits" },
       h("h2", { class: "h3", id: "limits" }, "What this build cannot do yet"),
       h("ul", { class: "limits-list small muted" },
-        h("li", {}, "It holds a sample of 5,000 films, not the full catalogue of 1.29 million."),
+        h("li", {}, "It holds ", count, " films, not the full catalogue of 1.29 million."),
         h("li", {}, "Keyword search reads English only. Search by meaning in other languages needs an optional large download, not yet offered."),
         h("li", {}, "Synopses are short (published up to 600 characters) and rarely describe the ending."),
         h("li", {}, "There is no scene text in the data, so scenes cannot be verified."),
@@ -186,16 +188,16 @@ function limits() {
 
 export default function home() {
   const consoleUi = modeConsole({ onSubmit: ({ mode, q }) => go("/investigate", { mode, q, run: "1" }) });
-  const sample = h("p", { class: "hero-sample small faint" });
-  manifest().then((m) => { if (!m.public) sample.textContent = C.testBuild(m.counts.published_films || 0); }).catch(() => {});
+  const status = h("p", { class: "hero-status small faint", id: "hero-status" });
+  manifest().then((m) => { if (!m.public) status.textContent = C.testBuildStatus(m.counts.published_films || 0); }).catch(() => {});
   const el = h("div", { class: "home" },
     h("section", { class: "hero wrap", "aria-labelledby": "home-h1" },
       h("div", { class: "hero-copy" },
-        h("h1", { class: "h1 hero-title", id: "home-h1" }, "Investigating the ", h("em", {}, "DNA"), " of every story."),
-        h("p", { class: "lede" }, "Bring a synopsis, a story or a scene. Story Forensics finds films that tell something similar",
+        h("h1", { class: "h1 hero-title", id: "home-h1" }, HEADLINE.lead, h("em", {}, HEADLINE.em), HEADLINE.tail),
+        status,
+        h("p", { class: "lede" }, "Bring a synopsis, a story or a scene. Story Forensics finds films whose synopses describe something similar",
           h("span", { class: "lede-more" }, ", and lines up the evidence the way a script supervisor lines a script: numbered, quoted from both sides, with the limits stated"), "."),
-        consoleUi.form,
-        sample),
+        consoleUi.form),
       heroSpecimen()),
     callSheet(),
     casebook(),

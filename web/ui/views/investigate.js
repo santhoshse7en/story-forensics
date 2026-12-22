@@ -56,7 +56,7 @@ export default function investigate({ params }) {
         miss ? h("span", { class: "visually-hidden" }, " (in no synopsis)") : null));
     }
     read.append(h("p", { class: "small muted num" }, C.words(words.length)), list);
-    if (res && used && words.some((w) => !used.has(w))) read.append(h("p", { class: "tiny faint" }, "Struck words appear in no synopsis of this build, or were dropped as too common in a long text."));
+    if (res && used && words.some((w) => !used.has(w))) read.append(h("p", { class: "tiny faint" }, "Struck words appear in no synopsis of this build."));
     read.append(note(C.dnaNotInBrowser));
   }
 
@@ -181,7 +181,7 @@ export default function investigate({ params }) {
             h("h3", { class: "strip-title" }, h("a", { href: `#/film/${r.id}` }, r.t || `Film ${r.id}`)),
             filmMeta(f)),
           h("div", { class: "strip-tags" },
-            h("span", { class: "chip chip-label", title: C.notAssessedNote }, C.notAssessed),
+            h("span", { class: "chip chip-status", title: C.notAssessedNote }, C.notAssessed),
             h("span", { class: "field-label" }, C.matched),
             h("ul", { class: "ev-list" }, [...mine.entries()].map(([w, n]) => h("li", {},
               h("span", { class: "ev-key", "data-ev": n, "aria-hidden": "true" }, String(n)), h("span", { class: "ev-word" }, w))))),
@@ -205,7 +205,7 @@ export default function investigate({ params }) {
   const el = h("div", { class: "workspace wrap" },
     h("header", { class: "ws-head" },
       h("h1", { class: "h2" }, "Investigate a ", h("em", {}, "story")),
-      h("p", { class: "muted" }, "Choose a mode, write or paste your text, and examine every film the engine finds, with its evidence."),
+      h("p", { class: "muted" }, "Choose a mode, write or paste your text, and examine every film the search finds, with the words it shares with your text."),
       sample),
     h("div", { class: "ws-grid" },
       h("aside", { class: "ws-input", "aria-label": "Your investigation" }, ui.form, modeNote, read, hist),

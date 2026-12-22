@@ -12,8 +12,8 @@ h1:focus { outline: none; }
   padding-block: var(--s-8) var(--s-6); align-items: start;
 }
 .hero-copy { display: grid; gap: var(--s-5); }
-.hero-title { font-size: var(--fs-84); max-width: 12ch; }
-.hero-sample { margin-top: calc(var(--s-2) * -1); }
+.hero-title { font-size: var(--fs-64); max-width: 17ch; }
+.hero-status { margin-top: calc(var(--s-2) * -1); }
 
 .console { display: grid; gap: var(--s-3); }
 .console .sheet-body { padding-block: var(--s-4); }

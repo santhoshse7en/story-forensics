@@ -134,7 +134,7 @@ function neighbourRow(a, n) {
     h("a", { href: `#/film/${n.id}`, tabindex: "-1", "aria-hidden": "true" }, poster(f, "sm")),
     h("div", { class: "strip-body" },
       h("div", {}, h("h3", { class: "strip-title" }, h("a", { href: `#/film/${n.id}` }, n.t || `Film ${n.id}`)), filmMeta(f)),
-      h("div", { class: "strip-tags" }, h("span", { class: "chip chip-label", title: C.notAssessedNote }, C.notAssessed), h("span", { class: "field-label" }, "Found by"), howChips(n.how)),
+      h("div", { class: "strip-tags" }, h("span", { class: "chip chip-status", title: C.notAssessedNote }, C.notAssessed), h("span", { class: "field-label" }, "Found by"), howChips(n.how)),
       h("div", { class: "strip-actions" },
         h("a", { class: "btn btn-ghost btn-sm", href: `#/compare/${a.id}/${n.id}` }, icon("compare"), `${C.compare} with ${a.t}`))));
 }

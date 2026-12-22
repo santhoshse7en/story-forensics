@@ -3,7 +3,8 @@
 
 Repeats backend.md checks E6, E7, E10 and the licence checks E1-E4, E11 on the tree that would be uploaded.
 Also checks the poster field `p` against [validate], the page CSP against [csp], and that no test, doc, tooling or
-dot file is published ([deny] dir_names/file_globs; P1S-09 N-1) (config/site.toml).
+dot file is published ([deny] dir_names/file_globs; P1S-09 N-1), and no dev-only UI preview sidecar
+(ui-preview/, tools/, *.py, *sidecar*, [deny] json_kinds; 06 M7) (config/site.toml).
 Stdlib only (Python >= 3.11 for tomllib). Exit 0 = pass, 1 = fail, 2 = usage error.
 
     python3 infra/pages/check_site.py _site --config config/site.toml --mode test
@@ -143,6 +144,22 @@ def non_site_reason(rel: str, deny: dict) -> str:
     return ""
 
 
+def dev_json_kind(path: Path, rel: str, deny: dict) -> str:
+    """Top-level "kind" of a .json/.json.gz file outside data/ if it is in [deny] json_kinds (06 M7), else "".
+
+    Catches the UI preview sidecar whatever it is named. Unparsable files are left to the other checks."""
+    kinds = {k.lower() for k in deny.get("json_kinds", [])}
+    name = path.name.lower()
+    if not kinds or rel.startswith("data/") or not (name.endswith(".json") or name.endswith(".json.gz")):
+        return ""
+    try:
+        doc = load_json(path)
+    except Exception:  # noqa: BLE001 (bad gzip, zlib.error, bad JSON, bad UTF-8)
+        return ""
+    kind = doc.get("kind") if isinstance(doc, dict) else None
+    return kind if isinstance(kind, str) and kind.lower() in kinds else ""
+
+
 def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
     errors: list[str] = []
     dep, fields, deny = cfg["deploy"], cfg["fields"], cfg["deny"]
@@ -188,6 +205,9 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
         why = non_site_reason(rel, deny)
         if why:
             errors.append(f"non-site file ({why}): {rel}")
+        kind = dev_json_kind(p, rel, deny)
+        if kind:
+            errors.append(f"dev-only JSON (kind {kind!r}; 06 M7): {rel}")
         if rel.startswith("data/") and any(lower.endswith(s) for s in deny["data_image_suffixes"]):
             errors.append(f"image under data/: {rel}")
         if size > dep["max_file_bytes"]:
