@@ -1,0 +1,214 @@
+// Investigation workspace: input on a script sheet (left), what the engine read, and lined results (right).
+
+import { h, icon, clear, announce } from "../dom.js";
+import { C } from "../copy.js";
+import { keywordSearch, filmRecord, langName, readHistory, saveHistory, clearHistory, manifest } from "../data.js";
+import { poster, filmMeta, note, stateBlock, errorState, skeletonStrips, statusLine, disclose } from "../components.js";
+import { tokenize, linedText, linkEvidence } from "../lining.js";
+import { modeConsole } from "./home.js";
+import { setQuery } from "../app.js";
+
+const SNIPPET = 420;
+
+function snippetAround(text, terms) {
+  if (!text) return "";
+  if (text.length <= SNIPPET) return text;
+  const lower = text.toLowerCase();
+  let first = text.length;
+  for (const w of terms.keys()) { const i = lower.indexOf(w); if (i >= 0 && i < first) first = i; }
+  const start = Math.max(0, Math.min(first - 80, text.length - SNIPPET));
+  const cut = text.slice(start, start + SNIPPET);
+  return `${start > 0 ? "…" : ""}${cut.replace(/^\S*\s/, start > 0 ? "" : "$&")}…`;
+}
+
+export default function investigate({ params }) {
+  const mode = params.get("mode") || "synopsis";
+  const q = params.get("q") || "";
+  let lastRun = null;
+  let state = { rows: [], lang: "all", decade: "all", sort: "rank", terms: new Map(), res: null };
+
+  const read = h("section", { class: "read-panel", "aria-labelledby": "read-h" });
+  const results = h("section", { class: "results", "aria-labelledby": "results-h", "aria-busy": "false" });
+  const hist = h("section", { class: "history", "aria-labelledby": "hist-h" });
+  const modeNote = h("div", { class: "mode-note" });
+
+  const ui = modeConsole({ mode, q, compact: true, onSubmit: run });
+  ui.form.addEventListener("modechange", (e) => {
+    clear(modeNote);
+    if (e.detail === "scene") modeNote.append(note(C.sceneWarn));
+  });
+  ui.form.dispatchEvent(new CustomEvent("modechange", { detail: ui.mode }));
+  ui.textarea.addEventListener("input", () => renderRead(null));
+
+  function renderRead(res) {
+    const words = [...new Set(tokenize(ui.textarea.value))];
+    clear(read).append(h("h2", { class: "panel-h", id: "read-h" }, C.readHeading),
+      h("p", { class: "small faint" }, C.readExplain));
+    if (!words.length) { read.append(h("p", { class: "small muted" }, C.tooFewWords)); return; }
+    const used = res ? new Set(res.indexTerms) : null;
+    const list = h("ul", { class: "ev-list read-words" });
+    for (const w of words) {
+      const n = state.terms.get(w);
+      const miss = used && !used.has(w);
+      list.append(h("li", { class: miss ? "miss" : "" },
+        n ? h("span", { class: "ev-key", "data-ev": n, "aria-hidden": "true" }, String(n)) : null,
+        h("span", { class: "ev-word" }, w),
+        miss ? h("span", { class: "visually-hidden" }, " (in no synopsis)") : null));
+    }
+    read.append(h("p", { class: "small muted num" }, C.words(words.length)), list);
+    if (res && used && words.some((w) => !used.has(w))) read.append(h("p", { class: "tiny faint" }, "Struck words appear in no synopsis of this build, or were dropped as too common in a long text."));
+    read.append(note(C.dnaNotInBrowser));
+  }
+
+  function renderHistory() {
+    const list = readHistory();
+    clear(hist).append(h("div", { class: "panel-row" }, h("h2", { class: "panel-h", id: "hist-h" }, C.history),
+      list.length ? h("button", { class: "btn btn-quiet btn-sm", type: "button", onclick: () => { clearHistory(); renderHistory(); } }, icon("trash"), C.clearHistory) : null));
+    if (!list.length) { hist.append(h("p", { class: "small faint" }, C.historyEmpty)); return; }
+    hist.append(h("ul", { class: "hist-list" }, list.map((e) => h("li", {},
+      h("a", { href: `#/investigate?${new URLSearchParams({ mode: e.mode, q: e.q })}` },
+        h("span", { class: "slug" }, e.mode), " ", e.q.length > 90 ? `${e.q.slice(0, 90)}…` : e.q)))));
+  }
+
+  async function run({ mode: m, q: text }) {
+    setQuery("/investigate", { mode: m, q: text });
+    lastRun = { mode: m, q: text };
+    const token = (run.t = (run.t || 0) + 1);
+    results.setAttribute("aria-busy", "true");
+    ui.button.disabled = true;
+    ui.button.firstChild.textContent = C.investigating;
+    clear(results).append(statusLine(C.investigating), skeletonStrips(4));
+    try {
+      state = { ...state, lang: "all", decade: "all", sort: "rank" };
+      const show = (res) => {
+        state = { ...state, res, rows: res.rows };
+        state.terms = new Map(res.indexTerms.map((w, i) => [w, i + 1]));
+        renderRead(res);
+        renderResults();
+      };
+      // Titles first, snippets and posters as they arrive (the final result fills them in).
+      const res = await keywordSearch(text, (head) => { if (token === run.t) show(head); });
+      if (token !== run.t) return;
+      // Number the index words in query order, so a word carries the same number everywhere on the page.
+      show(res);
+      announce(res.rows.length ? `${res.rows.length} films found.` : "No films found.");
+      // Fill in directors once the film shards are cached.
+      Promise.all(res.rows.map((r) => filmRecord(r.id).then((f) => { r.d = f && f.d; }).catch(() => {})))
+        .then(() => { if (token === run.t) renderResults(); });
+    } catch (err) {
+      if (token !== run.t) return;
+      clear(results).append(errorState(err, () => run(lastRun)));
+    } finally {
+      if (token === run.t) {
+        results.setAttribute("aria-busy", "false");
+        ui.button.disabled = false;
+        ui.button.firstChild.textContent = C.investigate;
+      }
+    }
+  }
+
+  function renderResults() {
+    const { res } = state;
+    clear(results);
+    if (!res) return;
+    if (res.asciiShare < 0.5) { results.append(stateBlock({ title: "Your text is not in English", body: C.nonEnglish })); return; }
+    if (!res.queryTerms.length) { results.append(stateBlock({ title: "Nothing to search yet", body: C.tooFewWords })); return; }
+    if (!res.rows.length) { results.append(stateBlock({ title: "No shared words found", body: C.noResults })); return; }
+
+    const langs = new Map();
+    const decades = new Set();
+    for (const r of res.rows) {
+      langs.set(r.l, (langs.get(r.l) || 0) + 1);
+      if (r.y) decades.add(Math.floor(r.y / 10) * 10);
+    }
+    let rows = res.rows.map((r, i) => ({ ...r, rank: i + 1 }));
+    if (state.lang !== "all") rows = rows.filter((r) => r.l === state.lang);
+    if (state.decade !== "all") rows = rows.filter((r) => r.y && Math.floor(r.y / 10) * 10 === Number(state.decade));
+    if (state.sort === "newest") rows.sort((a, b) => (b.y || 0) - (a.y || 0));
+    if (state.sort === "oldest") rows.sort((a, b) => (a.y || 9999) - (b.y || 9999));
+
+    const langChips = h("div", { class: "filter-chips", role: "group", "aria-label": C.filters.language },
+      [["all", C.filters.all, res.rows.length], ...[...langs.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => [l, langName(l), n])]
+        .map(([v, label, n]) => h("button", { type: "button", class: "chip", "aria-pressed": String(state.lang === v),
+          onclick: () => { state.lang = v; renderResults(); } }, label, h("span", { class: "faint num" }, String(n)))));
+    const decadeSel = h("select", { class: "select", id: "f-decade", onchange: (e) => { state.decade = e.target.value; renderResults(); } },
+      h("option", { value: "all" }, C.filters.all),
+      [...decades].sort().map((d) => h("option", { value: d, selected: String(d) === String(state.decade) }, `${d}s`)));
+    const sortSel = h("select", { class: "select", id: "f-sort", onchange: (e) => { state.sort = e.target.value; renderResults(); } },
+      [["rank", C.filters.rank], ["newest", C.filters.newest], ["oldest", C.filters.oldest]]
+        .map(([v, l]) => h("option", { value: v, selected: state.sort === v }, l)));
+
+    const saveBtn = h("button", { class: "btn btn-ghost btn-sm", type: "button" }, icon("save"), C.saveLocal);
+    saveBtn.addEventListener("click", () => {
+      if (saveHistory(lastRun)) { saveBtn.replaceChildren(icon("save"), C.saved); saveBtn.disabled = true; renderHistory(); }
+    });
+
+    results.append(
+      h("header", { class: "results-head" },
+        h("div", {},
+          h("h2", { class: "h3", id: "results-h" }, `${res.rows.length} ${res.rows.length === 1 ? "film" : "films"} to examine`),
+          h("p", { class: "small muted" }, C.resultsSummary(res.rows.length, res.scored, res.indexTerms.length)),
+          h("p", { class: "tiny faint" }, C.rankExplain)),
+        saveBtn),
+      ...(res.failed && res.failed.length ? [note(`${res.failed.length} words could not be searched (network). Results may be incomplete.`, { kind: "error" })] : []),
+      h("div", { class: "toolbar" },
+        langChips,
+        h("div", { class: "toolbar-sel" },
+          h("label", { class: "field" }, h("span", { class: "field-label" }, C.filters.decade), decadeSel),
+          h("label", { class: "field" }, h("span", { class: "field-label" }, C.filters.sort), sortSel))));
+
+    if (!rows.length) {
+      results.append(stateBlock({ title: C.filteredEmpty, action: h("button", { class: "btn btn-ghost", type: "button",
+        onclick: () => { state.lang = "all"; state.decade = "all"; renderResults(); } }, C.clearFilters) }));
+      return;
+    }
+    const list = h("ol", { class: "strips", "aria-label": "Results" });
+    for (const r of rows) {
+      const mine = new Map(r.matched.map((w) => [w, state.terms.get(w)]).filter(([, n]) => n).sort((a, b) => a[1] - b[1]));
+      const f = { id: r.id, t: r.t, y: r.y, l: r.l, d: r.d, p: r.p === null ? "" : r.p };
+      const li = h("li", { class: "strip" },
+        h("span", { class: "strip-rank num", "aria-label": `Rank ${r.rank}` }, String(r.rank)),
+        h("a", { href: `#/film/${r.id}`, tabindex: "-1", "aria-hidden": "true" }, poster(f, "sm")),
+        h("div", { class: "strip-body" },
+          h("div", {},
+            h("h3", { class: "strip-title" }, h("a", { href: `#/film/${r.id}` }, r.t || `Film ${r.id}`)),
+            filmMeta(f)),
+          h("div", { class: "strip-tags" },
+            h("span", { class: "chip chip-label", title: C.notAssessedNote }, C.notAssessed),
+            h("span", { class: "field-label" }, C.matched),
+            h("ul", { class: "ev-list" }, [...mine.entries()].map(([w, n]) => h("li", {},
+              h("span", { class: "ev-key", "data-ev": n, "aria-hidden": "true" }, String(n)), h("span", { class: "ev-word" }, w))))),
+          r.x ? h("p", { class: "strip-snippet lined" }, linedText(snippetAround(r.x, mine), mine)) : null,
+          disclose(C.whyHere,
+            h("p", {}, C.whyBody(mine.size, state.terms.size)),
+            h("p", {}, h("span", { class: "chip chip-how" }, C.foundByKeyword), " ", C.matchedNote),
+            h("p", {}, C.notAssessedNote),
+            h("p", { class: "tiny faint" }, `TMDB id ${r.id}. Synopsis: TMDB overview, published excerpt.`)),
+          h("div", { class: "strip-actions" },
+            h("a", { class: "btn btn-ghost btn-sm", href: `#/compare/text/${r.id}?${new URLSearchParams({ q: lastRun.q, mode: lastRun.mode })}` }, icon("compare"), C.compareText),
+            h("a", { class: "btn btn-quiet btn-sm", href: `#/film/${r.id}` }, C.openProfile, icon("arrow")))));
+      list.append(li);
+    }
+    results.append(list);
+  }
+
+  const sample = h("p", { class: "tiny faint" });
+  manifest().then((m) => { if (!m.public) sample.textContent = C.testBuild(m.counts.published_films || 0); }).catch(() => {});
+
+  const el = h("div", { class: "workspace wrap" },
+    h("header", { class: "ws-head" },
+      h("h1", { class: "h2" }, "Investigate a ", h("em", {}, "story")),
+      h("p", { class: "muted" }, "Choose a mode, write or paste your text, and examine every film the engine finds, with its evidence."),
+      sample),
+    h("div", { class: "ws-grid" },
+      h("aside", { class: "ws-input", "aria-label": "Your investigation" }, ui.form, modeNote, read, hist),
+      results));
+
+  renderRead(null);
+  renderHistory();
+  if (q) run({ mode, q });
+  else results.append(stateBlock({ title: "Your results will appear here",
+    body: "Each film comes with the words it shares with your text, lined and numbered, and a way to line it against your text in full." }));
+  linkEvidence(el);
+  return { el, title: "Investigate" };
+}

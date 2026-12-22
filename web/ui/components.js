@@ -1,0 +1,96 @@
+// Shared view components built from the design tokens.
+
+import { h, icon } from "./dom.js";
+import { C } from "./copy.js";
+import { posterUrl, langName, yearText } from "./data.js";
+
+// Poster with a typographic title card underneath; the image fades in only when it has loaded.
+export function poster({ id, t, y, p }, size = "md", imgSize) {
+  const longest = Math.max(4, ...String(t || "Untitled").split(/\s+/).map((w) => [...w].length));
+  const card = h("div", { class: "title-card", "aria-hidden": "true" },
+    h("span", { class: "title-card-t", style: { "--fit": `${Math.min(13, 135 / longest).toFixed(2)}cqi` } }, t || "Untitled"),
+    h("span", { class: "title-card-y" }, y ? String(y) : ""));
+  const box = h("div", { class: `poster poster-${size}` }, card);
+  const want = imgSize || ({ xs: "w92", sm: "w154", md: "w342", lg: "w500" }[size] || "w342");
+  posterUrl(id, want, p).then((url) => {
+    if (!url) return;
+    const img = h("img", { src: url, alt: `Poster for ${t || "this film"}`, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: 342, height: 513 });
+    img.addEventListener("load", () => { img.classList.add("ready"); box.classList.add("has-img"); });
+    img.addEventListener("error", () => img.remove());
+    box.prepend(img);
+  });
+  return box;
+}
+
+export function filmMeta(f) {
+  return h("p", { class: "strip-meta" },
+    h("span", { class: "num" }, yearText(f.y)),
+    h("span", {}, langName(f.l)),
+    f.d && f.d.length ? h("span", {}, f.d.slice(0, 2).join(", ")) : null);
+}
+
+export function howChips(how) {
+  if (!how) return [];
+  const out = [];
+  if (how.lexical) out.push(h("span", { class: "chip chip-how" }, C.howLexical));
+  if (how.dense) out.push(h("span", { class: "chip chip-how" }, C.howDense));
+  if (how.reverseOnly) out.push(h("span", { class: "chip chip-how" }, C.howReverse));
+  return out;
+}
+
+export function note(text, { kind = "info", strong } = {}) {
+  return h("div", { class: `note${kind === "error" ? " error" : ""}`, role: kind === "error" ? "alert" : "note" },
+    icon(kind === "error" ? "alert" : "info"),
+    h("p", {}, strong ? h("strong", {}, strong, " ") : null, text));
+}
+
+export function stateBlock({ title, body, action }) {
+  return h("div", { class: "state" },
+    h("h2", { class: "state-title" }, title),
+    body ? h("p", {}, body) : null,
+    action || null);
+}
+
+export function errorState(err, retry) {
+  return stateBlock({
+    title: C.errorTitle,
+    body: C.fetchError(err && (err.code || err.message) ? `${err.code || ""} ${err.message || ""}`.trim() : "unknown"),
+    action: retry ? h("button", { class: "btn btn-ghost", type: "button", onclick: retry }, C.retry) : null,
+  });
+}
+
+export function skeletonStrips(n = 4) {
+  return h("ul", { class: "strips", "aria-hidden": "true" },
+    Array.from({ length: n }, () => h("li", { class: "strip" },
+      h("span"),
+      h("div", { class: "poster poster-sm skeleton" }),
+      h("div", {},
+        h("div", { class: "skeleton sk-line", style: { width: "45%", height: "1.1rem" } }),
+        h("div", { class: "skeleton sk-line", style: { width: "25%" } }),
+        h("div", { class: "skeleton sk-line", style: { width: "92%" } }),
+        h("div", { class: "skeleton sk-line", style: { width: "80%" } })))));
+}
+
+export function statusLine(text) {
+  return h("p", { class: "status-line", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), text);
+}
+
+export function disclose(summary, ...body) {
+  return h("details", { class: "disclose" },
+    h("summary", {}, icon("chevron"), summary),
+    h("div", { class: "disclose-body" }, ...body));
+}
+
+export function sheet({ head, headRight, body, foot, cls = "" }) {
+  return h("article", { class: `sheet on-page ${cls}` },
+    head ? h("header", { class: "sheet-head" }, head, headRight || null) : null,
+    h("div", { class: "sheet-body" }, body),
+    foot ? h("footer", { class: "sheet-foot" }, foot) : null);
+}
+
+export function evKeys(terms) {
+  return h("ul", { class: "ev-list" },
+    [...terms.entries()].map(([w, n]) => h("li", {},
+      h("button", { type: "button", class: "ev-key", "data-ev": n, "aria-label": `Evidence ${n}: ${w}` }, String(n)),
+      h("span", { class: "ev-word" }, w))));
+}
