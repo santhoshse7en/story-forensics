@@ -9,6 +9,7 @@ supported_schema = [1]
 max_file_bytes = 25_000_000          # 25 MB per file (ADR 0003 C9)
 max_total_bytes = 700_000_000        # 700 MB site ceiling (deployment.md section 6)
 max_total_bytes_test = 50_000_000    # proof slice (~5,000 films) ceiling; Estimate, generous
+max_total_bytes_synthetic = 700_000_000  # test mode, manifest synthetic = true (infra/pages/synth_site.py); no TMDB data
 max_files = 10_000                   # report-only guard; deploy-time limit per file count is Unverified
 max_overview_chars = 600             # licensing.md section 3
 

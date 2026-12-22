@@ -2,7 +2,8 @@
 
 Owner: 10 devops-security. Status: **Planned / awaiting owner review** (P1, 2026-12-22; revised the same day to apply
 the owner's `cinematic-universe` precedent, at 00's request; section 3a added the same day for the owner's poster,
-font and all-films decisions).
+font and all-films decisions). P2A (2026-12-22): owner decision 1 on repository visibility applied; licensing
+assessment with settled, Unverified and open items in section 8.
 
 **I am not a lawyer. This is an engineering risk assessment, not legal advice.** Get a legal review before the public
 launch, in particular on the TMDB terms, CC BY-SA share-alike scope, and the wording of similarity labels.
@@ -45,7 +46,11 @@ is not legal clearance.
 5. **No bulk dataset.** Shards are split per film or per index, as the precedent does. No downloadable corpus,
    tarball, SQLite, parquet or "export all" feature. A public release asset of the corpus is **No**. This rules out
    data transport option A (public release asset) in `deployment.md` section 3. Use option B (private data repo).
+   A `deploy` branch holding real data, pushed to a public repo, is also a bulk copy (anyone can clone it whole), so
+   it is **No** until section 8 is approved (owner decision 1, `deployment.md` section 3b).
 6. No rehosting or proxying of images. Posters are hot-linked only (section 3a).
+7. **Private is not permission** (owner decision 1). A private repo limits who can clone it; it does not change what
+   TMDB allows. A Pages site is public even from a private repo (Sourced, GitHub docs, `deployment.md` 12.1).
 
 ## 3. Field table
 
@@ -183,3 +188,66 @@ and clause number, in an ADR.
 1. Proceed on the precedent for the fields marked "Yes (precedent)" once the owner answers Q1 and Q2.
 2. Never publish a bulk dataset. Use data transport option B.
 3. Get a legal review before the public launch.
+
+## 8. Licensing and redistribution assessment (P2A, 2026-12-22)
+
+Status: **awaiting the owner.** No public deployment of TMDB-derived data, at any size, until the owner approves this
+section (owner decision 1). Engineering assessment only, not legal advice.
+
+### 8.1 Settled (owner decisions or Sourced facts)
+
+| Item | Basis |
+|---|---|
+| Source TMDB data stays local and read-only | `AGENTS.md`; owner decision 1 |
+| `main` of the public repo holds source, scripts, tests, docs only; no TMDB-derived bulk data in the public repo | Owner decision 1 (`P2A-00`); enforced by `.gitignore` `/data/` and the deploy gate |
+| A real-data `deploy` branch is not pushed to the public repo | Owner decision 1; `deployment.md` 3b |
+| A private working-data repo is allowed as storage; private visibility is not permission to redistribute | Owner decision 1 |
+| GitHub Pages sites are public even when the repo is private | Sourced, GitHub docs "Creating a GitHub Pages site" (`deployment.md` 12.1) |
+| No public full-data deployment until this assessment is done and approved | Owner decision 1 |
+| Deploy-time tests on a public repo use synthetic data only | Owner decision 3 follow-up; `infra/pages/synth_site.py` (no TMDB content; tested) |
+| Posters: path string only, hot-linked from `image.tmdb.org`, never rehosted | Owner decision 2026-12-22; section 3a; enforced by `check_site.py` |
+| Fonts: self-hosted SIL OFL with licence files | Owner decision 2026-12-22 |
+| IMDb data never published | `AGENTS.md`; denylist in `config/site.toml` |
+| Overviews ≤ 600 characters; field allow-list per shard kind | Section 3; `config/site.toml`; `check_site.py` |
+| Non-commercial use only | TMDB free tier and GitHub Pages terms (section 1, Sourced) |
+| The owner's precedent site publishes per-film derived data for 941,601 visible titles (943,056 placed) | Sourced, `../cinematic-universe/DATA_NOTICE.md` lines 33-34 |
+
+### 8.2 Unverified (cannot be checked on this network)
+
+The TMDB API terms and attribution pages are blocked by Zscaler here, so none of these has been read by 10 or 00:
+
+1. The exact wording of §2.A and whether it separates "per-film display" from "redistribution". The current reading
+   is the owner's own (`DATA_NOTICE.md`), not verified against the text.
+2. Whether a site that serves **every** film of the catalogue counts as redistribution. With content-hashed shards
+   listed in a manifest, anyone can mirror all 1.22 M records with a script. At that point the per-film shards are a
+   bulk dataset in practice, even though no single download offers it. The precedent publishes about 0.94 M titles
+   (8.1), but whether that is cleared by TMDB is equally Unverified.
+3. ML/AI use: whether local embeddings, neighbour lists and LLM-extracted Story DNA are allowed derivations.
+4. Caching and storage: maximum data age, refresh duty, deletion on request (the site serves a frozen 2026-12-15
+   snapshot).
+5. Images: whether hot-linking posters from a public site is allowed and what image credit is required.
+6. Attribution: exact wording, logo file and placement.
+7. Whether the precedent repo (`cinematic-universe`) publishes its data in a public `deploy` branch and whether TMDB
+   has ever objected. Its README describes an orphan `deploy` branch (`deployment.md` section 3, option D); its repo
+   visibility was not checked.
+
+### 8.3 Open questions for the owner (answer from a network without Zscaler; record clause numbers in an ADR)
+
+1. **Scope.** Does TMDB §2.A allow a public, non-commercial static site to serve per-film records (title, year,
+   language, genres, runtime, overview ≤ 600 chars, poster path) for all 1,219,849 E1 films? If not, which limit
+   applies: the 279,624-film comparison pool only, no overview for films outside the pool, or fewer fields?
+2. **Hosting.** Where does the real `deploy` branch live once approved: (a) this public repo (data clone-able as git
+   objects, beyond what the site serves), (b) a private repo with Pages on a paid plan (site public, repo not), or
+   (c) the option B Actions workflow fed from a private data repo (no data branch anywhere public)? 10 recommends
+   (b) or (c).
+3. **Mirroring.** Is it acceptable that the whole published catalogue can be mirrored from the site? If not, what
+   mitigation is wanted (smaller coverage or fields; no full-catalogue title index)? There is no technical way to
+   stop a determined mirror of a static site.
+4. **ML clause.** Is there one, and does it cover local, non-training inference (embeddings, LLM extraction)?
+5. **Caching.** Any data-age, refresh or deletion duty?
+6. **Images and attribution.** Is poster hot-linking allowed; exact credit wording and logo?
+7. **Who and when.** Who reads the terms (owner, or someone on another network), and is a legal review wanted before
+   the first public full-data deploy?
+8. **Public test repo.** Confirm its name, that it carries only `synth_site.py` output, and that it is deleted after
+   the timing test (`deployment.md` 12.10).
+

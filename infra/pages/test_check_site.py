@@ -108,6 +108,17 @@ class CheckSiteTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(stats["data_files"], 5)  # cards, films shard+index, neighbours, audit
 
+    def test_empty_root_nojekyll_allowed_other_dotfiles_not(self):
+        """publish_branch.sh adds an empty root .nojekyll before the gate (P2A-10 D1)."""
+        site = self.assemble(make_build(self.tmp / "b"), make_web(self.tmp))
+        (site / ".nojekyll").write_bytes(b"")
+        self.assertEqual(self.run_check(site)[0], [])
+        (site / ".nojekyll").write_bytes(b"x")
+        self.assertTrue(any(".nojekyll must be empty" in e for e in self.run_check(site)[0]))
+        (site / ".nojekyll").write_bytes(b"")
+        (site / "data" / ".nojekyll").write_bytes(b"")
+        self.assertTrue(any("dotfile" in e and "data/.nojekyll" in e for e in self.run_check(site)[0]))
+
     def test_public_mode_refuses_unaccepted_licence(self):
         site = self.assemble(make_build(self.tmp / "b"), make_web(self.tmp))
         errors, _ = self.run_check(site, mode="public")

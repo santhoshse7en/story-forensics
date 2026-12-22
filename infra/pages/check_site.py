@@ -131,6 +131,8 @@ def check_csp(html: str, csp_cfg: dict, name: str, required: bool) -> tuple[list
 
 def non_site_reason(rel: str, deny: dict) -> str:
     """Why a published path is a test, doc, tooling or dot file (P1S-09 N-1), or "" if it is a site file."""
+    if rel == ".nojekyll":
+        return ""  # Pages branch builds need it (deployment.md section 3); must be empty, checked in check()
     parts = rel.lower().split("/")
     dirs = {d.lower() for d in deny.get("dir_names", [])}
     for d in parts[:-1]:
@@ -158,6 +160,42 @@ def dev_json_kind(path: Path, rel: str, deny: dict) -> str:
         return ""
     kind = doc.get("kind") if isinstance(doc, dict) else None
     return kind if isinstance(kind, str) and kind.lower() in kinds else ""
+
+
+SYNTH_ID_MIN = 1_000_000_000  # synth_site.py ids; above every TMDB id today
+
+
+def synthetic_id_errors(obj, rel: str) -> list[str]:
+    """For a manifest that says synthetic: every "id" value (scalar or list, any depth) must be >= SYNTH_ID_MIN and
+    no record may carry a poster path "p". A real build relabelled synthetic fails here (P2A-10, 00 review)."""
+    bad_ids, has_p = 0, False
+    stack = [obj]
+    while stack:
+        o = stack.pop()
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k == "p":
+                    has_p = True
+                if k == "id":
+                    for i in (v if isinstance(v, list) else [v]):
+                        if not (isinstance(i, int) and not isinstance(i, bool) and i >= SYNTH_ID_MIN):
+                            bad_ids += 1
+                stack.append(v)
+        elif isinstance(o, list):
+            stack.extend(o)
+    out = []
+    if bad_ids:
+        out.append(f"synthetic manifest but {bad_ids} id(s) below {SYNTH_ID_MIN} in data/{rel}")
+    if has_p:
+        out.append(f"synthetic manifest but poster path 'p' present in data/{rel}")
+    return out
+
+
+def _is_synthetic(man_path: Path) -> bool:
+    try:
+        return load_json(man_path).get("synthetic") is True
+    except Exception:  # noqa: BLE001 (reported by the manifest checks below)
+        return False
 
 
 def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
@@ -202,6 +240,8 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
             errors.append(f"denied file: {rel}")
         if any(lower.endswith(s) or f"{s}." in lower for s in deny["file_suffixes"]):
             errors.append(f"denied file type: {rel}")
+        if rel == ".nojekyll" and size:
+            errors.append(".nojekyll must be empty")
         why = non_site_reason(rel, deny)
         if why:
             errors.append(f"non-site file ({why}): {rel}")
@@ -213,6 +253,10 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
         if size > dep["max_file_bytes"]:
             errors.append(f"file over {dep['max_file_bytes']} bytes: {rel} ({size})")
     ceiling = dep["max_total_bytes_test"] if mode == "test" else dep["max_total_bytes"]
+    synthetic = _is_synthetic(data / "manifest.json")
+    if mode == "test" and synthetic:
+        # synth_site.py output (generated data only) may be sized like the full catalogue; same cap as public.
+        ceiling = dep.get("max_total_bytes_synthetic", ceiling)
     if stats["bytes"] > ceiling:
         errors.append(f"site total {stats['bytes']} bytes over ceiling {ceiling}")
     if stats["bytes"] > 1_000_000_000:
@@ -297,6 +341,8 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
         keys: set[str] = set()
         strings: list[str] = []
         walk(obj, keys, strings)
+        if synthetic:
+            errors += synthetic_id_errors(obj, rel)
         is_meta = rel.startswith("v1/builds/") or "/index." in f"/{p.name}"
         for k in keys:
             if any(r.search(k) for r in key_res) and not (is_meta and k == "fields_published"):

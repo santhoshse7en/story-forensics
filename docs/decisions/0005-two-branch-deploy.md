@@ -1,7 +1,16 @@
 # ADR 0005: Two-branch deploy and a 1.2 M-film static catalogue
 
-Status: **Proposed by 00** (2026-12-22). Needs the owner's acceptance and agreement from 02, 07, 08 and 10, because it
-changes ADR 0003 (pool-only V1) and `deployment.md` §3 (10 recommended against a data branch, option D).
+Status: **Accepted with conditions** by the owner (2026-12-22) for the branch model and the 50K proof; the 1.22 M
+public deploy is **not** accepted (see Owner conditions). Changes ADR 0003 (pool-only V1) and `deployment.md` §3.
+
+## Owner conditions (2026-12-22)
+- The 1.22 M TMDB-derived records are not published in the existing public repo. `main`: source, scripts, tests,
+  docs. `deploy`: production site and approved deployable data only. Source TMDB data: local, read-only.
+- A separate private working-data repo is allowed. Pages output is public even from a private repo, and private
+  visibility is not permission to redistribute TMDB data.
+- No public full-data deployment until the TMDB licensing and redistribution assessment is done and approved.
+- `deploy` is not created or pushed yet. A 50,000-film proof runs first (local, unpublished); the Pages deploy-time
+  test uses synthetic data only, on a throwaway parentless `pages-test` branch of this repo (owner, 2026-12-22), deleted after the test; `main` never holds test data. Plan: `docs/agents/reports/P2A-00-chief-orchestrator.md`.
 
 ## Context
 The owner asked for (2026-12-22): a static site on GitHub Pages, no server; `main` for source only; a `deploy`
@@ -11,9 +20,10 @@ branch holding only the built site and data, used as the Pages source; the final
 | Fact | Value | Command |
 |---|---|---|
 | Films in snapshot | 1,287,230 | `sqlite3 -readonly cinematic.sqlite "select count(*) from movies"` |
-| Not adult, not `video` | 1,219,842 | same, `where adult=0 and video=0` |
-| ... with a poster path | 941,776 (77.2 %) | same, `and poster_path<>''` |
+| Not adult, not `video` (E1, titled) | 1,219,849 | same, `where adult=0 and coalesce(video,0)=0 and title<>''`; 7 films have `video IS NULL` (`adult=0 and video=0` gives 1,219,842) |
+| ... with a poster path | 941,782 (77.2 %; E1, per 02) | same, `and poster_path<>''` |
 | gzip-9 JSON bytes per film, 1/61 sample (n = 19,938) | full record 145.8 B, no overview 46.8 B, id+title+year 17.5 B | `tmdb_id % 61 = 7` sample, Python `gzip.compress` |
+| Same, with 07's exporter record shape (02, P2A) | 1/61 sample: 165.9 / 65.8 / 18.2 B; 50K sample: 165.9 / 65.1 / 17.7 B | `pipelines/corpus/p2a/measure_records.py`; the earlier row's field set is Unverified, so film records for E1 are ≈ 205 MB at 2,048 shards, not ≈ 178 MB (Estimate) |
 | GitHub repo `santhoshse7en/story-forensics` | public | `api.github.com/repos/...` returns `"private": false` |
 | Proof-slice build `2026-12-15-8150f71e-s5000` | 5,121 files, 4.32 MB; neighbours 258 B/film | `find`/`stat` over `data/site/` |
 | `publish_branch.sh` tests | 17 passed, 0 failed, 31 s | `bash infra/pages/test_publish_branch.sh web data/site/2026-12-15-8150f71e-s5000 config/site.toml` |
@@ -29,7 +39,7 @@ soft bandwidth, 10 builds/hour soft for branch builds.
 2. **Pipeline** (all local, from a clean `main` commit): export (07) -> `assemble.sh` -> `check_site.py` (schema,
    counts, hashes, field allow-list, denylist, size and file budgets) -> `publish_branch.sh` (re-checks, stages in a
    private index, verifies tree = site, moves `deploy` + `deploy-previous` in one ref transaction) -> owner runs
-   `git push --atomic --force-with-lease=deploy:<old> origin deploy deploy-previous`. A failed check moves no ref
+   the push command that `publish_branch.sh` prints (first release, later release and rollback differ; see `deployment.md` §8.1; rollback via `rollback_branch.sh`). A failed check moves no ref
    (tested). Pages source: "Deploy from a branch", `deploy` / root, with `.nojekyll`.
 3. **Mid-release consistency.** Shard names are content-hashed and the manifest is fetched with `no-cache`. A visitor
    holding the old manifest during a swap can hit a 404; the reader reloads the manifest once and retries

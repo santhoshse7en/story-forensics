@@ -3,8 +3,10 @@
 Owner: 10 devops-security. Status: **Planned** (design only, P1, 2026-12-22). Nothing is deployed. No `.github/`
 workflow exists yet. Proof-slice test deploy: prepared, not run (section 12). 2026-12-22: posters hot-linked
 from TMDB, self-hosted OFL fonts, explore-all-films recorded (sections 6, 9, 9a, 12.5). Basis: ADR 0002 (`docs/decisions/0002-static-site-and-p1-scope.md`).
+P2A update (2026-12-22, 10): owner decision 1 on repository visibility (section 3b); two-branch publish and rollback
+scripts reviewed, fixed and tested (section 8, ADR 0005); synthetic deploy-timing site (section 12.10).
 
-**Gate.** No public deploy until (1) the owner accepts `docs/architecture/licensing.md`, (2) the owner has read the
+**Gate.** No public deploy of TMDB-derived data until (1) the owner accepts `docs/architecture/licensing.md`, (2) the owner has read the
 TMDB API terms and answered the questions there, and (3) the owner approves the first deploy. Until then the site is
 built and served locally only.
 
@@ -69,7 +71,7 @@ code history. Options:
 | A. Release asset on the same repo | Owner packs `data/site/<build_id>/` into `site-data-<build_id>.tar.zst`, uploads it to a GitHub Release tagged `data-<build_id>`. Workflow downloads it with `GITHUB_TOKEN`, checks SHA-256, assembles `_site/`. | Per-asset limit believed 2 GiB; release assets do not count toward repo size (both Unverified). No LFS needed. `gh` CLI is not installed (Measured: `which gh` → not found); upload via web UI or install `gh` with owner approval. | On a public repo the tarball is a public bulk dataset download. | **Ruled out**: bulk/raw datasets are No (`licensing.md` sections 2 and 3, owner precedent §2.A). |
 | B. Separate private data repo | Tarball (or orphan-branch shards) in a private repo. Workflow fetches with a fine-grained read-only token stored as an Actions secret. | Needs one build-time secret. Private repo size guidance same 1 GB (Sourced for source repos). | Bulk file not public; only the site's own requests expose data. | **Recommended default**, pending owner choice. |
 | C. Git LFS | Shards tracked by LFS in the code repo. | `git-lfs` not installed (Measured, P0). Free storage/bandwidth quotas believed small (about 1 GB each; Unverified) and LFS downloads in Actions consume that quota (Unverified). | Data becomes part of public repo history. | **Not recommended.** |
-| D. Orphan deploy branch (upstream pattern) | Upstream `cinematic-universe` keeps code on `main` and force-replaces a parentless `deploy` branch with code + data each release, plus `deploy-previous` for rollback (Sourced, upstream `README.md` "Deployment"). For Pages this would be "deploy from branch". | Replaced commits become unreachable, but whether GitHub's stored size shrinks is Unverified. Data sits in a public git branch. | Same bulk exposure as A, plus clone-able. | **Not recommended** (same reason as A). |
+| D. Orphan deploy branch (upstream pattern) | Upstream `cinematic-universe` keeps code on `main` and force-replaces a parentless `deploy` branch with code + data each release, plus `deploy-previous` for rollback (Sourced, upstream `README.md` "Deployment"). For Pages this would be "deploy from branch". | Replaced commits become unreachable, but whether GitHub's stored size shrinks is Unverified. Data sits in a public git branch. | Same bulk exposure as A, plus clone-able. | **Not recommended** (same reason as A). ADR 0005 (Proposed) adopts the branch model; section 3b limits it: no real-data `deploy` branch on a public repo before the licensing assessment is approved. |
 | E. Self-hosted runner on the owner's Mac | Workflow reads `data/site/` directly. | GitHub advises against self-hosted runners on public repos (Unverified, from memory): fork PRs could run code on the owner's machine. | Mac holds the private TMDB snapshot. | **Rejected** (security). |
 
 Default: B. The owner confirms B, or names another option that publishes no bulk dataset. Workflow shape:
@@ -85,6 +87,31 @@ Default: B. The owner confirms B, or names another option that publishes no bulk
 
 The 10-minute deploy timeout (Sourced) applies to the deploy step. Time to upload a ~1 GB artifact is Unverified;
 keep the site well under the cap (section 6) and measure on the first test deploy.
+
+### 3b. Repository visibility (owner decision 1, 2026-12-22)
+
+Recorded from the owner's decision (`docs/agents/reports/P2A-00-chief-orchestrator.md`, decision 1). It narrows the
+options above and ADR 0005.
+
+| Rule | Consequence |
+|---|---|
+| `main` of the public repo `story-forensics` holds source, scripts, tests and docs only | No data under git anywhere in this repo (`/data/` is gitignored; `check_site.py` and `publish_branch.sh` refuse data dumps) |
+| No TMDB-derived bulk data in the public repo | A `deploy` branch with real data must **not** be pushed to this repo. On a public repo every pushed object is clone-able, so a `deploy` branch is a bulk copy of the published records, beyond what the site serves |
+| Source TMDB data stays local and read-only | Unchanged (`AGENTS.md`) |
+| A private working-data repo is allowed | Only as storage. Its visibility is **not** permission to redistribute TMDB data |
+| Pages output is public even from a private repo | Sourced, GitHub docs (section 12.1). Any Pages deploy of real data is a public deploy in licence terms |
+| No public full-data deployment until the TMDB licensing and redistribution assessment is done and approved | `licensing.md` section 8. Until then: real data is built and served locally only (`infra/pages/serve.py`) |
+| The public deploy-time test runs in a **new public test repo** the owner creates, with synthetic data only | `infra/pages/synth_site.py` (section 12.10). Nothing derived from TMDB goes there |
+
+What may go where, until the assessment is approved:
+
+| Content | Local | This public repo | Private data repo | Public test repo / any Pages site |
+|---|---|---|---|---|
+| Source TMDB snapshot | read-only, `../cinematic-universe` | No | No | No |
+| Real export `data/site/<build_id>/` | Yes (gitignored) | No | Allowed (storage only) | No |
+| `deploy` branch with real data | Yes (local refs, built by `publish_branch.sh`) | **No** | Allowed (storage only; if Pages is on, it is public) | No |
+| Synthetic site (`synth_site.py` output) | Yes | Not needed | Not needed | Yes, after the owner confirms the push |
+| Code, scripts, docs | Yes | Yes (`main`) | - | Not needed |
 
 ## 4. Versioned data manifest
 
@@ -180,6 +207,35 @@ Headers cannot be set (Unverified, see section 1), so caching is done in URLs an
 
 ## 8. Rollback
 
+### 8.1 Two-branch model (ADR 0005; scripts tested locally, nothing pushed)
+
+Scripts (owner 10, reviewed and taken over from 00 in P2A): `infra/pages/publish_branch.sh`,
+`infra/pages/rollback_branch.sh`, tests `infra/pages/test_publish_branch.sh` (60 checks, including a bare-remote push
+round trip). Both scripts only move local refs. They print the exact push command; the owner runs it. Which remote
+may receive real data is decided by section 3b: today only a synthetic site may be pushed anywhere.
+
+| Step | Command (local) | Push command the script prints (owner runs) |
+|---|---|---|
+| First release (no `deploy` on the remote yet) | `bash infra/pages/publish_branch.sh _site config/site.toml test` | `git push --atomic --force-with-lease=refs/heads/deploy: origin refs/heads/deploy` |
+| Later release | same | `git push --atomic --force-with-lease=refs/heads/deploy:<old deploy> --force-with-lease=refs/heads/deploy-previous:<old deploy-previous or empty> origin refs/heads/deploy refs/heads/deploy-previous` |
+| Rollback | `bash infra/pages/rollback_branch.sh` | `git push --atomic --force-with-lease=refs/heads/deploy:<withdrawn tip> --force-with-lease=refs/heads/deploy-previous:<restored tip> origin refs/heads/deploy refs/heads/deploy-previous` |
+
+- An empty lease value (`deploy:`) means "the ref must not exist on the remote" (git-push documentation, cited from
+  memory, so Unverified as a citation; the behaviour is Measured by the test against a local bare remote).
+- The leases assume the remote matched the local refs before the run. If anyone pushed in between, the push is
+  rejected and nothing on the remote changes (tested: a stale command is rejected, the remote is unchanged).
+- `--atomic` makes both refs move together or not at all. Tested against a local bare repo; GitHub's support for
+  atomic pushes is Unverified here (no push was made).
+- Rollback swaps `deploy` and `deploy-previous` in one local ref transaction with old-value checks. Running it again
+  rolls forward. It refuses when there is no `deploy-previous` (first release), when both are equal, or when the
+  target is not a parentless commit holding `index.html` and `data/manifest.json`.
+- After a rollback push, a "deploy from branch" Pages site rebuilds from the restored commit. Time to go live is
+  Unverified (measure in 12.10).
+- Only two releases are kept on the remote. A release older than `deploy-previous` can be restored only by
+  re-publishing its build from the local `data/site/<build_id>/`, so keep the last three local builds.
+
+### 8.2 Workflow model (option B, private data repo)
+
 - Each deploy is a full artifact; rollback = rerun the workflow with the previous commit and previous `data_tag`.
 - Keep the last two data tarballs (release assets or data-repo tags). Never delete the live one.
 - `web/data-release.json` in git records which data build each code commit expects, so a code revert brings its
@@ -230,7 +286,8 @@ its CDN provider can log these. We cannot stop the IP being sent; that is how ho
 
 ## 11. Open items
 
-1. Owner: confirm data transport B (A ruled out by licensing.md); approve first private test deploy (section 12.8).
+1. Owner: confirm data transport (section 3b: no real `deploy` branch in this public repo; A ruled out by
+   licensing.md); answer `licensing.md` section 8; approve the synthetic deploy-timing test (section 12.10).
 2. 02/03: fill section 6 with measured sizes.
 3. 10: after the first test deploy, measure headers, compression and deploy time, and replace Unverified rows.
 4. 07: confirm manifest schema; 08: confirm service worker and CSP.
@@ -398,3 +455,45 @@ Measurements from the owner's Mac go through Zscaler, which may rewrite headers 
 - 08: noindex meta tag in `web/index.html` for test builds; no `web/data/` directory (assembly refuses it); gzip
   magic-byte check in the shard reader; `web/` must be servable as-is (the draft has no build step).
 - 09: browser first-visit measurements after the deploy.
+
+### 12.10 Synthetic deploy-timing site (P2A; prepared, not pushed)
+
+Owner decision 3 (P2A): GitHub Pages deploy duration is measured in a **new public test repo** the owner creates,
+with **synthetic data only**. Status: generator and tests done locally; nothing pushed, no repo created.
+
+`infra/pages/synth_site.py <real_build_dir> <out_site> [--kind NAME=FILES:BYTES ...] [--seed N] --check config/site.toml`
+
+- Reads only the *shape* of a real build: for each audit-listed file, its kind directory, shard stem, suffix and
+  stored byte size. Shard contents are never read.
+- Writes generated content: film ids ≥ 1,000,000,000, invented-syllable titles and overviews (≤ 600 chars), "Genre n"
+  lookups, random bytes for `.bin`/`.bin.gz`, new content hashes and names, a new manifest (`synthetic: true`,
+  `public: false`, no `p` field, no TMDB attribution), a one-page noindex shell, `robots.txt` and an empty
+  `.nojekyll`.
+- Passes `check_site.py --mode test`. A synthetic manifest gets the 700 MB ceiling (`max_total_bytes_synthetic`)
+  instead of the 50 MB test ceiling; the 10,000-file guard still applies.
+- Tests: `python3 -m unittest infra/pages/test_synth_site.py` (7 tests, including: same per-kind file counts and
+  bytes within 3 % of the real proof-slice build, no real shard name reused, none of the real films/cards strings
+  present, no `p` key).
+
+Measured on the M4 Pro (2026-12-22, local only):
+
+| Shape | Command (`B=data/site/2026-12-15-8150f71e-s5000`) | Files | Bytes | Generate | Local publish |
+|---|---|---|---|---|---|
+| Proof slice (5K) | `python3 infra/pages/synth_site.py $B out --check config/site.toml` | 5,124 | 4,319,840 | 3.8 s | 7.8 s |
+| Projected E1 1.22 M (ADR 0005 family Estimates) | `... --kind films=2048:178000000 --kind neighbours=512:72000000 --kind bm25=4096:80000000 --kind titles=1000:30000000` | 7,668 | 361,175,108 | 4 min 8 s | 26.2 s |
+
+The 50K shape is generated the same way from 07's 50K build once it exists (no `--kind` needed), and the projection
+is re-run with 07's measured family sizes. The projected row's sizes are Estimates, not measurements.
+
+Owner steps (each needs the owner's confirmation; none was run):
+1. Create an empty public repo (name of the owner's choice). Settings -> Pages -> Source: "Deploy from a branch",
+   branch `deploy`, folder `/`.
+2. In a fresh local clone of that repo (not this repo): `bash <this repo>/infra/pages/publish_branch.sh <synthetic
+   _site> <this repo>/config/site.toml test`, then run the printed push command.
+3. Record: push duration; time from push to the Pages build finishing (Actions tab, "pages build and deployment");
+   whether it stays under the 10-minute limit; `curl -sI` headers for a `.json.gz`, a `.bin.gz` and `index.html`
+   (Content-Type, Content-Encoding, Cache-Control).
+4. Repeat for the 1.22 M shape, then a rollback (`rollback_branch.sh` + printed push) and time it too.
+5. Delete the test repo when done; 00 records the date in `PROJECT_STATUS.md`.
+Zscaler on this network may slow or alter the push and the header checks; label results accordingly.
+
