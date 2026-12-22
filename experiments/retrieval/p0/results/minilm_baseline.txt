@@ -1,0 +1,75 @@
+catalog rows 1,423,929; kinds {'film': 1265031, 'tv': 158898}
+re-derived searchable 70,607 (meta.json says 70,607); searchable movies 59,312
+exhaustive-search candidates (movies with overview): 1,087,670
+                                                                        pair dir  list_rank  indexed    cos  exact_rank     sim1    sim10   sim200
+                                   Drishyam (ml 2013) -> Papanasam (ta 2015) fwd        NaN     True 0.5940        5126 0.795496 0.680091 0.629551
+                                   Drishyam (ml 2013) -> Papanasam (ta 2015) rev        NaN     True 0.5940       26653 0.809417 0.763513 0.698491
+                                    Drishyam (ml 2013) -> Drishyam (hi 2015) fwd        5.0     True 0.6990           6 0.795496 0.680091 0.629551
+                                    Drishyam (ml 2013) -> Drishyam (hi 2015) rev        NaN     True 0.6990        6515 0.854383 0.813248 0.762537
+                        Infernal Affairs (cn 2002) -> The Departed (en 2006) fwd       50.0     True 0.6231         212 0.711434 0.674694 0.580327
+                        Infernal Affairs (cn 2002) -> The Departed (en 2006) rev        NaN     True 0.6231       15988 0.841487 0.796640 0.739432
+                                        Ring (ja 1998) -> The Ring (en 2002) fwd      115.0     True 0.7805         696 0.861528 0.822206 0.766000
+                                        Ring (ja 1998) -> The Ring (en 2002) rev        1.0     True 0.7805           1 0.780543 0.720210 0.666354
+                       Let the Right One In (sv 2008) -> Let Me In (en 2010) fwd        3.0     True 0.7347          13 0.749884 0.717345 0.671958
+                       Let the Right One In (sv 2008) -> Let Me In (en 2010) rev        1.0     True 0.7347          10 0.734680 0.700058 0.644738
+                         Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964) fwd        NaN     True 0.5938        3663 0.785749 0.762316 0.650759
+                         Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964) rev        NaN     True 0.5938        4461 0.816282 0.772596 0.662023
+                            Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022) fwd        1.0     True 0.8248           1 0.824830 0.647210 0.573008
+                            Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022) rev        1.0     True 0.8248           1 0.824830 0.629124 0.533780
+                  Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960) fwd      138.0     True 0.7331         385 0.890695 0.851064 0.714239
+                  Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960) rev       84.0     True 0.7331         308 0.836187 0.797414 0.696302
+                              Spoorloos (nl 1988) -> The Vanishing (en 1993) fwd       58.0     True 0.5857         347 0.633352 0.612515 0.566642
+                              Spoorloos (nl 1988) -> The Vanishing (en 1993) rev        NaN     True 0.5857       72158 0.786652 0.757072 0.703736
+                            Abre los ojos (es 1997) -> Vanilla Sky (en 2001) fwd        NaN     True 0.6559        2469 0.761950 0.719619 0.679669
+                            Abre los ojos (es 1997) -> Vanilla Sky (en 2001) rev      113.0     True 0.6559        1229 0.744634 0.694380 0.647072
+                         Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004) fwd        NaN     True 0.7546        1929 0.885975 0.843502 0.781635
+                         Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004) rev        5.0     True 0.7546           9 0.780567 0.737000 0.656952
+                                     [REC] (es 2007) -> Quarantine (en 2008) fwd       18.0     True 0.7891          57 0.828908 0.798394 0.739571
+                                     [REC] (es 2007) -> Quarantine (en 2008) rev        7.0     True 0.7891          20 0.855556 0.764114 0.660964
+                                    Insomnia (no 1997) -> Insomnia (en 2002) fwd        3.0     True 0.6831           4 0.713516 0.645179 0.584674
+                                    Insomnia (no 1997) -> Insomnia (en 2002) rev        NaN     True 0.6831        9000 0.853141 0.828507 0.771760
+Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011) fwd        2.0     True 0.7623           2 0.778632 0.642762 0.527900
+Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011) rev        5.0     True 0.7623           4 0.842179 0.680053 0.623729
+                                        Oldboy (ko 2003) -> Oldboy (en 2013) fwd        1.0     True 0.8858           1 0.885757 0.808814 0.767110
+                                        Oldboy (ko 2003) -> Oldboy (en 2013) rev        1.0     True 0.8858           1 0.885757 0.777688 0.734828
+                                      Ghajini (ta 2005) -> Ghajini (hi 2008) fwd       11.0     True 0.6649          46 0.677025 0.665110 0.626342
+                                      Ghajini (ta 2005) -> Ghajini (hi 2008) rev        NaN     True 0.6649        4028 0.793504 0.743191 0.697592
+                              Arjun Reddy (te 2017) -> Kabir Singh (hi 2019) fwd       15.0     True 0.7174         186 0.785546 0.724553 0.667218
+                              Arjun Reddy (te 2017) -> Kabir Singh (hi 2019) rev        1.0     True 0.7174           2 0.717404 0.658423 0.578800
+                                        Pokiri (te 2006) -> Wanted (hi 2009) fwd        NaN     True 0.4633      109048 0.733356 0.688493 0.635126
+                                        Pokiri (te 2006) -> Wanted (hi 2009) rev        NaN     True 0.4633       12524 0.761777 0.593062 0.524944
+                                  Bodyguard (ml 2010) -> Bodyguard (hi 2011) fwd       42.0     True 0.5291         915 0.723450 0.574342 0.490068
+                                  Bodyguard (ml 2010) -> Bodyguard (hi 2011) rev        NaN    False 0.5291        1503 0.626023 0.580899 0.516071
+                     Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007) fwd        2.0     True 0.6766           5 0.723714 0.643442 0.581077
+                     Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007) rev       14.0     True 0.6766          87 0.739740 0.683044 0.623758
+                        Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005) fwd        5.0     True 0.6537          21 0.723714 0.643442 0.581077
+                        Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005) rev        NaN     True 0.6537       26638 0.830977 0.811176 0.754921
+                              Intouchables (fr 2011) -> The Upside (en 2019) fwd        NaN     True 0.6532        2452 0.796376 0.708633 0.657343
+                              Intouchables (fr 2011) -> The Upside (en 2019) rev       15.0     True 0.6532          82 0.723970 0.660376 0.609446
+                      La Cage aux Folles (fr 1978) -> The Birdcage (en 1996) fwd        1.0     True 0.7825           1 0.782477 0.677174 0.605884
+                      La Cage aux Folles (fr 1978) -> The Birdcage (en 1996) rev        5.0     True 0.7825          13 0.812261 0.757385 0.663175
+                      Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004) fwd        1.0     True 0.8683           1 0.868289 0.656778 0.578466
+                      Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004) rev        1.0     True 0.8683           2 0.868289 0.715275 0.651881
+                                Nueve reinas (es 2000) -> Criminal (en 2004) fwd        NaN     True 0.6137        1359 0.751642 0.713399 0.634191
+                                Nueve reinas (es 2000) -> Criminal (en 2004) rev       48.0     True 0.6137         143 0.731429 0.666279 0.559241
+                    Profumo di donna (it 1974) -> Scent of a Woman (en 1992) fwd        NaN     True 0.5123      110275 0.755428 0.700250 0.630963
+                    Profumo di donna (it 1974) -> Scent of a Woman (en 1992) rev       50.0     True 0.5123         223 0.608597 0.537479 0.485120
+                                        Kaithi (ta 2019) -> Bholaa (hi 2023) fwd       42.0     True 0.6200         172 0.662192 0.644089 0.595704
+                                        Kaithi (ta 2019) -> Bholaa (hi 2023) rev        NaN     True 0.6200       39256 0.840705 0.824620 0.768798
+fwd precomputed list: {'n': 27, 'R@10': 0.37, 'R@50': 0.593, 'R@200': 0.704, 'MRR': 0.236}
+fwd exhaustive MiniLM: {'n': 27, 'R@10': 0.296, 'R@50': 0.407, 'R@200': 0.519, 'MRR': 0.197}
+rev precomputed list: {'n': 27, 'R@10': 0.37, 'R@50': 0.519, 'R@200': 0.593, 'MRR': 0.257}
+rev exhaustive MiniLM: {'n': 27, 'R@10': 0.296, 'R@50': 0.37, 'R@200': 0.481, 'MRR': 0.171}
+either-direction precomputed list: {'n': 27, 'R@10': 0.519, 'R@50': 0.778, 'R@200': 0.889, 'MRR': 0.347}
+either-direction exhaustive: {'n': 27, 'R@10': 0.444, 'R@50': 0.556, 'R@200': 0.667, 'MRR': 0.259}
+partner not indexed (fwd): 0; (rev): 1
+positive cosine: median 0.6766 min 0.4633 max 0.8858
+
+NEGATIVES (same trope, believed unrelated)
+                                                        pair list_rank  indexed    cos  exact_rank     sim1    sim10   sim200
+Shawshank Redemption vs Escape from Alcatraz (prison escape)      None     True 0.5945        1451 0.706878 0.667986 0.610234
+               Taken vs Commando (kidnapped daughter rescue)      None     True 0.5778        1019 0.735500 0.639146 0.583706
+     Die Hard vs Air Force One (lone hero vs hostage-takers)      None     True 0.5727        1564 0.693132 0.648128 0.589869
+        Gladiator vs Braveheart (historical warrior revenge)      None     True 0.4520       56147 0.839857 0.787804 0.596555
+             The Notebook vs Titanic (class-crossed romance)      None     True 0.4916      127745 0.796250 0.761882 0.686007
+done in 1s

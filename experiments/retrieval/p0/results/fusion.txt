@@ -1,0 +1,43 @@
+pool 415,865; with a MiniLM vector in catalog: 415,619
+Drishyam (ml 2013) -> Papanasam (ta 2015)                                        minilm_pool=None/None bm25=275/105 rrf=551/218
+Drishyam (ml 2013) -> Drishyam (hi 2015)                                         minilm_pool=6/None bm25=None/None rrf=12/None
+Infernal Affairs (cn 2002) -> The Departed (en 2006)                             minilm_pool=190/None bm25=6/2 rrf=10/19
+Ring (ja 1998) -> The Ring (en 2002)                                             minilm_pool=335/1 bm25=7/17 rrf=1/1
+Let the Right One In (sv 2008) -> Let Me In (en 2010)                            minilm_pool=8/3 bm25=None/643 rrf=17/5
+Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964)                              minilm_pool=None/None bm25=730/499 rrf=None/979
+Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022)                                 minilm_pool=1/1 bm25=1/1 rrf=1/1
+Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960)                       minilm_pool=317/271 bm25=40/90 rrf=45/93
+Spoorloos (nl 1988) -> The Vanishing (en 1993)                                   minilm_pool=182/None bm25=46/18 rrf=29/36
+Abre los ojos (es 1997) -> Vanilla Sky (en 2001)                                 minilm_pool=None/378 bm25=145/414 rrf=293/338
+Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004)                              minilm_pool=None/8 bm25=None/None rrf=None/19
+[REC] (es 2007) -> Quarantine (en 2008)                                          minilm_pool=43/12 bm25=1/1 rrf=2/3
+Insomnia (no 1997) -> Insomnia (en 2002)                                         minilm_pool=2/None bm25=3/22 rrf=1/56
+Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011)     minilm_pool=2/4 bm25=2/2 rrf=2/3
+Oldboy (ko 2003) -> Oldboy (en 2013)                                             minilm_pool=1/1 bm25=359/220 rrf=2/1
+Ghajini (ta 2005) -> Ghajini (hi 2008)                                           minilm_pool=35/None bm25=1/1 rrf=2/2
+Arjun Reddy (te 2017) -> Kabir Singh (hi 2019)                                   minilm_pool=81/2 bm25=3/2 rrf=4/1
+Pokiri (te 2006) -> Wanted (hi 2009)                                             minilm_pool=None/None bm25=None/None rrf=None/None
+Bodyguard (ml 2010) -> Bodyguard (hi 2011)                                       minilm_pool=708/None bm25=2/3 rrf=7/26
+Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007)                          minilm_pool=4/73 bm25=979/521 rrf=9/104
+Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005)                             minilm_pool=17/None bm25=None/856 rrf=43/None
+Intouchables (fr 2011) -> The Upside (en 2019)                                   minilm_pool=None/45 bm25=457/765 rrf=908/66
+La Cage aux Folles (fr 1978) -> The Birdcage (en 1996)                           minilm_pool=1/8 bm25=52/32 rrf=2/6
+Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004)                           minilm_pool=1/2 bm25=1/1 rrf=1/2
+Nueve reinas (es 2000) -> Criminal (en 2004)                                     minilm_pool=None/119 bm25=138/125 rrf=287/66
+Profumo di donna (it 1974) -> Scent of a Woman (en 1992)                         minilm_pool=None/139 bm25=None/None rrf=None/276
+Kaithi (ta 2019) -> Bholaa (hi 2023)                                             minilm_pool=127/None bm25=319/139 rrf=135/280
+minilm_pool fwd {'n': 27, 'R@10': 0.333, 'R@50': 0.444, 'R@200': 0.593, 'MRR': 0.211}
+minilm_pool rev {'n': 27, 'R@10': 0.333, 'R@50': 0.407, 'R@200': 0.519, 'MRR': 0.184}
+minilm_pool either {'n': 27, 'R@10': 0.444, 'R@50': 0.593, 'R@200': 0.778, 'MRR': 0.282}
+bm25 fwd {'n': 27, 'R@10': 0.37, 'R@50': 0.444, 'R@200': 0.556, 'MRR': 0.225}
+bm25 rev {'n': 27, 'R@10': 0.296, 'R@50': 0.444, 'R@200': 0.593, 'MRR': 0.225}
+bm25 either {'n': 27, 'R@10': 0.37, 'R@50': 0.481, 'R@200': 0.63, 'MRR': 0.246}
+rrf fwd {'n': 27, 'R@10': 0.481, 'R@50': 0.667, 'R@200': 0.704, 'MRR': 0.272}
+rrf rev {'n': 27, 'R@10': 0.37, 'R@50': 0.519, 'R@200': 0.704, 'MRR': 0.233}
+rrf either {'n': 27, 'R@10': 0.519, 'R@50': 0.704, 'R@200': 0.815, 'MRR': 0.327}
+NEGATIVES rank of B for query A (top-1000) minilm_pool / bm25 / rrf:
+  Shawshank Redemption vs Escape from Alcatraz (prison escape): None / 190 / 383
+  Taken vs Commando (kidnapped daughter rescue): 837 / None / None
+  Die Hard vs Air Force One (lone hero vs hostage-takers): None / None / None
+  Gladiator vs Braveheart (historical warrior revenge): None / None / None
+  The Notebook vs Titanic (class-crossed romance): None / None / None

@@ -1,0 +1,66 @@
+# Bootstrapped by 00; owned by 10 (devops-security).
+# Rule: no data, models, secrets or build outputs in git. TMDB data is private (no redistribution).
+
+# --- Data and derived artefacts (never commit) ---
+data/
+artifacts/
+outputs/
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.db-wal
+*.db-shm
+*.parquet
+*.npy
+*.npz
+*.faiss
+*.hnsw
+*.index
+*.jsonl.gz
+*.csv.gz
+*.tsv.gz
+
+# --- Models and model caches ---
+models/
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.ckpt
+.cache/
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+
+# --- Python and tooling ---
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
+build/
+dist/
+_site/
+node_modules/
+
+# --- Logs and local state ---
+logs/
+*.log
+.claude/settings.local.json
+.DS_Store

@@ -1,0 +1,142 @@
+W1222 17:36:54.254000 79829 torch/distributed/elastic/multiprocessing/redirects.py:32] NOTE: Redirects are currently not supported in MacOs.
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 29389.80it/s]
+Default prompt name is set to 'film'. This prompt applies unless overridden by `prompt`, `prompt_name`, or a method-specific prompt, including an empty prompt.
+{
+ "list": "rrf_bm25+minilm",
+ "k": 50,
+ "instruction": "Given a film plot synopsis, judge whether the document describes the same story, for example a remake or an adaptation of the same film",
+ "pairs_scored": 2700,
+ "score_s": 131.7,
+ "pairs_per_s": 20.5,
+ "ms_per_query": 2439,
+ "load_s": 0.4,
+ "peak_mps_driver_gb": 2.34,
+ "peak_rss_gb": 0.96,
+ "stage1_fwd": {
+  "R@1": 0.407,
+  "R@10": 0.63,
+  "R@50": 0.815,
+  "MRR": 0.48
+ },
+ "rerank_fwd": {
+  "R@1": 0.519,
+  "R@10": 0.704,
+  "R@50": 0.815,
+  "MRR": 0.589
+ },
+ "stage1_rev": {
+  "R@1": 0.444,
+  "R@10": 0.667,
+  "R@50": 0.815,
+  "MRR": 0.527
+ },
+ "rerank_rev": {
+  "R@1": 0.519,
+  "R@10": 0.778,
+  "R@50": 0.815,
+  "MRR": 0.6
+ },
+ "stage1_either": {
+  "R@1": 0.481,
+  "R@10": 0.741,
+  "R@50": 0.815,
+  "MRR": 0.566
+ },
+ "rerank_either": {
+  "R@1": 0.63,
+  "R@10": 0.778,
+  "R@50": 0.815,
+  "MRR": 0.686
+ },
+ "negatives": [
+  {
+   "label": "Shawshank Redemption vs Escape from Alcatraz (prison escape)",
+   "stage1": 5,
+   "reranked": 24,
+   "score": -7.5
+  },
+  {
+   "label": "Taken vs Commando (kidnapped daughter rescue)",
+   "stage1": 324,
+   "reranked": null,
+   "score": null
+  },
+  {
+   "label": "Die Hard vs Air Force One (lone hero vs hostage-takers)",
+   "stage1": null,
+   "reranked": null,
+   "score": null
+  },
+  {
+   "label": "Gladiator vs Braveheart (historical warrior revenge)",
+   "stage1": 872,
+   "reranked": null,
+   "score": null
+  },
+  {
+   "label": "The Notebook vs Titanic (class-crossed romance)",
+   "stage1": 458,
+   "reranked": null,
+   "score": null
+  }
+ ],
+ "pos_target_score_min_median": [
+  -6.562,
+  4.5
+ ]
+}
+ pair dir  stage1  reranked  target_score  top1_score
+    1 fwd    45.0       1.0       -4.0625     -4.0625
+    1 rev    29.0       1.0        4.1250      4.1250
+    2 fwd   927.0     927.0           NaN     -4.0625
+    2 rev     NaN       NaN           NaN      4.3750
+    3 fwd     4.0       1.0        6.4375      6.4375
+    3 rev     2.0       1.0        4.1250      4.1250
+    4 fwd     1.0       1.0        6.7500      6.7500
+    4 rev     1.0       1.0        8.6250      8.6250
+    5 fwd    16.0       5.0        0.1250      5.1875
+    5 rev     3.0       1.0        0.2500      0.2500
+    6 fwd     6.0       4.0       -2.1250      3.1250
+    6 rev     1.0       2.0       -0.7500      2.2500
+    7 fwd     1.0       1.0        1.1250      1.1250
+    7 rev     1.0       1.0        5.3125      5.3125
+    8 fwd     2.0       2.0        2.1250      3.8750
+    8 rev     2.0       5.0       -0.2500      4.4375
+    9 fwd     6.0       2.0        4.4375      4.9375
+    9 rev    15.0       1.0        5.7500      5.7500
+   10 fwd     1.0       1.0        4.7500      4.7500
+   10 rev     1.0       1.0        4.6875      4.6875
+   11 fwd   361.0     361.0           NaN      5.1250
+   11 rev   219.0     219.0           NaN      2.5000
+   12 fwd     1.0       1.0        7.6875      7.6875
+   12 rev     1.0       1.0        7.1250      7.1250
+   13 fwd     1.0       1.0        1.8750      1.8750
+   13 rev     3.0       3.0        1.3750      2.3750
+   14 fwd     1.0       1.0        6.0625      6.0625
+   14 rev     1.0       1.0        6.8750      6.8750
+   15 fwd     4.0      11.0       -1.1250      4.3125
+   15 rev     1.0       1.0        3.5000      3.5000
+   16 fwd     1.0       1.0        6.5625      6.5625
+   16 rev     1.0       1.0        6.4375      6.4375
+   17 fwd     1.0       1.0        7.1250      7.1250
+   17 rev     1.0       1.0        7.5625      7.5625
+   18 fwd     NaN       NaN           NaN      2.1250
+   18 rev     NaN       NaN           NaN      5.8125
+   19 fwd     1.0       1.0        8.0000      8.0000
+   19 rev     1.0       2.0        5.9375      6.6875
+   20 fwd    31.0       4.0        4.5625      5.6250
+   20 rev     5.0       6.0       -2.5000      5.3750
+   21 fwd    11.0      17.0       -2.8750      5.6250
+   21 rev     9.0      12.0       -1.5625      3.0000
+   22 fwd    90.0      90.0           NaN      0.2500
+   22 rev   160.0     160.0           NaN      2.3750
+   23 fwd     1.0       1.0        6.6875      6.6875
+   23 rev     1.0       1.0        6.6250      6.6250
+   24 fwd     1.0       1.0        6.3750      6.3750
+   24 rev     1.0       1.0        5.9375      5.9375
+   25 fwd    12.0      31.0       -6.5625      3.1250
+   25 rev    22.0       6.0       -2.3125      3.3750
+   26 fwd     NaN       NaN           NaN     -1.5000
+   26 rev     NaN       NaN           NaN      0.5000
+   27 fwd     3.0       1.0        4.4375      4.4375
+   27 rev    12.0       4.0        3.8750      5.6875

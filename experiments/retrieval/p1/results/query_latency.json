@@ -1,0 +1,15 @@
+{
+ "threads": 4,
+ "minilm": {
+  "cpu_ms_median": 4,
+  "cpu_ms_max": 7,
+  "n": 17
+ },
+ "qwen3": {
+  "cpu_ms_median": 119,
+  "cpu_ms_max": 196,
+  "n": 17
+ },
+ "numpy_binary1024_asym_ms": 204,
+ "numpy_int8_256_ms": 25
+}

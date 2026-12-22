@@ -1,0 +1,6 @@
+label,a,b,bm25,minilm,minilm_cos,rrf_bm25+minilm,mpnet,mpnet_cos,qwen3,qwen3_cos,qwen3_inst,qwen3_inst_cos,rrf_bm25+qwen3_inst
+Shawshank Redemption vs Escape from Alcatraz (prison escape),278,10734,14.0,48,0.409,5.0,6145,0.321,1916,0.44,4313,0.398,48.0
+Taken vs Commando (kidnapped daughter rescue),8681,10999,950.0,214,0.377,324.0,20,0.586,15,0.601,14,0.604,30.0
+Die Hard vs Air Force One (lone hero vs hostage-takers),562,9772,,538,0.326,,424,0.442,2837,0.434,4138,0.378,
+Gladiator vs Braveheart (historical warrior revenge),98,197,448.0,6346,0.134,872.0,176,0.337,2879,0.359,6341,0.295,887.0
+The Notebook vs Titanic (class-crossed romance),11036,597,214.0,1874,0.331,458.0,12525,0.29,2326,0.424,1545,0.399,440.0

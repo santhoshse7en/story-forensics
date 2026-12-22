@@ -1,0 +1,40 @@
+pool with overview: 415,865 films (read 0.5s)
+FTS5 insert 4.0s, insert+optimize 4.9s, size 203.0 MB
+Drishyam (ml 2013) -> Papanasam (ta 2015)                                        | fwd ok rank=275 130ms | rev ok rank=105 105ms
+Drishyam (ml 2013) -> Drishyam (hi 2015)                                         | fwd ok rank=None 128ms | rev ok rank=None 69ms
+Infernal Affairs (cn 2002) -> The Departed (en 2006)                             | fwd ok rank=6 108ms | rev ok rank=2 78ms
+Ring (ja 1998) -> The Ring (en 2002)                                             | fwd ok rank=7 85ms | rev ok rank=17 107ms
+Let the Right One In (sv 2008) -> Let Me In (en 2010)                            | fwd ok rank=None 137ms | rev ok rank=643 64ms
+Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964)                              | fwd ok rank=730 135ms | rev ok rank=499 137ms
+Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022)                                 | fwd ok rank=1 77ms | rev ok rank=1 99ms
+Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960)                       | fwd ok rank=40 94ms | rev ok rank=90 31ms
+Spoorloos (nl 1988) -> The Vanishing (en 1993)                                   | fwd ok rank=46 117ms | rev ok rank=18 33ms
+Abre los ojos (es 1997) -> Vanilla Sky (en 2001)                                 | fwd ok rank=145 96ms | rev ok rank=414 103ms
+Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004)                              | fwd ok rank=None 68ms | rev ok rank=None 90ms
+[REC] (es 2007) -> Quarantine (en 2008)                                          | fwd ok rank=1 32ms | rev ok rank=1 35ms
+Insomnia (no 1997) -> Insomnia (en 2002)                                         | fwd ok rank=3 97ms | rev ok rank=22 45ms
+Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011)     | fwd ok rank=2 98ms | rev ok rank=2 80ms
+Oldboy (ko 2003) -> Oldboy (en 2013)                                             | fwd ok rank=359 53ms | rev ok rank=220 70ms
+Ghajini (ta 2005) -> Ghajini (hi 2008)                                           | fwd ok rank=1 80ms | rev ok rank=1 58ms
+Arjun Reddy (te 2017) -> Kabir Singh (hi 2019)                                   | fwd ok rank=3 57ms | rev ok rank=2 27ms
+Pokiri (te 2006) -> Wanted (hi 2009)                                             | fwd ok rank=None 56ms | rev ok rank=None 39ms
+Bodyguard (ml 2010) -> Bodyguard (hi 2011)                                       | fwd ok rank=2 69ms | rev ok rank=3 67ms
+Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007)                          | fwd ok rank=979 112ms | rev ok rank=521 96ms
+Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005)                             | fwd ok rank=None 113ms | rev ok rank=856 22ms
+Intouchables (fr 2011) -> The Upside (en 2019)                                   | fwd ok rank=457 66ms | rev ok rank=765 133ms
+La Cage aux Folles (fr 1978) -> The Birdcage (en 1996)                           | fwd ok rank=52 100ms | rev ok rank=32 32ms
+Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004)                           | fwd ok rank=1 160ms | rev ok rank=1 162ms
+Nueve reinas (es 2000) -> Criminal (en 2004)                                     | fwd ok rank=138 17ms | rev ok rank=125 151ms
+Profumo di donna (it 1974) -> Scent of a Woman (en 1992)                         | fwd ok rank=None 17ms | rev ok rank=None 142ms
+Kaithi (ta 2019) -> Bholaa (hi 2023)                                             | fwd ok rank=319 75ms | rev ok rank=139 54ms
+fwd {'n': 27, 'R@10': 0.37, 'R@50': 0.444, 'R@200': 0.556, 'MRR': 0.225}
+rev {'n': 27, 'R@10': 0.296, 'R@50': 0.444, 'R@200': 0.593, 'MRR': 0.225}
+either {'n': 27, 'R@10': 0.37, 'R@50': 0.481, 'R@200': 0.63, 'MRR': 0.246}
+NEGATIVES (rank of B for query A, top-1000):
+  Shawshank Redemption vs Escape from Alcatraz (prison escape): ok rank=190
+  Taken vs Commando (kidnapped daughter rescue): ok rank=None
+  Die Hard vs Air Force One (lone hero vs hostage-takers): ok rank=None
+  Gladiator vs Braveheart (historical warrior revenge): ok rank=None
+  The Notebook vs Titanic (class-crossed romance): ok rank=None
+query latency ms over 54 queries (top-1001, warm): median 80, p90 135, max 162
+total 12s

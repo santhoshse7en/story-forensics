@@ -1,0 +1,42 @@
+onnx-community/Qwen3-Embedding-0.6B-ONNX sha c25a394dd583836952667c12f008335071b3f43d license None
+   onnx/model.onnx                              307.2 MB
+   onnx/model.onnx_data                        2093.4 MB
+   onnx/model_bnb4.onnx                         886.6 MB
+   onnx/model_fp16.onnx                           0.6 MB
+   onnx/model_fp16.onnx_data                   1199.9 MB
+   onnx/model_int8.onnx                         613.5 MB
+   onnx/model_q4.onnx                           914.1 MB
+   onnx/model_q4f16.onnx                        567.5 MB
+   onnx/model_quantized.onnx                    613.5 MB
+   onnx/model_uint8.onnx                        613.5 MB
+   tokenizer.json                                11.4 MB
+Xenova/all-MiniLM-L6-v2 sha 751bff37182d3f1213fa05d7196b954e230abad9 license apache-2.0
+   onnx/model.onnx                               90.4 MB
+   onnx/model_bnb4.onnx                          53.9 MB
+   onnx/model_fp16.onnx                          45.3 MB
+   onnx/model_int8.onnx                          23.0 MB
+   onnx/model_q4.onnx                            54.6 MB
+   onnx/model_q4f16.onnx                         30.0 MB
+   onnx/model_quantized.onnx                     23.0 MB
+   onnx/model_uint8.onnx                         22.8 MB
+   tokenizer.json                                 0.7 MB
+Xenova/paraphrase-multilingual-MiniLM-L12-v2 sha 2c4055b12046f11709e9df2c122e59ffbdc2f900 license None
+   onnx/model.onnx                              470.3 MB
+   onnx/model_bnb4.onnx                         397.3 MB
+   onnx/model_fp16.onnx                         235.3 MB
+   onnx/model_int8.onnx                         118.1 MB
+   onnx/model_q4.onnx                           398.6 MB
+   onnx/model_q4f16.onnx                        204.8 MB
+   onnx/model_quantized.onnx                    118.3 MB
+   onnx/model_uint8.onnx                        118.1 MB
+   tokenizer.json                                17.1 MB
+Xenova/multilingual-e5-small sha 761b726dd34fb83930e26aab4e9ac3899aa1fa78 license None
+   onnx/model.onnx                              470.3 MB
+   onnx/model_bnb4.onnx                         397.3 MB
+   onnx/model_fp16.onnx                         235.3 MB
+   onnx/model_int8.onnx                         118.1 MB
+   onnx/model_q4.onnx                           398.6 MB
+   onnx/model_q4f16.onnx                        204.8 MB
+   onnx/model_quantized.onnx                    118.3 MB
+   onnx/model_uint8.onnx                        118.1 MB
+   tokenizer.json                                17.1 MB

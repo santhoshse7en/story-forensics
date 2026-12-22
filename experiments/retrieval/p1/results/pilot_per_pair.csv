@@ -1,0 +1,1459 @@
+pair,label,dir,query,target,method,rank,cos
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,bm25,14.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,minilm,1297.0,0.3094128668308258
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,rrf_bm25+minilm,45.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,mpnet,289.0,0.43565434217453003
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,rrf_bm25+mpnet,9.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3,52.0,0.5142921805381775
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,rrf_bm25+qwen3,1.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_fp16w,54.0,0.5135745406150818
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_inst,1.0,0.6155614852905273
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,rrf_bm25+qwen3_inst,1.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_d512,16.0,0.5837591886520386
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_inst_d512,1.0,0.6603419184684753
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_d256,77.0,0.5727617740631104
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_inst_d256,5.0,0.6559664607048035
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,rrf_bm25+qwen3_inst_d256,1.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_d128,387.0,0.5724157094955444
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_inst_d128,9.0,0.6661508083343506
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_d64,520.0,0.6373627185821533
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_inst_d64,28.0,0.7122375965118408
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_inst_d1024_int8,1.0,0.6151403188705444
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_d1024_bin_hamming,157.0,326.0
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_inst_d1024_bin_asym,1.0,15.323884963989258
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_inst_d256_int8,5.0,0.6565110683441162
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,rrf_bm25+qwen3_inst_d256_int8,1.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_d256_bin_hamming,1484.0,90.0
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,qwen3_inst_d256_bin_asym,3.0,7.978919506072998
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),fwd,244049,330421,minilm_int8,1301.0,0.3092147409915924
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,bm25,8.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,minilm,981.0,0.3094128668308258
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,rrf_bm25+minilm,29.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,mpnet,128.0,0.43565434217453003
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,rrf_bm25+mpnet,10.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3,412.0,0.5142921805381775
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,rrf_bm25+qwen3,23.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_fp16w,457.0,0.5135745406150818
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_inst,415.0,0.4554193615913391
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,rrf_bm25+qwen3_inst,22.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_d512,153.0,0.5837591886520386
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_inst_d512,130.0,0.5303154587745667
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_d256,288.0,0.5727617740631104
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_inst_d256,302.0,0.5120969414710999
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,rrf_bm25+qwen3_inst_d256,13.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_d128,459.0,0.5724157094955444
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_inst_d128,662.0,0.49981021881103516
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_d64,464.0,0.6373627185821533
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_inst_d64,1114.0,0.5590581893920898
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_inst_d1024_int8,416.0,0.45507609844207764
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_d1024_bin_hamming,900.0,326.0
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_inst_d1024_bin_asym,793.0,10.386279106140137
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_inst_d256_int8,302.0,0.5119975805282593
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,rrf_bm25+qwen3_inst_d256_int8,13.0,
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_d256_bin_hamming,1998.0,90.0
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,qwen3_inst_d256_bin_asym,800.0,5.7561235427856445
+1,Drishyam (ml 2013) -> Papanasam (ta 2015),rev,330421,244049,minilm_int8,980.0,0.30949896574020386
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,bm25,,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,minilm,473.0,0.34393560886383057
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,rrf_bm25+minilm,927.0,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,mpnet,15.0,0.5111750960350037
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,rrf_bm25+mpnet,33.0,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3,494.0,0.4619429111480713
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,rrf_bm25+qwen3,963.0,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_fp16w,494.0,0.46133002638816833
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_inst,214.0,0.5019813776016235
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,rrf_bm25+qwen3_inst,455.0,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_d512,739.0,0.4985542297363281
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_inst_d512,258.0,0.5315110087394714
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_d256,375.0,0.5313765406608582
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_inst_d256,133.0,0.5665947794914246
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,rrf_bm25+qwen3_inst_d256,278.0,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_d128,2563.0,0.5031402111053467
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_inst_d128,839.0,0.5497490167617798
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_d64,4157.0,0.5434248447418213
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_inst_d64,1786.0,0.5795934200286865
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_inst_d1024_int8,214.0,0.5019506812095642
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_d1024_bin_hamming,226.0,318.0
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_inst_d1024_bin_asym,71.0,12.694469451904297
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_inst_d256_int8,133.0,0.5668233036994934
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,rrf_bm25+qwen3_inst_d256_int8,278.0,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_d256_bin_hamming,696.0,96.0
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,qwen3_inst_d256_bin_asym,43.0,7.281080722808838
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),fwd,244049,352173,minilm_int8,473.0,0.3439534306526184
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,bm25,,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,minilm,937.0,0.34393560886383057
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,rrf_bm25+minilm,,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,mpnet,407.0,0.5111750960350037
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,rrf_bm25+mpnet,801.0,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3,1172.0,0.4619429111480713
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,rrf_bm25+qwen3,,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_fp16w,1235.0,0.46133002638816833
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_inst,1552.0,0.4317249059677124
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,rrf_bm25+qwen3_inst,,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_d512,1089.0,0.4985542297363281
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_inst_d512,1008.0,0.4819281995296478
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_d256,1219.0,0.5313765406608582
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_inst_d256,1047.0,0.5173360109329224
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,rrf_bm25+qwen3_inst_d256,,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_d128,2850.0,0.5031402111053467
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_inst_d128,2440.0,0.49824824929237366
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_d64,3595.0,0.5434248447418213
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_inst_d64,4324.0,0.5095670819282532
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_inst_d1024_int8,1561.0,0.43143874406814575
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_d1024_bin_hamming,1729.0,318.0
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_inst_d1024_bin_asym,2107.0,10.363113403320312
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_inst_d256_int8,1046.0,0.5174955129623413
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,rrf_bm25+qwen3_inst_d256_int8,,
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_d256_bin_hamming,3878.0,96.0
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,qwen3_inst_d256_bin_asym,2453.0,5.857555866241455
+2,Drishyam (ml 2013) -> Drishyam (hi 2015),rev,352173,244049,minilm_int8,939.0,0.34381696581840515
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,bm25,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,minilm,24.0,0.5047643184661865
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,rrf_bm25+minilm,4.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,mpnet,12.0,0.6728141903877258
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,rrf_bm25+mpnet,2.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3,1.0,0.7125536203384399
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,rrf_bm25+qwen3,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_fp16w,1.0,0.7149931192398071
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_inst,1.0,0.7002811431884766
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,rrf_bm25+qwen3_inst,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_d512,1.0,0.7372440099716187
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_inst_d512,1.0,0.7192224264144897
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_d256,3.0,0.7334674596786499
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_inst_d256,1.0,0.7293148040771484
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,rrf_bm25+qwen3_inst_d256,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_d128,9.0,0.7290883660316467
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_inst_d128,1.0,0.7420466542243958
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_d64,5.0,0.7975893020629883
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_inst_d64,2.0,0.7701181769371033
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_inst_d1024_int8,1.0,0.700482964515686
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_d1024_bin_hamming,3.0,472.0
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_inst_d1024_bin_asym,2.0,16.664710998535156
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_inst_d256_int8,1.0,0.7292995452880859
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,rrf_bm25+qwen3_inst_d256_int8,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_d256_bin_hamming,7.0,124.0
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,qwen3_inst_d256_bin_asym,8.0,8.111751556396484
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),fwd,10775,1422,minilm_int8,24.0,0.5049684643745422
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,bm25,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,minilm,13.0,0.5047643184661865
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,rrf_bm25+minilm,2.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,mpnet,10.0,0.6728141903877258
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,rrf_bm25+mpnet,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3,1.0,0.7125536203384399
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,rrf_bm25+qwen3,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_fp16w,1.0,0.7149931192398071
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_inst,1.0,0.7126394510269165
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,rrf_bm25+qwen3_inst,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_d512,1.0,0.7372440099716187
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_inst_d512,1.0,0.7365832328796387
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_d256,2.0,0.7334674596786499
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_inst_d256,1.0,0.7330740690231323
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,rrf_bm25+qwen3_inst_d256,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_d128,4.0,0.7290883660316467
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_inst_d128,2.0,0.716221272945404
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_d64,3.0,0.7975893020629883
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_inst_d64,1.0,0.7992662191390991
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_inst_d1024_int8,1.0,0.7129860520362854
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_d1024_bin_hamming,2.0,472.0
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_inst_d1024_bin_asym,1.0,17.852596282958984
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_inst_d256_int8,1.0,0.7328424453735352
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,rrf_bm25+qwen3_inst_d256_int8,1.0,
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_d256_bin_hamming,17.0,124.0
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,qwen3_inst_d256_bin_asym,1.0,9.067804336547852
+3,Infernal Affairs (cn 2002) -> The Departed (en 2006),rev,1422,10775,minilm_int8,13.0,0.504116415977478
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,bm25,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,minilm,1.0,0.6427844762802124
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,rrf_bm25+minilm,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,mpnet,79.0,0.5673084259033203
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,rrf_bm25+mpnet,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3,1.0,0.7278972864151001
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,rrf_bm25+qwen3,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_fp16w,1.0,0.7281385660171509
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_inst,1.0,0.679989755153656
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,rrf_bm25+qwen3_inst,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_d512,1.0,0.7451332211494446
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_inst_d512,1.0,0.7207365036010742
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_d256,1.0,0.7782243490219116
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_inst_d256,1.0,0.7678876519203186
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,rrf_bm25+qwen3_inst_d256,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_d128,2.0,0.7800079584121704
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_inst_d128,1.0,0.7894619107246399
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_d64,5.0,0.7882614731788635
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_inst_d64,2.0,0.7907402515411377
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_inst_d1024_int8,1.0,0.6799153089523315
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_d1024_bin_hamming,2.0,504.0
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_inst_d1024_bin_asym,1.0,16.773807525634766
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_inst_d256_int8,1.0,0.7682198286056519
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,rrf_bm25+qwen3_inst_d256_int8,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_d256_bin_hamming,33.0,128.0
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,qwen3_inst_d256_bin_asym,1.0,9.008292198181152
+4,Ring (ja 1998) -> The Ring (en 2002),fwd,2671,565,minilm_int8,1.0,0.6431077718734741
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,bm25,2.0,
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,minilm,1.0,0.6427844762802124
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,rrf_bm25+minilm,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,mpnet,3.0,0.5673084259033203
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,rrf_bm25+mpnet,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3,1.0,0.7278972864151001
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,rrf_bm25+qwen3,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_fp16w,1.0,0.7281385660171509
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_inst,1.0,0.7240759134292603
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,rrf_bm25+qwen3_inst,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_d512,1.0,0.7451332211494446
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_inst_d512,1.0,0.7534917593002319
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_d256,1.0,0.7782243490219116
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_inst_d256,1.0,0.7801845073699951
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,rrf_bm25+qwen3_inst_d256,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_d128,1.0,0.7800079584121704
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_inst_d128,1.0,0.7723069787025452
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_d64,1.0,0.7882614731788635
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_inst_d64,1.0,0.7968518733978271
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_inst_d1024_int8,1.0,0.7239218950271606
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_d1024_bin_hamming,1.0,504.0
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_inst_d1024_bin_asym,1.0,18.434558868408203
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_inst_d256_int8,1.0,0.7790998220443726
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,rrf_bm25+qwen3_inst_d256_int8,1.0,
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_d256_bin_hamming,9.0,128.0
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,qwen3_inst_d256_bin_asym,1.0,8.895337104797363
+4,Ring (ja 1998) -> The Ring (en 2002),rev,565,2671,minilm_int8,1.0,0.642911434173584
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,bm25,151.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,minilm,18.0,0.48375949263572693
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,rrf_bm25+minilm,16.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,mpnet,1788.0,0.4260786175727844
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,rrf_bm25+mpnet,311.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3,10.0,0.6291195154190063
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,rrf_bm25+qwen3,8.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_fp16w,10.0,0.6263279914855957
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_inst,14.0,0.5746245384216309
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,rrf_bm25+qwen3_inst,9.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_d512,9.0,0.660749614238739
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_inst_d512,12.0,0.6142645478248596
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_d256,12.0,0.6670659184455872
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_inst_d256,27.0,0.6197528839111328
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,rrf_bm25+qwen3_inst_d256,19.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_d128,29.0,0.6438583135604858
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_inst_d128,41.0,0.6071778535842896
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_d64,7.0,0.750280499458313
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_inst_d64,20.0,0.7059184312820435
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_inst_d1024_int8,14.0,0.5743309259414673
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_d1024_bin_hamming,7.0,446.0
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_inst_d1024_bin_asym,11.0,14.391536712646484
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_inst_d256_int8,27.0,0.6189849376678467
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,rrf_bm25+qwen3_inst_d256_int8,19.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_d256_bin_hamming,17.0,126.0
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,qwen3_inst_d256_bin_asym,44.0,7.322665214538574
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),fwd,13310,41402,minilm_int8,18.0,0.4841265082359314
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,bm25,40.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,minilm,9.0,0.48375949263572693
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,rrf_bm25+minilm,3.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,mpnet,623.0,0.4260786175727844
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,rrf_bm25+mpnet,68.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3,5.0,0.6291195154190063
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,rrf_bm25+qwen3,4.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_fp16w,6.0,0.6263279914855957
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_inst,4.0,0.5622895956039429
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,rrf_bm25+qwen3_inst,4.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_d512,6.0,0.660749614238739
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_inst_d512,3.0,0.5944929122924805
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_d256,12.0,0.6670659184455872
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_inst_d256,9.0,0.5887506604194641
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,rrf_bm25+qwen3_inst_d256,4.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_d128,48.0,0.6438583135604858
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_inst_d128,46.0,0.5838264226913452
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_d64,11.0,0.750280499458313
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_inst_d64,32.0,0.6920833587646484
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_inst_d1024_int8,4.0,0.562325656414032
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_d1024_bin_hamming,5.0,446.0
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_inst_d1024_bin_asym,5.0,13.484668731689453
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_inst_d256_int8,9.0,0.588912844657898
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,rrf_bm25+qwen3_inst_d256_int8,4.0,
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_d256_bin_hamming,12.0,126.0
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,qwen3_inst_d256_bin_asym,13.0,7.2245893478393555
+5,Let the Right One In (sv 2008) -> Let Me In (en 2010),rev,41402,13310,minilm_int8,9.0,0.48420989513397217
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,bm25,55.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,minilm,2.0,0.5577913522720337
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,rrf_bm25+minilm,6.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,mpnet,87.0,0.5604135394096375
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,rrf_bm25+mpnet,28.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3,132.0,0.5582266449928284
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,rrf_bm25+qwen3,37.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_fp16w,134.0,0.5583947896957397
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_inst,124.0,0.5312604904174805
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,rrf_bm25+qwen3_inst,36.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_d512,119.0,0.5873490571975708
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_inst_d512,132.0,0.5610711574554443
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_d256,731.0,0.5452563166618347
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_inst_d256,876.0,0.5152857303619385
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,rrf_bm25+qwen3_inst_d256,100.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_d128,1160.0,0.5561663508415222
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_inst_d128,1442.0,0.5288528203964233
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_d64,2339.0,0.5450870990753174
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_inst_d64,2202.0,0.5490858554840088
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_inst_d1024_int8,125.0,0.5309998989105225
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_d1024_bin_hamming,234.0,362.0
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_inst_d1024_bin_asym,179.0,12.817024230957031
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_inst_d256_int8,870.0,0.5157907605171204
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,rrf_bm25+qwen3_inst_d256_int8,100.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_d256_bin_hamming,2034.0,88.0
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,qwen3_inst_d256_bin_asym,2329.0,5.6461992263793945
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),fwd,11878,391,minilm_int8,2.0,0.5581402778625488
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,bm25,32.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,minilm,1.0,0.5577913522720337
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,rrf_bm25+minilm,1.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,mpnet,5.0,0.5604135394096375
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,rrf_bm25+mpnet,2.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3,24.0,0.5582266449928284
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,rrf_bm25+qwen3,4.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_fp16w,23.0,0.5583947896957397
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_inst,31.0,0.5161699652671814
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,rrf_bm25+qwen3_inst,5.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_d512,39.0,0.5873490571975708
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_inst_d512,86.0,0.5338926315307617
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_d256,959.0,0.5452563166618347
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_inst_d256,552.0,0.5300031900405884
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,rrf_bm25+qwen3_inst_d256,47.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_d128,2355.0,0.5561663508415222
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_inst_d128,1644.0,0.5287761688232422
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_d64,6844.0,0.5450870990753174
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_inst_d64,5995.0,0.5095205307006836
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_inst_d1024_int8,31.0,0.5161237716674805
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_d1024_bin_hamming,52.0,362.0
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_inst_d1024_bin_asym,28.0,12.759204864501953
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_inst_d256_int8,556.0,0.5298138856887817
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,rrf_bm25+qwen3_inst_d256_int8,49.0,
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_d256_bin_hamming,1351.0,88.0
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,qwen3_inst_d256_bin_asym,587.0,6.401713848114014
+6,Yojimbo (ja 1961) -> A Fistful of Dollars (it 1964),rev,391,11878,minilm_int8,1.0,0.5575624704360962
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,bm25,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,minilm,1.0,0.6650051474571228
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,rrf_bm25+minilm,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,mpnet,1.0,0.6336009502410889
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,rrf_bm25+mpnet,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3,1.0,0.6802501678466797
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,rrf_bm25+qwen3,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_fp16w,1.0,0.6830316781997681
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_inst,1.0,0.627571165561676
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,rrf_bm25+qwen3_inst,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_d512,1.0,0.7043956518173218
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_inst_d512,2.0,0.6541028022766113
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_d256,1.0,0.7460758686065674
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_inst_d256,1.0,0.6965838074684143
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,rrf_bm25+qwen3_inst_d256,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_d128,1.0,0.7533420920372009
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_inst_d128,1.0,0.7077796459197998
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_d64,1.0,0.7990226745605469
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_inst_d64,2.0,0.7557160258293152
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_inst_d1024_int8,1.0,0.6275105476379395
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_d1024_bin_hamming,1.0,484.0
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_inst_d1024_bin_asym,1.0,15.911863327026367
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_inst_d256_int8,1.0,0.6961138248443604
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,rrf_bm25+qwen3_inst_d256_int8,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_d256_bin_hamming,3.0,132.0
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,qwen3_inst_d256_bin_asym,1.0,8.48874282836914
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),fwd,432139,851783,minilm_int8,1.0,0.6650435328483582
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,bm25,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,minilm,1.0,0.6650051474571228
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,rrf_bm25+minilm,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,mpnet,1.0,0.6336009502410889
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,rrf_bm25+mpnet,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3,1.0,0.6802501678466797
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,rrf_bm25+qwen3,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_fp16w,1.0,0.6830316781997681
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_inst,2.0,0.6112518906593323
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,rrf_bm25+qwen3_inst,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_d512,1.0,0.7043956518173218
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_inst_d512,2.0,0.6594614386558533
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_d256,1.0,0.7460758686065674
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_inst_d256,1.0,0.6865566968917847
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,rrf_bm25+qwen3_inst_d256,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_d128,1.0,0.7533420920372009
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_inst_d128,1.0,0.7238787412643433
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_d64,1.0,0.7990226745605469
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_inst_d64,2.0,0.7886951565742493
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_inst_d1024_int8,2.0,0.6109963655471802
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_d1024_bin_hamming,1.0,484.0
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_inst_d1024_bin_asym,3.0,14.60688304901123
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_inst_d256_int8,1.0,0.6865417957305908
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,rrf_bm25+qwen3_inst_d256_int8,1.0,
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_d256_bin_hamming,7.0,132.0
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,qwen3_inst_d256_bin_asym,3.0,8.012110710144043
+7,Vikram Vedha (ta 2017) -> Vikram Vedha (hi 2022),rev,851783,432139,minilm_int8,1.0,0.6647006273269653
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,bm25,3.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,minilm,10.0,0.5399470329284668
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,rrf_bm25+minilm,2.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,mpnet,18.0,0.5844619274139404
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,rrf_bm25+mpnet,2.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3,3.0,0.6588072180747986
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,rrf_bm25+qwen3,2.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_fp16w,3.0,0.6591477990150452
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_inst,2.0,0.6184805035591125
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,rrf_bm25+qwen3_inst,2.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_d512,4.0,0.6695295572280884
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_inst_d512,2.0,0.632793128490448
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_d256,4.0,0.7062994241714478
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_inst_d256,2.0,0.6837469339370728
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,rrf_bm25+qwen3_inst_d256,2.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_d128,4.0,0.7165015935897827
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_inst_d128,3.0,0.6954213380813599
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_d64,5.0,0.7282674312591553
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_inst_d64,3.0,0.7573452591896057
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_inst_d1024_int8,2.0,0.6179280281066895
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_d1024_bin_hamming,6.0,428.0
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_inst_d1024_bin_asym,2.0,15.245000839233398
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_inst_d256_int8,2.0,0.6840529441833496
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,rrf_bm25+qwen3_inst_d256_int8,2.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_d256_bin_hamming,2.0,132.0
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,qwen3_inst_d256_bin_asym,2.0,8.467571258544922
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),fwd,346,966,minilm_int8,10.0,0.5401357412338257
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,bm25,9.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,minilm,1.0,0.5399470329284668
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,rrf_bm25+minilm,2.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,mpnet,9.0,0.5844619274139404
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,rrf_bm25+mpnet,3.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3,3.0,0.6588072180747986
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,rrf_bm25+qwen3,2.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_fp16w,3.0,0.6591477990150452
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_inst,1.0,0.6238781809806824
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,rrf_bm25+qwen3_inst,1.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_d512,4.0,0.6695295572280884
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_inst_d512,3.0,0.640170156955719
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_d256,6.0,0.7062994241714478
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_inst_d256,7.0,0.6600942611694336
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,rrf_bm25+qwen3_inst_d256,3.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_d128,13.0,0.7165015935897827
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_inst_d128,9.0,0.687178373336792
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_d64,30.0,0.7282674312591553
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_inst_d64,29.0,0.695780873298645
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_inst_d1024_int8,1.0,0.6239112615585327
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_d1024_bin_hamming,11.0,428.0
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_inst_d1024_bin_asym,4.0,15.254654884338379
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_inst_d256_int8,7.0,0.6601629257202148
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,rrf_bm25+qwen3_inst_d256_int8,3.0,
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_d256_bin_hamming,4.0,132.0
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,qwen3_inst_d256_bin_asym,17.0,7.778785705566406
+8,Seven Samurai (ja 1954) -> The Magnificent Seven (en 1960),rev,966,346,minilm_int8,1.0,0.5404812097549438
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,bm25,9.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,minilm,193.0,0.3187451958656311
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,rrf_bm25+minilm,6.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,mpnet,725.0,0.4579605460166931
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,rrf_bm25+mpnet,13.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3,2.0,0.6545580625534058
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,rrf_bm25+qwen3,2.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_fp16w,2.0,0.6566331386566162
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_inst,2.0,0.6364370584487915
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,rrf_bm25+qwen3_inst,3.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_d512,4.0,0.6973136067390442
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_inst_d512,1.0,0.6741965413093567
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_d256,8.0,0.6871128082275391
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_inst_d256,20.0,0.6503404378890991
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,rrf_bm25+qwen3_inst_d256,3.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_d128,71.0,0.6724939942359924
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_inst_d128,156.0,0.6268714070320129
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_d64,292.0,0.6982793807983398
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_inst_d64,329.0,0.661320686340332
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_inst_d1024_int8,2.0,0.6367589831352234
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_d1024_bin_hamming,2.0,472.0
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_inst_d1024_bin_asym,4.0,14.953304290771484
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_inst_d256_int8,21.0,0.6489914059638977
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,rrf_bm25+qwen3_inst_d256_int8,3.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_d256_bin_hamming,50.0,118.0
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,qwen3_inst_d256_bin_asym,156.0,7.06085205078125
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),fwd,8740,1644,minilm_int8,195.0,0.3187289535999298
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,bm25,6.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,minilm,192.0,0.3187451958656311
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,rrf_bm25+minilm,15.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,mpnet,30.0,0.4579605460166931
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,rrf_bm25+mpnet,4.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3,1.0,0.6545580625534058
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,rrf_bm25+qwen3,2.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_fp16w,1.0,0.6566331386566162
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_inst,1.0,0.6119652986526489
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,rrf_bm25+qwen3_inst,1.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_d512,1.0,0.6973136067390442
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_inst_d512,3.0,0.6445965766906738
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_d256,4.0,0.6871128082275391
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_inst_d256,3.0,0.653267502784729
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,rrf_bm25+qwen3_inst_d256,1.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_d128,19.0,0.6724939942359924
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_inst_d128,17.0,0.6599684357643127
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_d64,39.0,0.6982793807983398
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_inst_d64,49.0,0.709627091884613
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_inst_d1024_int8,1.0,0.6116011142730713
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_d1024_bin_hamming,1.0,472.0
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_inst_d1024_bin_asym,1.0,15.035985946655273
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_inst_d256_int8,3.0,0.654088020324707
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,rrf_bm25+qwen3_inst_d256_int8,1.0,
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_d256_bin_hamming,9.0,118.0
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,qwen3_inst_d256_bin_asym,75.0,7.014386177062988
+9,Spoorloos (nl 1988) -> The Vanishing (en 1993),rev,1644,8740,minilm_int8,192.0,0.31893426179885864
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,bm25,11.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,minilm,11.0,0.4649994373321533
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,rrf_bm25+minilm,1.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,mpnet,2.0,0.5327025651931763
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,rrf_bm25+mpnet,1.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3,10.0,0.5429098606109619
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,rrf_bm25+qwen3,3.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_fp16w,9.0,0.5460739135742188
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_inst,5.0,0.5531132817268372
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,rrf_bm25+qwen3_inst,1.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_d512,3.0,0.603529691696167
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_inst_d512,9.0,0.5783635973930359
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_d256,1.0,0.6569383144378662
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_inst_d256,2.0,0.6359752416610718
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,rrf_bm25+qwen3_inst_d256,1.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_d128,22.0,0.6673868298530579
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_inst_d128,60.0,0.6387490034103394
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_d64,11.0,0.7491349577903748
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_inst_d64,157.0,0.6977256536483765
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_inst_d1024_int8,5.0,0.5530489087104797
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_d1024_bin_hamming,19.0,358.0
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_inst_d1024_bin_asym,3.0,13.682794570922852
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_inst_d256_int8,3.0,0.6359900236129761
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,rrf_bm25+qwen3_inst_d256_int8,2.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_d256_bin_hamming,4.0,124.0
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,qwen3_inst_d256_bin_asym,2.0,8.0830078125
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),fwd,1902,1903,minilm_int8,10.0,0.4653341770172119
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,bm25,22.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,minilm,11.0,0.4649994373321533
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,rrf_bm25+minilm,1.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,mpnet,3.0,0.5327025651931763
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,rrf_bm25+mpnet,1.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3,6.0,0.5429098606109619
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,rrf_bm25+qwen3,2.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_fp16w,6.0,0.5460739135742188
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_inst,15.0,0.5230291485786438
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,rrf_bm25+qwen3_inst,2.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_d512,2.0,0.603529691696167
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_inst_d512,5.0,0.5665777921676636
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_d256,1.0,0.6569383144378662
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_inst_d256,1.0,0.6203554272651672
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,rrf_bm25+qwen3_inst_d256,1.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_d128,1.0,0.6673868298530579
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_inst_d128,3.0,0.6507372260093689
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_d64,1.0,0.7491349577903748
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_inst_d64,2.0,0.718568742275238
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_inst_d1024_int8,15.0,0.5228419899940491
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_d1024_bin_hamming,10.0,358.0
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_inst_d1024_bin_asym,7.0,12.86353874206543
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_inst_d256_int8,1.0,0.6202007532119751
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,rrf_bm25+qwen3_inst_d256_int8,1.0,
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_d256_bin_hamming,2.0,124.0
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,qwen3_inst_d256_bin_asym,1.0,7.610543251037598
+10,Abre los ojos (es 1997) -> Vanilla Sky (en 2001),rev,1903,1902,minilm_int8,11.0,0.4645015597343445
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,bm25,,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,minilm,172.0,0.41325777769088745
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,rrf_bm25+minilm,361.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,mpnet,128.0,0.540860652923584
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,rrf_bm25+mpnet,271.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3,8.0,0.6057244539260864
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,rrf_bm25+qwen3,29.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_fp16w,8.0,0.6088446378707886
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_inst,13.0,0.5673547387123108
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,rrf_bm25+qwen3_inst,44.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_d512,11.0,0.6371214985847473
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_inst_d512,20.0,0.6004825830459595
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_d256,7.0,0.6724343299865723
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_inst_d256,22.0,0.6313347816467285
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,rrf_bm25+qwen3_inst_d256,58.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_d128,19.0,0.6898515224456787
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_inst_d128,31.0,0.6509871482849121
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_d64,4.0,0.775894284248352
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_inst_d64,36.0,0.7336393594741821
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_inst_d1024_int8,13.0,0.5674030184745789
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_d1024_bin_hamming,1.0,434.0
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_inst_d1024_bin_asym,22.0,13.870491027832031
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_inst_d256_int8,22.0,0.6310017108917236
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,rrf_bm25+qwen3_inst_d256_int8,58.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_d256_bin_hamming,11.0,126.0
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,qwen3_inst_d256_bin_asym,8.0,8.223072052001953
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),fwd,11838,1970,minilm_int8,171.0,0.4132915437221527
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,bm25,,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,minilm,106.0,0.41325777769088745
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,rrf_bm25+minilm,219.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,mpnet,38.0,0.540860652923584
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,rrf_bm25+mpnet,89.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3,73.0,0.6057244539260864
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,rrf_bm25+qwen3,158.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_fp16w,70.0,0.6088446378707886
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_inst,109.0,0.514278769493103
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,rrf_bm25+qwen3_inst,225.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_d512,41.0,0.6371214985847473
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_inst_d512,92.0,0.539359450340271
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_d256,56.0,0.6724343299865723
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_inst_d256,132.0,0.5731915831565857
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,rrf_bm25+qwen3_inst_d256,268.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_d128,60.0,0.6898515224456787
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_inst_d128,107.0,0.6104229688644409
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_d64,17.0,0.775894284248352
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_inst_d64,23.0,0.7287653684616089
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_inst_d1024_int8,110.0,0.5139939785003662
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_d1024_bin_hamming,51.0,434.0
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_inst_d1024_bin_asym,34.0,13.761333465576172
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_inst_d256_int8,137.0,0.5727108120918274
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,rrf_bm25+qwen3_inst_d256_int8,280.0,
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_d256_bin_hamming,97.0,126.0
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,qwen3_inst_d256_bin_asym,22.0,7.810229778289795
+11,Ju-on: The Grudge (ja 2002) -> The Grudge (en 2004),rev,1970,11838,minilm_int8,105.0,0.4134482741355896
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,bm25,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,minilm,1.0,0.6539337038993835
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,rrf_bm25+minilm,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,mpnet,1.0,0.6954525709152222
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,rrf_bm25+mpnet,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3,1.0,0.7631269097328186
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,rrf_bm25+qwen3,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_fp16w,1.0,0.7652343511581421
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_inst,1.0,0.6884363889694214
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,rrf_bm25+qwen3_inst,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_d512,1.0,0.7677592039108276
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_inst_d512,1.0,0.6993159055709839
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_d256,1.0,0.7786146402359009
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_inst_d256,1.0,0.728009819984436
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,rrf_bm25+qwen3_inst_d256,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_d128,1.0,0.7904403805732727
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_inst_d128,1.0,0.7481364011764526
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_d64,3.0,0.8025710582733154
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_inst_d64,4.0,0.757148265838623
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_inst_d1024_int8,1.0,0.6882559657096863
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_d1024_bin_hamming,1.0,570.0
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_inst_d1024_bin_asym,1.0,16.892850875854492
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_inst_d256_int8,1.0,0.7283881902694702
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,rrf_bm25+qwen3_inst_d256_int8,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_d256_bin_hamming,1.0,142.0
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,qwen3_inst_d256_bin_asym,1.0,8.31728744506836
+12,[REC] (es 2007) -> Quarantine (en 2008),fwd,8329,13812,minilm_int8,1.0,0.6535172462463379
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,bm25,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,minilm,1.0,0.6539337038993835
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,rrf_bm25+minilm,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,mpnet,2.0,0.6954525709152222
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,rrf_bm25+mpnet,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3,1.0,0.7631269097328186
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,rrf_bm25+qwen3,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_fp16w,1.0,0.7652343511581421
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_inst,1.0,0.6585067510604858
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,rrf_bm25+qwen3_inst,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_d512,1.0,0.7677592039108276
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_inst_d512,2.0,0.6654203534126282
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_d256,1.0,0.7786146402359009
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_inst_d256,3.0,0.6640065312385559
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,rrf_bm25+qwen3_inst_d256,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_d128,2.0,0.7904403805732727
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_inst_d128,5.0,0.686942458152771
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_d64,6.0,0.8025710582733154
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_inst_d64,7.0,0.7288332581520081
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_inst_d1024_int8,1.0,0.6585600972175598
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_d1024_bin_hamming,1.0,570.0
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_inst_d1024_bin_asym,1.0,16.96364402770996
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_inst_d256_int8,3.0,0.6642899513244629
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,rrf_bm25+qwen3_inst_d256_int8,1.0,
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_d256_bin_hamming,10.0,142.0
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,qwen3_inst_d256_bin_asym,4.0,8.13698959350586
+12,[REC] (es 2007) -> Quarantine (en 2008),rev,13812,8329,minilm_int8,1.0,0.6534501910209656
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,bm25,1.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,minilm,17.0,0.4863124191761017
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,rrf_bm25+minilm,1.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,mpnet,1.0,0.5906258821487427
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,rrf_bm25+mpnet,1.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3,1.0,0.6548542976379395
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,rrf_bm25+qwen3,1.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_fp16w,1.0,0.6577172875404358
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_inst,8.0,0.6056123971939087
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,rrf_bm25+qwen3_inst,2.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_d512,1.0,0.6824542284011841
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_inst_d512,3.0,0.6368697285652161
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_d256,7.0,0.6674307584762573
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_inst_d256,8.0,0.6494275331497192
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,rrf_bm25+qwen3_inst_d256,2.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_d128,77.0,0.651980459690094
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_inst_d128,110.0,0.6268483996391296
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_d64,579.0,0.6367311477661133
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_inst_d64,987.0,0.6150548458099365
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_inst_d1024_int8,8.0,0.6058962941169739
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_d1024_bin_hamming,13.0,426.0
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_inst_d1024_bin_asym,34.0,14.14505386352539
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_inst_d256_int8,8.0,0.6502585411071777
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,rrf_bm25+qwen3_inst_d256_int8,2.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_d256_bin_hamming,678.0,102.0
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,qwen3_inst_d256_bin_asym,289.0,7.3338212966918945
+13,Insomnia (no 1997) -> Insomnia (en 2002),fwd,26610,320,minilm_int8,17.0,0.4862593412399292
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,bm25,3.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,minilm,9.0,0.4863124191761017
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,rrf_bm25+minilm,3.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,mpnet,3.0,0.5906258821487427
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,rrf_bm25+mpnet,3.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3,20.0,0.6548542976379395
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,rrf_bm25+qwen3,5.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_fp16w,20.0,0.6577172875404358
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_inst,3.0,0.6165758371353149
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,rrf_bm25+qwen3_inst,3.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_d512,11.0,0.6824542284011841
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_inst_d512,1.0,0.631132960319519
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_d256,60.0,0.6674307584762573
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_inst_d256,24.0,0.6155617237091064
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,rrf_bm25+qwen3_inst_d256,5.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_d128,103.0,0.651980459690094
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_inst_d128,112.0,0.5803830623626709
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_d64,456.0,0.6367311477661133
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_inst_d64,440.0,0.5684365034103394
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_inst_d1024_int8,3.0,0.6167691349983215
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_d1024_bin_hamming,26.0,426.0
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_inst_d1024_bin_asym,1.0,15.89954948425293
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_inst_d256_int8,24.0,0.6153753995895386
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,rrf_bm25+qwen3_inst_d256_int8,5.0,
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_d256_bin_hamming,560.0,102.0
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,qwen3_inst_d256_bin_asym,116.0,7.073469161987305
+13,Insomnia (no 1997) -> Insomnia (en 2002),rev,320,26610,minilm_int8,9.0,0.48597532510757446
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,bm25,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,minilm,1.0,0.6490036845207214
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,rrf_bm25+minilm,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,mpnet,1.0,0.7458778023719788
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,rrf_bm25+mpnet,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3,1.0,0.7361947298049927
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,rrf_bm25+qwen3,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_fp16w,1.0,0.7383922338485718
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_inst,1.0,0.7548788785934448
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,rrf_bm25+qwen3_inst,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_d512,1.0,0.7393900156021118
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_inst_d512,1.0,0.7688167095184326
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_d256,1.0,0.769884467124939
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_inst_d256,1.0,0.783604085445404
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,rrf_bm25+qwen3_inst_d256,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_d128,1.0,0.8040649890899658
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_inst_d128,1.0,0.810983419418335
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_d64,1.0,0.8414590358734131
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_inst_d64,1.0,0.8527876138687134
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_inst_d1024_int8,1.0,0.7548980116844177
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_d1024_bin_hamming,1.0,518.0
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_inst_d1024_bin_asym,1.0,18.425800323486328
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_inst_d256_int8,1.0,0.7830124497413635
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,rrf_bm25+qwen3_inst_d256_int8,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_d256_bin_hamming,1.0,142.0
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,qwen3_inst_d256_bin_asym,1.0,9.924921989440918
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),fwd,15472,65754,minilm_int8,1.0,0.6495541334152222
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,bm25,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,minilm,1.0,0.6490036845207214
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,rrf_bm25+minilm,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,mpnet,1.0,0.7458778023719788
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,rrf_bm25+mpnet,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3,1.0,0.7361947298049927
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,rrf_bm25+qwen3,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_fp16w,1.0,0.7383922338485718
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_inst,2.0,0.6048731803894043
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,rrf_bm25+qwen3_inst,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_d512,1.0,0.7393900156021118
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_inst_d512,23.0,0.59299635887146
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_d256,1.0,0.769884467124939
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_inst_d256,2.0,0.6615784168243408
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,rrf_bm25+qwen3_inst_d256,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_d128,1.0,0.8040649890899658
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_inst_d128,1.0,0.7165673971176147
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_d64,1.0,0.8414590358734131
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_inst_d64,10.0,0.738715410232544
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_inst_d1024_int8,2.0,0.6048406362533569
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_d1024_bin_hamming,1.0,518.0
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_inst_d1024_bin_asym,5.0,14.622319221496582
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_inst_d256_int8,2.0,0.6618397235870361
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,rrf_bm25+qwen3_inst_d256_int8,1.0,
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_d256_bin_hamming,1.0,142.0
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,qwen3_inst_d256_bin_asym,2.0,8.571613311767578
+14,Man som hatar kvinnor (sv 2009) -> The Girl with the Dragon Tattoo (en 2011),rev,65754,15472,minilm_int8,1.0,0.6486145257949829
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,bm25,16.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,minilm,18.0,0.489243745803833
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,rrf_bm25+minilm,4.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,mpnet,1.0,0.6869543790817261
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,rrf_bm25+mpnet,1.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3,1.0,0.7254810929298401
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,rrf_bm25+qwen3,1.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_fp16w,1.0,0.7266299724578857
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_inst,1.0,0.6641660928726196
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,rrf_bm25+qwen3_inst,2.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_d512,1.0,0.7430702447891235
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_inst_d512,2.0,0.6726367473602295
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_d256,2.0,0.7583256959915161
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_inst_d256,2.0,0.6910867691040039
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,rrf_bm25+qwen3_inst_d256,1.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_d128,3.0,0.7464801073074341
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_inst_d128,8.0,0.6906163692474365
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_d64,18.0,0.7693294882774353
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_inst_d64,64.0,0.7230590581893921
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_inst_d1024_int8,1.0,0.6641495227813721
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_d1024_bin_hamming,2.0,486.0
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_inst_d1024_bin_asym,1.0,16.6094970703125
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_inst_d256_int8,2.0,0.6905286312103271
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,rrf_bm25+qwen3_inst_d256_int8,1.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_d256_bin_hamming,32.0,120.0
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,qwen3_inst_d256_bin_asym,14.0,8.084758758544922
+15,Oldboy (ko 2003) -> Oldboy (en 2013),fwd,670,87516,minilm_int8,18.0,0.48982900381088257
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,bm25,12.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,minilm,3.0,0.489243745803833
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,rrf_bm25+minilm,1.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,mpnet,1.0,0.6869543790817261
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,rrf_bm25+mpnet,1.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3,1.0,0.7254810929298401
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,rrf_bm25+qwen3,1.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_fp16w,1.0,0.7266299724578857
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_inst,1.0,0.6647636890411377
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,rrf_bm25+qwen3_inst,1.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_d512,1.0,0.7430702447891235
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_inst_d512,1.0,0.6958142518997192
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_d256,1.0,0.7583256959915161
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_inst_d256,1.0,0.7023566365242004
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,rrf_bm25+qwen3_inst_d256,2.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_d128,1.0,0.7464801073074341
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_inst_d128,1.0,0.6981716156005859
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_d64,2.0,0.7693294882774353
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_inst_d64,3.0,0.7119023203849792
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_inst_d1024_int8,1.0,0.6649420261383057
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_d1024_bin_hamming,1.0,486.0
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_inst_d1024_bin_asym,1.0,16.393882751464844
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_inst_d256_int8,1.0,0.7026158571243286
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,rrf_bm25+qwen3_inst_d256_int8,2.0,
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_d256_bin_hamming,16.0,120.0
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,qwen3_inst_d256_bin_asym,1.0,8.444477081298828
+15,Oldboy (ko 2003) -> Oldboy (en 2013),rev,87516,670,minilm_int8,3.0,0.4888114929199219
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,bm25,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,minilm,1.0,0.5638719797134399
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,rrf_bm25+minilm,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,mpnet,118.0,0.5119538307189941
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,rrf_bm25+mpnet,2.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3,1.0,0.6970126628875732
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,rrf_bm25+qwen3,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_fp16w,1.0,0.6987663507461548
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_inst,2.0,0.6478421688079834
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,rrf_bm25+qwen3_inst,2.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_d512,1.0,0.7256966233253479
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_inst_d512,2.0,0.672702431678772
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_d256,1.0,0.7388474941253662
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_inst_d256,1.0,0.6744755506515503
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,rrf_bm25+qwen3_inst_d256,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_d128,1.0,0.7913916707038879
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_inst_d128,1.0,0.7250346541404724
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_d64,2.0,0.8173613548278809
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_inst_d64,3.0,0.7628766894340515
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_inst_d1024_int8,2.0,0.6478164792060852
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_d1024_bin_hamming,1.0,478.0
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_inst_d1024_bin_asym,1.0,16.239383697509766
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_inst_d256_int8,1.0,0.6741337180137634
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,rrf_bm25+qwen3_inst_d256_int8,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_d256_bin_hamming,13.0,122.0
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,qwen3_inst_d256_bin_asym,9.0,8.04114818572998
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),fwd,69636,14070,minilm_int8,1.0,0.5634584426879883
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,bm25,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,minilm,2.0,0.5638719797134399
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,rrf_bm25+minilm,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,mpnet,27.0,0.5119538307189941
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,rrf_bm25+mpnet,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3,4.0,0.6970126628875732
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,rrf_bm25+qwen3,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_fp16w,4.0,0.6987663507461548
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_inst,5.0,0.6232396364212036
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,rrf_bm25+qwen3_inst,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_d512,3.0,0.7256966233253479
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_inst_d512,2.0,0.6649700403213501
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_d256,3.0,0.7388474941253662
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_inst_d256,2.0,0.6695151329040527
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,rrf_bm25+qwen3_inst_d256,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_d128,1.0,0.7913916707038879
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_inst_d128,1.0,0.7338307499885559
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_d64,2.0,0.8173613548278809
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_inst_d64,3.0,0.7732755541801453
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_inst_d1024_int8,5.0,0.622973620891571
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_d1024_bin_hamming,3.0,478.0
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_inst_d1024_bin_asym,7.0,14.67077350616455
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_inst_d256_int8,2.0,0.6698951125144958
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,rrf_bm25+qwen3_inst_d256_int8,1.0,
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_d256_bin_hamming,62.0,122.0
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,qwen3_inst_d256_bin_asym,4.0,8.153358459472656
+16,Ghajini (ta 2005) -> Ghajini (hi 2008),rev,14070,69636,minilm_int8,2.0,0.5635994672775269
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,bm25,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,minilm,4.0,0.5328781008720398
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,rrf_bm25+minilm,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,mpnet,13.0,0.6202644109725952
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,rrf_bm25+mpnet,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3,1.0,0.6814131736755371
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,rrf_bm25+qwen3,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_fp16w,1.0,0.6798020005226135
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_inst,1.0,0.6066901683807373
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,rrf_bm25+qwen3_inst,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_d512,1.0,0.7151154279708862
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_inst_d512,2.0,0.6369312405586243
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_d256,1.0,0.744519829750061
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_inst_d256,1.0,0.6622945070266724
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,rrf_bm25+qwen3_inst_d256,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_d128,1.0,0.7581950426101685
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_inst_d128,3.0,0.6934905052185059
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_d64,1.0,0.7918721437454224
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_inst_d64,4.0,0.737780749797821
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_inst_d1024_int8,1.0,0.6066085696220398
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_d1024_bin_hamming,1.0,476.0
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_inst_d1024_bin_asym,1.0,14.475648880004883
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_inst_d256_int8,1.0,0.6613249778747559
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,rrf_bm25+qwen3_inst_d256_int8,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_d256_bin_hamming,5.0,134.0
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,qwen3_inst_d256_bin_asym,15.0,7.576119422912598
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),fwd,473234,577328,minilm_int8,4.0,0.5330971479415894
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,bm25,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,minilm,1.0,0.5328781008720398
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,rrf_bm25+minilm,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,mpnet,1.0,0.6202644109725952
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,rrf_bm25+mpnet,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3,1.0,0.6814131736755371
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,rrf_bm25+qwen3,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_fp16w,1.0,0.6798020005226135
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_inst,1.0,0.6812512874603271
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,rrf_bm25+qwen3_inst,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_d512,1.0,0.7151154279708862
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_inst_d512,1.0,0.7121614217758179
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_d256,1.0,0.744519829750061
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_inst_d256,1.0,0.7513153553009033
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,rrf_bm25+qwen3_inst_d256,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_d128,1.0,0.7581950426101685
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_inst_d128,1.0,0.7740095853805542
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_d64,2.0,0.7918721437454224
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_inst_d64,3.0,0.7843446135520935
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_inst_d1024_int8,1.0,0.6810158491134644
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_d1024_bin_hamming,1.0,476.0
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_inst_d1024_bin_asym,1.0,16.770610809326172
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_inst_d256_int8,1.0,0.7514475584030151
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,rrf_bm25+qwen3_inst_d256_int8,1.0,
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_d256_bin_hamming,14.0,134.0
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,qwen3_inst_d256_bin_asym,2.0,8.969682693481445
+17,Arjun Reddy (te 2017) -> Kabir Singh (hi 2019),rev,577328,473234,minilm_int8,1.0,0.5327141880989075
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,bm25,,
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,minilm,1265.0,0.27524256706237793
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,rrf_bm25+minilm,,
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,mpnet,1133.0,0.28781601786613464
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,rrf_bm25+mpnet,,
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3,374.0,0.46211862564086914
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,rrf_bm25+qwen3,728.0,
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_fp16w,365.0,0.4617675542831421
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_inst,558.0,0.4394218325614929
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,rrf_bm25+qwen3_inst,,
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_d512,126.0,0.5309007167816162
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_inst_d512,377.0,0.49306967854499817
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_d256,368.0,0.51816725730896
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_inst_d256,829.0,0.484391450881958
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,rrf_bm25+qwen3_inst_d256,,
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_d128,355.0,0.540986955165863
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_inst_d128,492.0,0.5207980871200562
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_d64,343.0,0.5996760129928589
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_inst_d64,663.0,0.5905822515487671
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_inst_d1024_int8,557.0,0.43956077098846436
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_d1024_bin_hamming,190.0,324.0
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_inst_d1024_bin_asym,252.0,11.666054725646973
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_inst_d256_int8,826.0,0.48493266105651855
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,rrf_bm25+qwen3_inst_d256_int8,,
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_d256_bin_hamming,230.0,96.0
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,qwen3_inst_d256_bin_asym,392.0,6.471049785614014
+18,Pokiri (te 2006) -> Wanted (hi 2009),fwd,23381,22717,minilm_int8,1258.0,0.27558714151382446
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,bm25,,
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,minilm,1173.0,0.27524256706237793
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,rrf_bm25+minilm,,
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,mpnet,1809.0,0.28781601786613464
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,rrf_bm25+mpnet,,
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3,143.0,0.46211862564086914
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,rrf_bm25+qwen3,296.0,
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_fp16w,146.0,0.4617675542831421
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_inst,292.0,0.467526376247406
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,rrf_bm25+qwen3_inst,587.0,
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_d512,66.0,0.5309007167816162
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_inst_d512,181.0,0.5296242237091064
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_d256,207.0,0.51816725730896
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_inst_d256,323.0,0.5275837182998657
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,rrf_bm25+qwen3_inst_d256,645.0,
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_d128,382.0,0.540986955165863
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_inst_d128,707.0,0.5393151044845581
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_d64,407.0,0.5996760129928589
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_inst_d64,744.0,0.6006485223770142
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_inst_d1024_int8,292.0,0.46732085943222046
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_d1024_bin_hamming,110.0,324.0
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_inst_d1024_bin_asym,226.0,11.719300270080566
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_inst_d256_int8,323.0,0.5274980068206787
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,rrf_bm25+qwen3_inst_d256_int8,645.0,
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_d256_bin_hamming,288.0,96.0
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,qwen3_inst_d256_bin_asym,375.0,6.579284191131592
+18,Pokiri (te 2006) -> Wanted (hi 2009),rev,22717,23381,minilm_int8,1192.0,0.27460864186286926
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,bm25,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,minilm,5.0,0.5502432584762573
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,rrf_bm25+minilm,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,mpnet,10.0,0.6130563616752625
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,rrf_bm25+mpnet,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3,27.0,0.5717588067054749
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,rrf_bm25+qwen3,2.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_fp16w,33.0,0.5694333910942078
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_inst,36.0,0.5529276728630066
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,rrf_bm25+qwen3_inst,2.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_d512,38.0,0.6040000319480896
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_inst_d512,38.0,0.5890994668006897
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_d256,26.0,0.6241160035133362
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_inst_d256,23.0,0.6191165447235107
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,rrf_bm25+qwen3_inst_d256,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_d128,26.0,0.669934868812561
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_inst_d128,107.0,0.6208341121673584
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_d64,354.0,0.675034761428833
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_inst_d64,1165.0,0.6471723318099976
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_inst_d1024_int8,35.0,0.5528656244277954
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_d1024_bin_hamming,32.0,390.0
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_inst_d1024_bin_asym,11.0,14.149914741516113
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_inst_d256_int8,24.0,0.6189601421356201
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,rrf_bm25+qwen3_inst_d256_int8,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_d256_bin_hamming,274.0,104.0
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,qwen3_inst_d256_bin_asym,79.0,7.15877103805542
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),fwd,158773,73582,minilm_int8,5.0,0.549640953540802
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,bm25,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,minilm,1.0,0.5502432584762573
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,rrf_bm25+minilm,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,mpnet,2.0,0.6130563616752625
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,rrf_bm25+mpnet,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3,3.0,0.5717588067054749
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,rrf_bm25+qwen3,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_fp16w,3.0,0.5694333910942078
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_inst,4.0,0.6022195816040039
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,rrf_bm25+qwen3_inst,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_d512,12.0,0.6040000319480896
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_inst_d512,8.0,0.6265740990638733
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_d256,10.0,0.6241160035133362
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_inst_d256,11.0,0.6360816955566406
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,rrf_bm25+qwen3_inst_d256,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_d128,13.0,0.669934868812561
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_inst_d128,11.0,0.6712082624435425
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_d64,79.0,0.675034761428833
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_inst_d64,163.0,0.6875711679458618
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_inst_d1024_int8,4.0,0.6025326251983643
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_d1024_bin_hamming,4.0,390.0
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_inst_d1024_bin_asym,1.0,15.091014862060547
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_inst_d256_int8,11.0,0.6371240019798279
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,rrf_bm25+qwen3_inst_d256_int8,1.0,
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_d256_bin_hamming,76.0,104.0
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,qwen3_inst_d256_bin_asym,6.0,8.246044158935547
+19,Bodyguard (ml 2010) -> Bodyguard (hi 2011),rev,73582,158773,minilm_int8,1.0,0.5507062673568726
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,bm25,49.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,minilm,150.0,0.4414767622947693
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,rrf_bm25+minilm,31.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,mpnet,45.0,0.5989413857460022
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,rrf_bm25+mpnet,8.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3,155.0,0.5262160301208496
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,rrf_bm25+qwen3,38.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_fp16w,159.0,0.5259517431259155
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_inst,151.0,0.49495455622673035
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,rrf_bm25+qwen3_inst,39.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_d512,27.0,0.595679759979248
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_inst_d512,50.0,0.550472617149353
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_d256,227.0,0.5767687559127808
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_inst_d256,246.0,0.5223639011383057
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,rrf_bm25+qwen3_inst_d256,54.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_d128,897.0,0.559605598449707
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_inst_d128,1067.0,0.4845971465110779
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_d64,3074.0,0.5673056244850159
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_inst_d64,2084.0,0.5245366096496582
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_inst_d1024_int8,151.0,0.4949219822883606
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_d1024_bin_hamming,21.0,386.0
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_inst_d1024_bin_asym,111.0,12.645181655883789
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_inst_d256_int8,248.0,0.5226441621780396
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,rrf_bm25+qwen3_inst_d256_int8,56.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_d256_bin_hamming,17.0,124.0
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,qwen3_inst_d256_bin_asym,66.0,7.41023063659668
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),fwd,84368,19025,minilm_int8,151.0,0.441012978553772
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,bm25,31.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,minilm,32.0,0.4414767622947693
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,rrf_bm25+minilm,5.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,mpnet,5.0,0.5989413857460022
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,rrf_bm25+mpnet,2.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3,38.0,0.5262160301208496
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,rrf_bm25+qwen3,7.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_fp16w,40.0,0.5259517431259155
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_inst,10.0,0.5574113130569458
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,rrf_bm25+qwen3_inst,6.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_d512,11.0,0.595679759979248
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_inst_d512,4.0,0.6162442564964294
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_d256,55.0,0.5767687559127808
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_inst_d256,6.0,0.6343256235122681
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,rrf_bm25+qwen3_inst_d256,5.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_d128,141.0,0.559605598449707
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_inst_d128,21.0,0.6205562353134155
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_d64,503.0,0.5673056244850159
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_inst_d64,111.0,0.630319356918335
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_inst_d1024_int8,10.0,0.5574211478233337
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_d1024_bin_hamming,14.0,386.0
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_inst_d1024_bin_asym,27.0,13.62434196472168
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_inst_d256_int8,6.0,0.6344868540763855
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,rrf_bm25+qwen3_inst_d256_int8,5.0,
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_d256_bin_hamming,12.0,124.0
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,qwen3_inst_d256_bin_asym,8.0,8.339493751525879
+20,Manichitrathazhu (ml 1993) -> Bhool Bhulaiyaa (hi 2007),rev,19025,84368,minilm_int8,32.0,0.44159531593322754
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,bm25,183.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,minilm,11.0,0.5142011642456055
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,rrf_bm25+minilm,11.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,mpnet,190.0,0.5488352179527283
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,rrf_bm25+mpnet,143.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3,82.0,0.5473529696464539
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,rrf_bm25+qwen3,76.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_fp16w,76.0,0.5494959354400635
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_inst,29.0,0.5540564060211182
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,rrf_bm25+qwen3_inst,29.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_d512,167.0,0.5489717721939087
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_inst_d512,38.0,0.556369423866272
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_d256,86.0,0.606719970703125
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_inst_d256,18.0,0.6098510026931763
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,rrf_bm25+qwen3_inst_d256,21.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_d128,59.0,0.6485562920570374
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_inst_d128,7.0,0.665109395980835
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_d64,33.0,0.7276010513305664
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_inst_d64,5.0,0.7310962677001953
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_inst_d1024_int8,29.0,0.554293155670166
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_d1024_bin_hamming,94.0,358.0
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_inst_d1024_bin_asym,22.0,14.163942337036133
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_inst_d256_int8,18.0,0.6097526550292969
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,rrf_bm25+qwen3_inst_d256_int8,21.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_d256_bin_hamming,173.0,108.0
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,qwen3_inst_d256_bin_asym,52.0,7.49876070022583
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),fwd,84368,53122,minilm_int8,11.0,0.5142906904220581
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,bm25,45.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,minilm,27.0,0.5142011642456055
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,rrf_bm25+minilm,9.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,mpnet,87.0,0.5488352179527283
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,rrf_bm25+mpnet,26.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3,317.0,0.5473529696464539
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,rrf_bm25+qwen3,71.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_fp16w,314.0,0.5494959354400635
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_inst,112.0,0.4750070869922638
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,rrf_bm25+qwen3_inst,35.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_d512,612.0,0.5489717721939087
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_inst_d512,209.0,0.47921234369277954
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_d256,408.0,0.606719970703125
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_inst_d256,221.0,0.5196850299835205
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,rrf_bm25+qwen3_inst_d256,55.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_d128,265.0,0.6485562920570374
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_inst_d128,268.0,0.5485113859176636
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_d64,166.0,0.7276010513305664
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_inst_d64,293.0,0.627461314201355
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_inst_d1024_int8,112.0,0.47481971979141235
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_d1024_bin_hamming,403.0,358.0
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_inst_d1024_bin_asym,356.0,10.7052640914917
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_inst_d256_int8,212.0,0.5209932923316956
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,rrf_bm25+qwen3_inst_d256_int8,53.0,
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_d256_bin_hamming,501.0,108.0
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,qwen3_inst_d256_bin_asym,329.0,6.150482177734375
+21,Manichitrathazhu (ml 1993) -> Chandramukhi (ta 2005),rev,53122,84368,minilm_int8,27.0,0.5142680406570435
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,bm25,38.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,minilm,4287.0,0.22850121557712555
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,rrf_bm25+minilm,90.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,mpnet,2.0,0.5932512283325195
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,rrf_bm25+mpnet,1.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3,18.0,0.5869465470314026
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,rrf_bm25+qwen3,4.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_fp16w,19.0,0.5882505774497986
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_inst,2.0,0.5512644052505493
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,rrf_bm25+qwen3_inst,2.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_d512,26.0,0.6087708473205566
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_inst_d512,3.0,0.5793977975845337
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_d256,48.0,0.6318554878234863
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_inst_d256,2.0,0.6213028430938721
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,rrf_bm25+qwen3_inst_d256,2.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_d128,96.0,0.6536372900009155
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_inst_d128,3.0,0.6480448246002197
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_d64,742.0,0.660703182220459
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_inst_d64,221.0,0.6426246166229248
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_inst_d1024_int8,2.0,0.5515227317810059
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_d1024_bin_hamming,8.0,408.0
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_inst_d1024_bin_asym,1.0,14.057466506958008
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_inst_d256_int8,2.0,0.6212149858474731
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,rrf_bm25+qwen3_inst_d256_int8,2.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_d256_bin_hamming,192.0,108.0
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,qwen3_inst_d256_bin_asym,1.0,7.917634963989258
+22,Intouchables (fr 2011) -> The Upside (en 2019),fwd,77338,440472,minilm_int8,4311.0,0.2282440960407257
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,bm25,75.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,minilm,7743.0,0.22850121557712555
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,rrf_bm25+minilm,160.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,mpnet,5.0,0.5932512283325195
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,rrf_bm25+mpnet,1.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3,11.0,0.5869465470314026
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,rrf_bm25+qwen3,2.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_fp16w,11.0,0.5882505774497986
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_inst,64.0,0.5135089159011841
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,rrf_bm25+qwen3_inst,16.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_d512,19.0,0.6087708473205566
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_inst_d512,179.0,0.5317062735557556
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_d256,39.0,0.6318554878234863
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_inst_d256,264.0,0.5604575276374817
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,rrf_bm25+qwen3_inst_d256,82.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_d128,54.0,0.6536372900009155
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_inst_d128,323.0,0.5704483985900879
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_d64,693.0,0.660703182220459
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_inst_d64,1650.0,0.5843398571014404
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_inst_d1024_int8,63.0,0.5136628746986389
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_d1024_bin_hamming,10.0,408.0
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_inst_d1024_bin_asym,162.0,11.962801933288574
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_inst_d256_int8,262.0,0.5602855086326599
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,rrf_bm25+qwen3_inst_d256_int8,81.0,
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_d256_bin_hamming,150.0,108.0
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,qwen3_inst_d256_bin_asym,84.0,7.068697929382324
+22,Intouchables (fr 2011) -> The Upside (en 2019),rev,440472,77338,minilm_int8,7747.0,0.22844697535037994
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,bm25,2.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,minilm,1.0,0.6439124345779419
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,rrf_bm25+minilm,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,mpnet,1.0,0.7557140588760376
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,rrf_bm25+mpnet,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3,1.0,0.698313295841217
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,rrf_bm25+qwen3,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_fp16w,1.0,0.6982678771018982
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_inst,1.0,0.6956602931022644
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,rrf_bm25+qwen3_inst,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_d512,1.0,0.701863169670105
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_inst_d512,1.0,0.7120973467826843
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_d256,2.0,0.7262095212936401
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_inst_d256,1.0,0.7266794443130493
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,rrf_bm25+qwen3_inst_d256,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_d128,2.0,0.7360497713088989
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_inst_d128,1.0,0.7396546602249146
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_d64,3.0,0.7383555173873901
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_inst_d64,1.0,0.7645841836929321
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_inst_d1024_int8,1.0,0.6957599520683289
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_d1024_bin_hamming,5.0,458.0
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_inst_d1024_bin_asym,1.0,16.271520614624023
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_inst_d256_int8,1.0,0.7270299196243286
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,rrf_bm25+qwen3_inst_d256_int8,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_d256_bin_hamming,56.0,122.0
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,qwen3_inst_d256_bin_asym,1.0,8.58636474609375
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),fwd,4484,11000,minilm_int8,1.0,0.6437064409255981
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,bm25,2.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,minilm,1.0,0.6439124345779419
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,rrf_bm25+minilm,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,mpnet,1.0,0.7557140588760376
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,rrf_bm25+mpnet,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3,1.0,0.698313295841217
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,rrf_bm25+qwen3,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_fp16w,1.0,0.6982678771018982
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_inst,1.0,0.6400027275085449
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,rrf_bm25+qwen3_inst,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_d512,1.0,0.701863169670105
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_inst_d512,1.0,0.6289381980895996
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_d256,1.0,0.7262095212936401
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_inst_d256,5.0,0.6497106552124023
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,rrf_bm25+qwen3_inst_d256,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_d128,2.0,0.7360497713088989
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_inst_d128,10.0,0.6817500591278076
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_d64,38.0,0.7383555173873901
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_inst_d64,166.0,0.6780225038528442
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_inst_d1024_int8,1.0,0.640082836151123
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_d1024_bin_hamming,2.0,458.0
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_inst_d1024_bin_asym,1.0,15.494646072387695
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_inst_d256_int8,5.0,0.6494211554527283
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,rrf_bm25+qwen3_inst_d256_int8,1.0,
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_d256_bin_hamming,6.0,122.0
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,qwen3_inst_d256_bin_asym,25.0,7.32343864440918
+23,La Cage aux Folles (fr 1978) -> The Birdcage (en 1996),rev,11000,4484,minilm_int8,1.0,0.6442186236381531
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,bm25,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,minilm,1.0,0.8506888151168823
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,rrf_bm25+minilm,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,mpnet,1.0,0.9508522748947144
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,rrf_bm25+mpnet,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3,1.0,0.9321622848510742
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,rrf_bm25+qwen3,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_fp16w,1.0,0.9326364994049072
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_inst,1.0,0.8707102537155151
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,rrf_bm25+qwen3_inst,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_d512,1.0,0.9396393299102783
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_inst_d512,1.0,0.8862914443016052
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_d256,1.0,0.9424052238464355
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_inst_d256,1.0,0.8920162916183472
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,rrf_bm25+qwen3_inst_d256,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_d128,1.0,0.9425452947616577
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_inst_d128,1.0,0.8925511837005615
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_d64,1.0,0.9500852227210999
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_inst_d64,1.0,0.9135440587997437
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_inst_d1024_int8,1.0,0.8707175254821777
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_d1024_bin_hamming,1.0,770.0
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_inst_d1024_bin_asym,1.0,21.57195281982422
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_inst_d256_int8,1.0,0.892541229724884
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,rrf_bm25+qwen3_inst_d256_int8,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_d256_bin_hamming,1.0,194.0
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,qwen3_inst_d256_bin_asym,1.0,10.805612564086914
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),fwd,11239,4380,minilm_int8,1.0,0.8504930138587952
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,bm25,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,minilm,1.0,0.8506888151168823
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,rrf_bm25+minilm,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,mpnet,1.0,0.9508522748947144
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,rrf_bm25+mpnet,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3,1.0,0.9321622848510742
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,rrf_bm25+qwen3,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_fp16w,1.0,0.9326364994049072
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_inst,1.0,0.8726816773414612
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,rrf_bm25+qwen3_inst,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_d512,1.0,0.9396393299102783
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_inst_d512,1.0,0.8853216171264648
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_d256,1.0,0.9424052238464355
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_inst_d256,1.0,0.8897473216056824
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,rrf_bm25+qwen3_inst_d256,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_d128,1.0,0.9425452947616577
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_inst_d128,1.0,0.8891816139221191
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_d64,1.0,0.9500852227210999
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_inst_d64,1.0,0.9089145064353943
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_inst_d1024_int8,1.0,0.8725484013557434
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_d1024_bin_hamming,1.0,770.0
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_inst_d1024_bin_asym,1.0,21.736892700195312
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_inst_d256_int8,1.0,0.8894839286804199
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,rrf_bm25+qwen3_inst_d256_int8,1.0,
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_d256_bin_hamming,1.0,194.0
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,qwen3_inst_d256_bin_asym,1.0,10.913915634155273
+24,Shall we Dance? (ja 1996) -> Shall We Dance? (en 2004),rev,4380,11239,minilm_int8,1.0,0.8505882024765015
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,bm25,9.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,minilm,109.0,0.32238271832466125
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,rrf_bm25+minilm,12.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,mpnet,478.0,0.4187537729740143
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,rrf_bm25+mpnet,20.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3,99.0,0.5026484131813049
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,rrf_bm25+qwen3,14.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_fp16w,94.0,0.5060961246490479
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_inst,9.0,0.5274332761764526
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,rrf_bm25+qwen3_inst,4.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_d512,129.0,0.5199393033981323
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_inst_d512,8.0,0.5601202249526978
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_d256,327.0,0.49909406900405884
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_inst_d256,15.0,0.5572695732116699
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,rrf_bm25+qwen3_inst_d256,3.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_d128,307.0,0.54844731092453
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_inst_d128,33.0,0.594791054725647
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_d64,247.0,0.5862159729003906
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_inst_d64,74.0,0.6216080784797668
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_inst_d1024_int8,9.0,0.5274531841278076
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_d1024_bin_hamming,95.0,334.0
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_inst_d1024_bin_asym,6.0,13.043703079223633
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_inst_d256_int8,15.0,0.5580477714538574
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,rrf_bm25+qwen3_inst_d256_int8,3.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_d256_bin_hamming,1216.0,74.0
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,qwen3_inst_d256_bin_asym,34.0,6.216322422027588
+25,Nueve reinas (es 2000) -> Criminal (en 2004),fwd,18079,14198,minilm_int8,108.0,0.3224804401397705
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,bm25,5.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,minilm,1383.0,0.32238271832466125
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,rrf_bm25+minilm,22.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,mpnet,1487.0,0.4187537729740143
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,rrf_bm25+mpnet,25.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3,127.0,0.5026484131813049
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,rrf_bm25+qwen3,9.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_fp16w,120.0,0.5060961246490479
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_inst,127.0,0.5093076825141907
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,rrf_bm25+qwen3_inst,3.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_d512,273.0,0.5199393033981323
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_inst_d512,314.0,0.5213340520858765
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_d256,707.0,0.49909406900405884
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_inst_d256,1052.0,0.49248945713043213
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,rrf_bm25+qwen3_inst_d256,21.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_d128,255.0,0.54844731092453
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_inst_d128,380.0,0.5439202785491943
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_d64,320.0,0.5862159729003906
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_inst_d64,242.0,0.6080594062805176
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_inst_d1024_int8,124.0,0.5096513628959656
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_d1024_bin_hamming,181.0,334.0
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_inst_d1024_bin_asym,405.0,11.4974365234375
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_inst_d256_int8,1054.0,0.4925031363964081
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,rrf_bm25+qwen3_inst_d256_int8,21.0,
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_d256_bin_hamming,3389.0,74.0
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,qwen3_inst_d256_bin_asym,2966.0,5.4546098709106445
+25,Nueve reinas (es 2000) -> Criminal (en 2004),rev,14198,18079,minilm_int8,1379.0,0.3224247992038727
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,bm25,791.0,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,minilm,1562.0,0.2135600745677948
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,rrf_bm25+minilm,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,mpnet,273.0,0.395779013633728
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,rrf_bm25+mpnet,384.0,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3,1471.0,0.43746814131736755
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,rrf_bm25+qwen3,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_fp16w,1424.0,0.4401772618293762
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_inst,1498.0,0.3923143744468689
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,rrf_bm25+qwen3_inst,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_d512,1273.0,0.45853984355926514
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_inst_d512,1117.0,0.4156709611415863
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_d256,1993.0,0.463931143283844
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_inst_d256,1595.0,0.4287208914756775
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,rrf_bm25+qwen3_inst_d256,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_d128,2115.0,0.477539598941803
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_inst_d128,1490.0,0.4615688920021057
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_d64,4331.0,0.4873286783695221
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_inst_d64,2388.0,0.49919283390045166
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_inst_d1024_int8,1488.0,0.39249783754348755
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_d1024_bin_hamming,2377.0,266.0
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_inst_d1024_bin_asym,1975.0,9.32812786102295
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_inst_d256_int8,1572.0,0.42943787574768066
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,rrf_bm25+qwen3_inst_d256_int8,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_d256_bin_hamming,6591.0,66.0
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,qwen3_inst_d256_bin_asym,3797.0,4.629258632659912
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),fwd,47848,9475,minilm_int8,1546.0,0.2140556126832962
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,bm25,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,minilm,3084.0,0.2135600745677948
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,rrf_bm25+minilm,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,mpnet,674.0,0.395779013633728
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,rrf_bm25+mpnet,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3,768.0,0.43746814131736755
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,rrf_bm25+qwen3,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_fp16w,729.0,0.4401772618293762
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_inst,858.0,0.4155427813529968
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,rrf_bm25+qwen3_inst,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_d512,908.0,0.45853984355926514
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_inst_d512,1409.0,0.4110495448112488
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_d256,1494.0,0.463931143283844
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_inst_d256,1518.0,0.4281364977359772
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,rrf_bm25+qwen3_inst_d256,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_d128,2226.0,0.477539598941803
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_inst_d128,2621.0,0.42293840646743774
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_d64,4666.0,0.4873286783695221
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_inst_d64,4670.0,0.44208741188049316
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_inst_d1024_int8,854.0,0.4157748818397522
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_d1024_bin_hamming,2553.0,266.0
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_inst_d1024_bin_asym,931.0,9.994783401489258
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_inst_d256_int8,1510.0,0.42836377024650574
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,rrf_bm25+qwen3_inst_d256_int8,,
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_d256_bin_hamming,7242.0,66.0
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,qwen3_inst_d256_bin_asym,2908.0,4.776738166809082
+26,Profumo di donna (it 1974) -> Scent of a Woman (en 1992),rev,9475,47848,minilm_int8,3097.0,0.2132924199104309
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,bm25,30.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,minilm,16.0,0.41995319724082947
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,rrf_bm25+minilm,3.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,mpnet,67.0,0.5263231992721558
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,rrf_bm25+mpnet,11.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3,1.0,0.6997931003570557
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,rrf_bm25+qwen3,4.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_fp16w,1.0,0.6995059251785278
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_inst,1.0,0.6917634606361389
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,rrf_bm25+qwen3_inst,3.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_d512,1.0,0.7246174812316895
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_inst_d512,1.0,0.7072972059249878
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_d256,2.0,0.7160528898239136
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_inst_d256,2.0,0.715309739112854
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,rrf_bm25+qwen3_inst_d256,4.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_d128,6.0,0.7294366359710693
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_inst_d128,1.0,0.7539428472518921
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_d64,10.0,0.7753466367721558
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_inst_d64,4.0,0.784875214099884
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_inst_d1024_int8,1.0,0.69173264503479
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_d1024_bin_hamming,1.0,506.0
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_inst_d1024_bin_asym,1.0,16.897748947143555
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_inst_d256_int8,2.0,0.7152807712554932
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,rrf_bm25+qwen3_inst_d256_int8,4.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_d256_bin_hamming,4.0,146.0
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,qwen3_inst_d256_bin_asym,2.0,9.576871871948242
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),fwd,587030,965606,minilm_int8,16.0,0.4193723797798157
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,bm25,11.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,minilm,123.0,0.41995319724082947
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,rrf_bm25+minilm,12.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,mpnet,151.0,0.5263231992721558
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,rrf_bm25+mpnet,9.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3,8.0,0.6997931003570557
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,rrf_bm25+qwen3,3.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_fp16w,7.0,0.6995059251785278
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_inst,12.0,0.6194669008255005
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,rrf_bm25+qwen3_inst,3.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_d512,9.0,0.7246174812316895
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_inst_d512,12.0,0.6558489799499512
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_d256,19.0,0.7160528898239136
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_inst_d256,63.0,0.625346302986145
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,rrf_bm25+qwen3_inst_d256,2.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_d128,16.0,0.7294366359710693
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_inst_d128,59.0,0.6386443972587585
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_d64,25.0,0.7753466367721558
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_inst_d64,112.0,0.6835700273513794
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_inst_d1024_int8,12.0,0.6191284656524658
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_d1024_bin_hamming,3.0,506.0
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_inst_d1024_bin_asym,18.0,14.35494613647461
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_inst_d256_int8,60.0,0.6261770725250244
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,rrf_bm25+qwen3_inst_d256_int8,2.0,
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_d256_bin_hamming,15.0,146.0
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,qwen3_inst_d256_bin_asym,214.0,7.034773826599121
+27,Kaithi (ta 2019) -> Bholaa (hi 2023),rev,965606,587030,minilm_int8,124.0,0.41947340965270996

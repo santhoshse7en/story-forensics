@@ -1,0 +1,5 @@
+method,pos_min,pos_median,pos_max,neg_min,neg_max,q_10th_nn_median,q_100th_nn_median,pos_below_neg_max
+minilm,0.214,0.489,0.851,0.134,0.409,0.483,0.408,14
+mpnet,0.288,0.567,0.951,0.29,0.586,0.574,0.517,30
+qwen3,0.437,0.655,0.932,0.359,0.601,0.598,0.539,22
+qwen3_inst,0.392,0.606,0.873,0.295,0.604,0.576,0.504,25

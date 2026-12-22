@@ -1,0 +1,94 @@
+                       method    dir  n   R@1  R@10  R@50  R@100   MRR
+                         bm25    fwd 27 0.370 0.519 0.741  0.778 0.422
+                         bm25    rev 27 0.296 0.556 0.815  0.852 0.381
+                         bm25 either 27 0.370 0.556 0.852  0.852 0.434
+                       minilm    fwd 27 0.259 0.407 0.667  0.667 0.316
+                       minilm    rev 27 0.370 0.519 0.667  0.667 0.419
+                       minilm either 27 0.407 0.519 0.704  0.704 0.442
+              rrf_bm25+minilm    fwd 27 0.407 0.630 0.815  0.852 0.480
+              rrf_bm25+minilm    rev 27 0.444 0.667 0.815  0.815 0.527
+              rrf_bm25+minilm either 27 0.481 0.741 0.815  0.852 0.566
+                        mpnet    fwd 27 0.259 0.370 0.556  0.667 0.314
+                        mpnet    rev 27 0.222 0.593 0.704  0.741 0.331
+                        mpnet either 27 0.296 0.593 0.741  0.815 0.394
+               rrf_bm25+mpnet    fwd 27 0.444 0.630 0.815  0.815 0.520
+               rrf_bm25+mpnet    rev 27 0.481 0.741 0.815  0.889 0.564
+               rrf_bm25+mpnet either 27 0.519 0.741 0.852  0.926 0.597
+                        qwen3    fwd 27 0.444 0.630 0.704  0.815 0.493
+                        qwen3    rev 27 0.370 0.593 0.741  0.778 0.432
+                        qwen3 either 27 0.481 0.667 0.778  0.889 0.532
+               rrf_bm25+qwen3    fwd 27 0.444 0.704 0.852  0.889 0.542
+               rrf_bm25+qwen3    rev 27 0.407 0.778 0.815  0.852 0.532
+               rrf_bm25+qwen3 either 27 0.481 0.815 0.852  0.889 0.598
+                  qwen3_fp16w    fwd 27 0.444 0.630 0.704  0.815 0.493
+                  qwen3_fp16w    rev 27 0.370 0.593 0.741  0.778 0.431
+                  qwen3_fp16w either 27 0.481 0.667 0.778  0.889 0.531
+                   qwen3_inst    fwd 27 0.407 0.667 0.815  0.815 0.506
+                   qwen3_inst    rev 27 0.333 0.593 0.704  0.741 0.421
+                   qwen3_inst either 27 0.481 0.778 0.889  0.889 0.570
+          rrf_bm25+qwen3_inst    fwd 27 0.370 0.741 0.889  0.889 0.524
+          rrf_bm25+qwen3_inst    rev 27 0.481 0.741 0.852  0.852 0.565
+          rrf_bm25+qwen3_inst either 27 0.556 0.815 0.889  0.889 0.642
+                   qwen3_d512    fwd 27 0.444 0.593 0.778  0.778 0.490
+                   qwen3_d512    rev 27 0.370 0.556 0.778  0.815 0.435
+                   qwen3_d512 either 27 0.481 0.593 0.815  0.852 0.532
+              qwen3_inst_d512    fwd 27 0.333 0.667 0.852  0.852 0.468
+              qwen3_inst_d512    rev 27 0.259 0.593 0.667  0.741 0.380
+              qwen3_inst_d512 either 27 0.444 0.778 0.852  0.889 0.554
+                   qwen3_d256    fwd 27 0.296 0.593 0.704  0.778 0.395
+                   qwen3_d256    rev 27 0.333 0.519 0.630  0.741 0.392
+                   qwen3_d256 either 27 0.370 0.630 0.704  0.815 0.446
+              qwen3_inst_d256    fwd 27 0.333 0.593 0.815  0.815 0.450
+              qwen3_inst_d256    rev 27 0.259 0.556 0.630  0.667 0.350
+              qwen3_inst_d256 either 27 0.407 0.704 0.852  0.852 0.508
+     rrf_bm25+qwen3_inst_d256    fwd 27 0.481 0.704 0.778  0.889 0.577
+     rrf_bm25+qwen3_inst_d256    rev 27 0.444 0.667 0.778  0.852 0.525
+     rrf_bm25+qwen3_inst_d256 either 27 0.519 0.778 0.852  0.889 0.625
+                   qwen3_d128    fwd 27 0.222 0.444 0.593  0.741 0.300
+                   qwen3_d128    rev 27 0.296 0.407 0.593  0.667 0.356
+                   qwen3_d128 either 27 0.333 0.481 0.630  0.741 0.387
+              qwen3_inst_d128    fwd 27 0.333 0.556 0.667  0.704 0.389
+              qwen3_inst_d128    rev 27 0.259 0.444 0.593  0.630 0.315
+              qwen3_inst_d128 either 27 0.407 0.593 0.815  0.815 0.465
+                    qwen3_d64    fwd 27 0.148 0.481 0.593  0.593 0.239
+                    qwen3_d64    rev 27 0.185 0.370 0.593  0.630 0.271
+                    qwen3_d64 either 27 0.222 0.556 0.630  0.667 0.325
+               qwen3_inst_d64    fwd 27 0.111 0.444 0.556  0.630 0.233
+               qwen3_inst_d64    rev 27 0.111 0.370 0.519  0.519 0.201
+               qwen3_inst_d64 either 27 0.185 0.519 0.667  0.704 0.304
+        qwen3_inst_d1024_int8    fwd 27 0.407 0.667 0.815  0.815 0.506
+        qwen3_inst_d1024_int8    rev 27 0.333 0.593 0.704  0.741 0.421
+        qwen3_inst_d1024_int8 either 27 0.481 0.778 0.889  0.889 0.570
+      qwen3_d1024_bin_hamming    fwd 27 0.296 0.593 0.741  0.815 0.397
+      qwen3_d1024_bin_hamming    rev 27 0.296 0.593 0.704  0.778 0.392
+      qwen3_d1024_bin_hamming either 27 0.407 0.667 0.741  0.852 0.483
+    qwen3_inst_d1024_bin_asym    fwd 27 0.444 0.630 0.815  0.852 0.522
+    qwen3_inst_d1024_bin_asym    rev 27 0.370 0.593 0.741  0.741 0.424
+    qwen3_inst_d1024_bin_asym either 27 0.593 0.741 0.889  0.926 0.644
+         qwen3_inst_d256_int8    fwd 27 0.333 0.593 0.815  0.815 0.443
+         qwen3_inst_d256_int8    rev 27 0.259 0.556 0.630  0.667 0.350
+         qwen3_inst_d256_int8 either 27 0.407 0.704 0.852  0.852 0.508
+rrf_bm25+qwen3_inst_d256_int8    fwd 27 0.444 0.704 0.778  0.889 0.558
+rrf_bm25+qwen3_inst_d256_int8    rev 27 0.444 0.667 0.778  0.852 0.525
+rrf_bm25+qwen3_inst_d256_int8 either 27 0.519 0.778 0.852  0.889 0.625
+       qwen3_d256_bin_hamming    fwd 27 0.111 0.333 0.593  0.630 0.188
+       qwen3_d256_bin_hamming    rev 27 0.074 0.333 0.556  0.667 0.143
+       qwen3_d256_bin_hamming either 27 0.111 0.444 0.630  0.667 0.213
+     qwen3_inst_d256_bin_asym    fwd 27 0.259 0.519 0.704  0.815 0.351
+     qwen3_inst_d256_bin_asym    rev 27 0.185 0.444 0.593  0.667 0.274
+     qwen3_inst_d256_bin_asym either 27 0.370 0.667 0.778  0.852 0.469
+                  minilm_int8    fwd 27 0.259 0.444 0.667  0.667 0.317
+                  minilm_int8    rev 27 0.370 0.519 0.667  0.667 0.419
+                  minilm_int8 either 27 0.407 0.556 0.704  0.704 0.442
+                                                       label     a     b  bm25  minilm  minilm_cos  rrf_bm25+minilm  mpnet  mpnet_cos  qwen3  qwen3_cos  qwen3_inst  qwen3_inst_cos  rrf_bm25+qwen3_inst
+Shawshank Redemption vs Escape from Alcatraz (prison escape)   278 10734  14.0      48       0.409              5.0   6145      0.321   1916      0.440        4313           0.398                 48.0
+               Taken vs Commando (kidnapped daughter rescue)  8681 10999 950.0     214       0.377            324.0     20      0.586     15      0.601          14           0.604                 30.0
+     Die Hard vs Air Force One (lone hero vs hostage-takers)   562  9772   NaN     538       0.326              NaN    424      0.442   2837      0.434        4138           0.378                  NaN
+        Gladiator vs Braveheart (historical warrior revenge)    98   197 448.0    6346       0.134            872.0    176      0.337   2879      0.359        6341           0.295                887.0
+             The Notebook vs Titanic (class-crossed romance) 11036   597 214.0    1874       0.331            458.0  12525      0.290   2326      0.424        1545           0.399                440.0
+    method  pos_min  pos_median  pos_max  neg_min  neg_max  q_10th_nn_median  q_100th_nn_median  pos_below_neg_max
+    minilm    0.214       0.489    0.851    0.134    0.409             0.483              0.408                 14
+     mpnet    0.288       0.567    0.951    0.290    0.586             0.574              0.517                 30
+     qwen3    0.437       0.655    0.932    0.359    0.601             0.598              0.539                 22
+qwen3_inst    0.392       0.606    0.873    0.295    0.604             0.576              0.504                 25
+{'bm25': 'median 4.9 ms', 'dense_qwen3_1024': 'median 0.4 ms'} total 1s

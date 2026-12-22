@@ -1,0 +1,71 @@
+{
+ "pool_size": 287278,
+ "seed": 20261222,
+ "sample": 20000,
+ "gold_films": 62,
+ "gold_already_in_sample": 3,
+ "candidates": 20059,
+ "gold_not_in_pool": [
+  {
+   "tmdb_id": 320,
+   "title": "Insomnia",
+   "lang": "en"
+  },
+  {
+   "tmdb_id": 670,
+   "title": "Oldboy",
+   "lang": "ko"
+  },
+  {
+   "tmdb_id": 966,
+   "title": "The Magnificent Seven",
+   "lang": "en"
+  },
+  {
+   "tmdb_id": 1644,
+   "title": "The Vanishing",
+   "lang": "en"
+  },
+  {
+   "tmdb_id": 8329,
+   "title": "[REC]",
+   "lang": "es"
+  },
+  {
+   "tmdb_id": 18079,
+   "title": "Nine Queens",
+   "lang": "es"
+  },
+  {
+   "tmdb_id": 47848,
+   "title": "Scent of a Woman",
+   "lang": "it"
+  },
+  {
+   "tmdb_id": 53122,
+   "title": "Chandramukhi",
+   "lang": "ta"
+  },
+  {
+   "tmdb_id": 965606,
+   "title": "Bholaa",
+   "lang": "hi"
+  }
+ ],
+ "gold_overview_chars_min": 86,
+ "overview_chars_mean": 359.6,
+ "sample_lang_top": {
+  "en": 8892,
+  "ja": 1544,
+  "fr": 1016,
+  "es": 969,
+  "de": 773,
+  "zh": 557,
+  "ru": 541,
+  "it": 498,
+  "ko": 389,
+  "hi": 353,
+  "ar": 318,
+  "pt": 280
+ }
+}
