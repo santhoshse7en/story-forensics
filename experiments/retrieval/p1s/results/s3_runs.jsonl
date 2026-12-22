@@ -1,0 +1,3 @@
+{"side": "doc", "embed_fp": "10eadc5018d5", "corpus": 5000, "already_cached": 0, "p1_same_id": 417, "p1_reused": 387, "new": 4613, "load_s": 1.4, "encode_s": 91.6, "docs_per_s": 50.3, "reuse_drift_check": {"n": 256, "cos_min": 1.0, "cos_median": 1.0}, "peak_mps_driver_gb": 2.3, "cache_rows": 5000}
+{"side": "doc", "embed_fp": "10eadc5018d5", "corpus": 5000, "already_cached": 5000, "new": 0, "cache_rows": 5000}
+{"side": "inst", "embed_fp": "e5c3cc051c8b", "corpus": 5000, "already_cached": 0, "new": 5000, "load_s": 1.0, "encode_s": 121.3, "docs_per_s": 41.2, "peak_mps_driver_gb": 2.3, "cache_rows": 5000}

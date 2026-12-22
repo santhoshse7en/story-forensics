@@ -1,7 +1,8 @@
 # Licensing and attribution assessment
 
 Owner: 10 devops-security. Status: **Planned / awaiting owner review** (P1, 2026-12-22; revised the same day to apply
-the owner's `cinematic-universe` precedent, at 00's request).
+the owner's `cinematic-universe` precedent, at 00's request; section 3a added the same day for the owner's poster,
+font and all-films decisions).
 
 **I am not a lawyer. This is an engineering risk assessment, not legal advice.** Get a legal review before the public
 launch, in particular on the TMDB terms, CC BY-SA share-alike scope, and the wording of similarity labels.
@@ -44,7 +45,7 @@ is not legal clearance.
 5. **No bulk dataset.** Shards are split per film or per index, as the precedent does. No downloadable corpus,
    tarball, SQLite, parquet or "export all" feature. A public release asset of the corpus is **No**. This rules out
    data transport option A (public release asset) in `deployment.md` section 3. Use option B (private data repo).
-6. No rehosting of images.
+6. No rehosting or proxying of images. Posters are hot-linked only (section 3a).
 
 ## 3. Field table
 
@@ -64,8 +65,45 @@ Values: **Yes (precedent)** = Yes, per owner precedent (`DATA_NOTICE.md`), pendi
 | Keywords (subset), cast and crew (subset), companies | Precedent keeps subsets | Yes (precedent), if 04/06 need them |
 | Tagline | Not named in the precedent | Owner decision |
 | Vote count / TMDB popularity | Not named in the precedent | Owner decision; prefer not to publish (used only for filtering) |
-| Posters, backdrops, profiles: hot-link from TMDB image servers | Precedent hot-links posters | Yes (precedent) for posters. Recommend deferring for V1: images are third-party works, and hot-linking sends visitor IPs to TMDB (CSP and privacy). Backdrops and profiles: Owner decision |
+| Poster path (`p`, e.g. `/abc.jpg`) and the poster image, hot-linked on demand from `https://image.tmdb.org` | Precedent hot-links posters | **Yes, owner decision 2026-12-22** (section 3a). Hot-link only |
+| Backdrops, profile images | Not decided | Owner decision |
 | Any TMDB image, rehosted on our site | Not covered; third-party copyright | **No** |
+
+### 3a. Posters and fonts (owner decisions 2026-12-22)
+
+Recorded as decided by the owner (confirmed to 00, 2026-12-22): (1) posters are shown, hot-linked on demand from
+`image.tmdb.org`, never rehosted or proxied; (2) self-hosted SIL OFL fonts are allowed; (3) the final product lets
+visitors explore all films in the snapshot, lazy-loaded, not only the 279,624-film pool (sizing: `deployment.md`
+section 6).
+
+**What the terms say about images.** **Unverified.** I could not read the TMDB API terms or attribution page (blocked
+by Zscaler on this network). What is Sourced is the owner's precedent, `../cinematic-universe/DATA_NOTICE.md`:
+"Movie metadata and images remain © TMDB and their respective rights holders, and their use is subject to TMDB's
+terms" (line 13-14) and "Poster images are loaded on demand from TMDB's image servers using the poster paths contained
+in the dataset" (line 43-44). Whether the terms limit image use, require specific attribution for images, or restrict
+hot-linking is Unverified; add it to owner question 5.
+
+Rules (enforced where a check is named):
+
+| Rule | Why | Enforced by |
+|---|---|---|
+| Publish only the poster path string (`p`), never image bytes | Image rights belong to their owners (studios, distributors, artists); TMDB hosts them, it does not license them to us | `check_site.py`: `p` must match `^/[A-Za-z0-9_-]{1,64}\.(jpg|png)$`; no image files under `data/`; keys `poster*`, `*_path` still denied |
+| Hot-link from `https://image.tmdb.org` only; no rehosting, proxying, caching in a service worker, or resizing on our side | Rehosting copies third-party works; precedent never rehosts | CSP `img-src 'self' https://image.tmdb.org` checked by `check_site.py`; 08 must not cache poster responses in the service worker (not machine-checked) |
+| The URL base (`https://image.tmdb.org/t/p/<size>`) lives in 08's code, not in data | A data value can only name a file on TMDB, never another host | Path regex above |
+| Send no referrer | Privacy (`deployment.md` section 9a) | `<meta name="referrer" content="no-referrer">` (warning if absent) |
+| Attribution text, on the credits page and in the footer: "This product uses the TMDB API but is not endorsed or certified by TMDB. Movie metadata and poster images © TMDB and their respective rights holders." plus an approved TMDB logo on the credits page | Precedent wording (Sourced); logo requirement Sourced from TMDB FAQ snippets (section 1); exact image wording Unverified | 09 acceptance test (credits page present) |
+| Posters are shown as identification only (thumbnail next to title), never as evidence, never altered, cropped into collages, or used in comparisons | Keeps use close to the precedent; avoids implying a rights holder endorses a similarity claim | 08 design; 06 review |
+| Takedown | A rights holder or TMDB asks to remove an image | Remove `p` for that `tmdb_id` in the next build (07 keeps a `poster_blocklist` of ids in the factory; Planned); if urgent, unpublish the site (`deployment.md` section 8). Contact route on the credits page (owner to choose an address; no personal email in git). Record date and reason in `PROJECT_STATUS.md` |
+
+The hot-link means TMDB can change or remove an image at any time; the site must show a plain placeholder on error.
+
+**Fonts.** SIL Open Font License 1.1 fonts may be self-hosted. The OFL requires that the copyright notice and the
+licence text travel with the font files (from memory of OFL 1.1 condition 2: **Unverified** here; read the `OFL.txt`
+shipped with each font before release). So: ship `LICENSES/fonts/<Family>-OFL.txt` (and any
+`FONTLOG`/copyright file the family provides) in the published site; list each family, version and source URL on the
+credits page; do not sell the fonts alone; if a font is subset or modified, check whether it uses a Reserved Font Name,
+because a modified version may not keep that name (Unverified per family). No third-party font CDN (privacy, CSP
+`font-src` stays `'self'`).
 
 ### Derived data
 
@@ -113,7 +151,8 @@ conflict. Keep them in separate files.
 ## 4. Recommended minimum for V1
 
 `tmdb_id` + TMDB link, title, year, genres, overview excerpts (≤ 600 chars), neighbour lists, a title search index,
-Story DNA fields, labels and rationale. No images in V1, no full overviews, no raw vectors, no bulk download, no IMDb
+Story DNA fields, labels and rationale, poster paths hot-linked from TMDB (owner decision 2026-12-22, section 3a).
+No rehosted images, no full overviews, no raw vectors, no bulk download, no IMDb
 data. Credits page in place before launch.
 
 ## 5. Questions for the owner
@@ -128,7 +167,8 @@ and clause number, in an ADR.
 3. **Caching/storage.** Is there a maximum data age, refresh duty or deletion-on-request duty? The site serves a
    frozen 2026-12-15 snapshot.
 4. **Combining with Wikipedia (CC BY-SA).** Any restriction on combining sources? Applies only if Wikipedia is approved.
-5. **Attribution.** Confirm the exact wording, logo file and placement.
+5. **Attribution and images.** Confirm the exact wording, logo file and placement. Also: does the image section of
+   the terms allow hot-linking posters from a public non-commercial site, and does it require separate image credit?
 6. **Donations.** Is a donation link compatible with "non-commercial"? Answer only if one is wanted.
 
 ## 6. Other risks

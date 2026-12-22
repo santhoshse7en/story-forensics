@@ -1,6 +1,9 @@
 # Frontend: browser-side investigation engine and UX
 
-Owner: 08 frontend-ux. Date: 2026-12-22. Status: **Planned** (design only, P1 wave 2). No code in `web/` yet.
+Owner: 08 frontend-ux. Date: 2026-12-22. Status: **Planned** (design only, P1 wave 2).
+Proof slice (2026-12-22): a minimal page is **In progress** in `web/` (plain ES modules, no build step, modes A and B
+only; see `docs/agents/reports/P1S-08-frontend-ux.md`). It departs from §2.1 (TypeScript + esbuild) for the proof
+slice only, as the brief asked for no build step.
 Claim labels: **Measured** (command shown), **Sourced** (citation), **Estimate**, **Unverified**.
 
 Basis: ADR 0002 (static GitHub Pages site, everything runs in the visitor's browser). Inputs, read only:

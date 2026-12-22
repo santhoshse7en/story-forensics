@@ -73,3 +73,7 @@ architecture works. Proposed **proof slice** (needs owner approval, then P2 star
 2. 08: minimal `web/` page that loads those shards: film-to-film neighbours + BM25 search, no model.
 3. 10: private test deploy on Pages; measure compression, cache headers, deploy time, real bytes.
 4. 09: run 08's acceptance tests on a laptop and a phone.
+
+Result (2026-12-22): steps 1, 2 and 4 (laptop + emulation) done locally; step 3 prepared, not run (owner approval).
+Posters added on owner request. New owner scope: explore all films, lazy-loaded; needs an ADR and P2 design
+(`backend.md` §6 sizing). Details: `docs/agents/reports/P1S-00-chief-orchestrator.md`.

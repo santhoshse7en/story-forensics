@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Story Forensics (test build)</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Story Forensics</h1>
+  <p class="tagline">Find films whose TMDB overviews describe similar stories. Test build.</p>
+  <p id="sample-banner" class="banner" role="note" hidden></p>
+  <nav role="tablist" aria-label="Investigation mode">
+    <button id="tab-film" role="tab" aria-selected="true" aria-controls="view-film">Films like this film</button>
+    <button id="tab-search" role="tab" aria-selected="false" aria-controls="view-search">Synopsis keyword search</button>
+  </nav>
+</header>
+
+<main>
+  <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+  <noscript><p class="status status-error">This page needs JavaScript to search the data.</p></noscript>
+
+  <section id="view-film" role="tabpanel" aria-labelledby="tab-film">
+    <label for="title-q">Film title</label>
+    <input id="title-q" type="search" autocomplete="off" spellcheck="false" placeholder="Type a film title, e.g. Jaws" disabled>
+    <p class="muted">Pick a film to see the films whose overviews are closest to it.</p>
+    <ul id="title-results" class="titles" aria-label="Matching titles"></ul>
+    <article id="film-detail" aria-live="polite"></article>
+  </section>
+
+  <section id="view-search" role="tabpanel" aria-labelledby="tab-search" hidden>
+    <form id="search-form">
+      <label for="search-q">Describe a story in English</label>
+      <textarea id="search-q" rows="4" placeholder="e.g. a great white shark terrorises a small beach town" disabled></textarea>
+      <button id="search-go" type="submit" disabled>Search</button>
+    </form>
+    <p class="explain">Keyword search (BM25) over English TMDB overviews. It finds overviews that share your words.
+      Shared words are not evidence of similarity. Your text stays in this browser.</p>
+    <div id="search-results" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer>
+  <p id="footer-attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  <p id="footer-posters">Posters load from TMDB's image server, which sees your IP address.</p>
+  <p id="footer-snapshot">Data: TMDB snapshot (loading).</p>
+  <p>Story Forensics reports text evidence only. Similar overviews do not show that one film influenced another.</p>
+</footer>
+</body>
+</html>

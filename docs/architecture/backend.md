@@ -1,6 +1,7 @@
 # Backend: offline build pipeline and static data contract
 
-Owner: 07 backend-architect. Date: 2026-12-22. Status: **Planned** (design only, P1 wave 2). No code exists.
+Owner: 07 backend-architect. Date: 2026-12-22. Status: S8-S10 **In progress** (code written and tested on the proof slice in
+`src/storyforensics/export/`, not committed); the rest **Planned**. Details fixed by the code: section 2.7.
 Basis: ADR 0002 (no server; offline factory + static GitHub Pages site).
 
 Claim labels as in `AGENTS.md`: **Measured** (command shown), **Sourced** (citation), **Estimate**, **Unverified**.
@@ -330,6 +331,42 @@ Rules:
   means the shell or data changed under it.
 - A schema bump ships only together with 08's matching reader in the same deploy; 00 schedules it.
 
+### 2.7 As implemented (proof slice, 2026-12-22)
+
+Precisions the code fixed where 2.3-2.5 were silent. Readers must follow these.
+
+1. **Optional film keys are omitted, not null.** Always present: `id, t, l, x, m, tr`. Omitted when unknown or
+   empty: `ot` (also when equal to `t`), `y`, `g`, `rt`, `d`. `m` is the first 8 hex of the MD5 of the **full**
+   normalised overview, not of `x`. `cards.y` is `null` where the year is unknown (columnar arrays must align).
+2. **Overview cut.** Over 600 code points: cut at the last space at or before 600 and strip trailing spaces; no space
+   in the first 600 code points: hard cut at 600. Nothing is appended, so `x` is always a prefix of the overview.
+   There is no "was cut" key (not on the allow-list); the films index records the count as `x_cut`.
+3. **neighbours** directory `byte_offset` is absolute from the start of the uncompressed file.
+4. **bm25 shard** postings: the first `doc_gap` is the doc id itself; each next gap is `doc - previous doc`.
+5. **Empty shards.** A shard with no records has no file; its entry in the kind index `hashes` is `null`. For
+   bm25 this means "no term of the index falls in this shard": do not fetch, treat every query term there as
+   absent. Kind indexes also carry `pattern` (e.g. `v1/films/{sss}.{h16}.json.gz`).
+6. **Kind index extras.** films: `x_max_chars`, `x_cut`, `records`. neighbours: `k`, `src_present`, `fusion`,
+   `nb_fp`, `src_bits`, `lists`. bm25: `docs` (path of the docs file, relative to `data/`), `N`, `total_dl`,
+   `avgdl` (= total_dl / N, unrounded), `k1`, `b`, `tokenizer`, `stopwords`, `terms`, `postings`, `idf`, `score`.
+7. **lookup** is a manifest kind: `"lookup": {"format_version": 1, "genres": "v1/lookup/genres.<h16>.json"}`,
+   plain JSON object `{"<genre id>": "<name>"}`.
+8. **Absent kinds.** A kind with no data in the build (proof slice: `dna`, `pairs`) is left out of `kinds`; counts
+   say 0. Readers treat a missing kind as "not available in this build".
+9. **Manifest extras.** `dirty`, `test_only`, `test_only_reasons`, `inputs` (`corpus_build_id`, `slice`),
+   `pipelines.nb_fp`, `pipelines.embed_fp`, `counts.overview_cut`. Unused models are `null`.
+   `totals` = every file except `manifest.json` (audit file included).
+10. **Audit file** lists every file except `manifest.json` **and itself** (it cannot hold its own hash);
+    `manifest.audit.sha256` covers it. It also carries per-kind `files`, `stored_bytes`, `raw_bytes`.
+11. **Test builds.** Sample (`-s<N>`) and dirty builds get `test_only: true`, `public: false`. S10 promotes them to
+    `data/site/` only with `--allow-test` (proof-slice exception to 1.3; reported to 00, no ADR changed).
+12. **Poster `p`** (owner decision 2026-12-22: hot-linked from `image.tmdb.org`, never rehosted). Optional films key,
+    omitted when null: the TMDB file name only (e.g. `/abc.jpg`), checked against `config/site.toml`
+    `[validate] film_p_pattern`; values that fail are dropped and counted (`p_dropped_invalid`). The browser builds
+    `https://image.tmdb.org/t/p/{size}{p}` in code. Films `format_version` is now **2** (2.6: a new optional key
+    bumps the kind's format version). Films index adds `p_published`, `p_dropped_invalid`, `p_url`; manifest
+    `counts.films_with_p`. Count keys avoid the denied `^poster` key pattern.
+
 ## 3. Validation (S9, fails the build; runs on `staging/<build_id>/` before promotion)
 
 Stage-level input checks (fail the stage that produced the data):
@@ -411,3 +448,112 @@ tests/storage/, tests/jobs/, tests/export/
 6. Owner: licensing acceptance (gates `x`, DNA and pairs), opt-in dense search (gates `vectors`).
 7. Unverified items that a first private test deploy must measure: deploy time with ~6,000 files, Pages
    compression of `.json.gz` served as-is, `DecompressionStream` in target browsers.
+8. Owner decision 2026-12-22: visitors explore all films, lazy-loaded. Sizing proposal in section 6.
+
+## 6. Proposal: explore all films, lazy-loaded (P2 input, design only)
+
+Owner decisions 2026-12-22: posters hot-linked; the site lets visitors explore every film in the snapshot, not only
+the pool. Comparison (neighbours, BM25, DNA, pairs) stays pool-only. Explorable set: 02's options E1-E6
+(`docs/agents/reports/P1S-02-dataset-intelligence.md`, addendum). Sizes below use **E1** (1,219,849 films;
+941,782 with poster; 279,624 pool). All sizes are **Estimate** unless marked.
+
+### 6.1 Measured inputs
+
+From the proof-slice export `2026-12-15-fbdc9429-s5000-dirty` (5,000 pool films), re-grouped into ~294-film
+shards to match the proposed full-size shards (07 script over the exported films shards; **Measured**):
+
+| Component (gzip) | Bytes |
+|---|---|
+| films record, all keys, pool film (mean `x` 342 chars) | 237.3 / film |
+| films record without `x` and `p` | 54.1 / film |
+| `x` | 0.466 / char |
+| `p` | 25.7 / poster |
+| columnar card `id,t,y,l` (1,000-film chunk) | 15.3 / film |
+| columnar card `id,t,y,l,p` (1,000-film chunk) | 37.5 / film |
+| neighbours, k = 50, `src` byte + directory (as exported) | 257.5 / film |
+| kind index with 4,096 hashes | 77,836 plain, 42,541 gzip |
+
+Catalogue facts (read-only aggregate over `movies` joined to 02's `fr`; **Measured**): E1 outside pool 940,225,
+685,560 of them with poster, overview chars (capped at 600) 166,007,806, so mean `x` 176.6; 1,405,992 genre rows
+over 910,879 films; 178 languages. Title-prefix entries (film x distinct 3-char prefix of title / original-title
+words, length >= 2, a few articles dropped): 3,774,750, 3.09 per film; the largest 2-char prefix holds 79,960 films.
+
+Note: neighbours measured 257.5 B/film, not the 154.7 B of SA §1 (no `src`, different ids). Full-pool neighbours
+are therefore ≈ 72 MB, not the 43 MB of 2.4.
+
+### 6.2 Tree (two tiers)
+
+| Kind | Who | Key / layout | Per file |
+|---|---|---|---|
+| films | every explorable film | `tmdb_id mod 2048` (was 512) | ~600 films, ~104 KB |
+| neighbours, bm25, dna, pairs | pool only | unchanged (2.2) | unchanged |
+| pool cards | pool only | one file: titles for neighbour lists (C12) | 4.4 MB |
+| title search | every explorable film | bucket = `crc32(3-char prefix) mod 2048`; prefixes over 4,000 entries split to 4 chars and listed in the index | ~1,850 entries, ~28 KB |
+| browse | every explorable film | precomputed ordered lists, 1,000 films per page, columnar `id,t,y,l,p` | ~37 KB |
+
+- **Title search.** After 3 typed characters (2 for CJK), fetch the one bucket for the first word's prefix, filter
+  on the full typed string client-side, rank exact-prefix before word-start, then year. Entries carry
+  `id,t,y,l`, so no further fetch until a film is opened. Shorter input searches nothing.
+- **Browse.** B-min: one ordering (release year desc, then title). B-full: also per genre (a film appears once per
+  genre) and per language. A facet index lists page hashes and the first key of each page, so a year or letter
+  jump is one fetch.
+- **Film page.** Films shard by id. Pool films also fetch their neighbours shard and the pool cards file once.
+- `films` shard count changes from 512 to 2,048: that changes a shard key function, so it is schema_version 2 and
+  needs an ADR (ADR 0003 C5). At 512 a films shard would be ~415 KB.
+
+### 6.3 Sizes and file counts (Estimate)
+
+| Kind | Bytes | Files | Basis |
+|---|---|---|---|
+| films, pool 279,624 | 66.4 MB | | 237.3 B/film |
+| films, non-pool 940,225 | 145.8 MB | | 54.1 + 25.7 x 0.729 + 0.466 x 176.6 = 155.1 B/film (upper: non-pool films have fewer directors/genres) |
+| films total | 212.2 MB | 2,049 | |
+| neighbours | 72.0 MB | 513 | 257.5 B/film |
+| bm25 (S = 4,096) | 19.1 MB | 4,098 | SA §2 19.6 MB (Measured on 287,278), scaled |
+| pool cards | 4.4 MB | 1 | 15.7 B/film (Measured at 5,000) |
+| title search | 57.8 MB | ~2,250 | 3,774,750 entries x 15.3 B |
+| browse B-min (year) | 45.7 MB | ~1,221 | 1,219,849 x 37.5 B |
+| browse B-full (+ genre, + language) | 144.1 MB | ~4,050 | + 1,405,992 and 1,219,849 entries |
+| audit, indexes, lookup | ~2 MB | ~10 | 136.7 B per audit entry (Measured) |
+| **Total, B-min** | **≈ 413 MB** | **≈ 10,140** | |
+| **Total, B-full** | **≈ 511 MB** | **≈ 12,970** | |
+| later: DNA (`dense_dna`) + pairs + vectors (opt-in) | + ≈ 154 MB | + ~1,030 | 2.4 |
+| **All kinds, B-full** | **≈ 666 MB** | **≈ 14,000** | |
+
+- Bytes: all variants fit 10's 700 MB ceiling and the 1 GB Pages limit; B-full with every later kind leaves ~34 MB
+  of headroom, so B-full should wait until pairs are measured. Per-file sizes are far below 25 MB.
+- Files: every variant exceeds the 10,000 guard in `config/site.toml` (the real deploy limit is Unverified).
+  Levers: BM25 S = 1,024 (−3,072 files; 17.5 MB, Measured by 03; ~2.3x bytes per query), browse pages of 2,000
+  (−~600 to −2,000), films mod 1,024 (−1,024 files, ~208 KB per shard). B-min with BM25 S = 1,024: ≈ 7,070 files.
+- Kind indexes with 2,048-4,096 hashes are 39-78 KB plain. Proposal: store large kind indexes gzip
+  (`index.<h16>.json.gz`, ~55 % of plain, Measured on random hashes), a format change for 08.
+
+### 6.4 First-visit and per-action bytes (Estimate, our data only)
+
+| Action | Files | Bytes |
+|---|---|---|
+| Landing (manifest + browse index + first browse page) | 3 | ≈ 62 KB |
+| First title keystroke (title index + one bucket) | 2 | ≈ 50-90 KB |
+| Non-pool film page (films index + films shard) | 2 | ≈ 125-150 KB |
+| Pool film page, cold (+ neighbours index + shard + pool cards) | 5 | ≈ 4.7 MB (pool cards 4.4 MB once; C12 unchanged) |
+| 3-term BM25 query | 5 | ≈ 0.1-0.2 MB (index + docs + 3 shards at full size) |
+
+Posters come from `image.tmdb.org`, not from us; their bytes are not in the Pages budget. About 20 posters per
+browse screen; their size per image is Unverified.
+
+### 6.5 Ordering without publishing popularity
+
+`popularity` and `vote_count` are never published (LIC §3). Using them offline to order a list still publishes the
+**rank order**: anyone can read which film TMDB ranks above another, though not the values. Selecting a "popular"
+subset leaks membership above a threshold. Proposal: default orderings use only published fields (year, then title;
+search: match quality, then year). A "popular first" ordering or a featured set is added only if 10 (licensing)
+accepts that a rank order is not the restricted field. Neighbour lists do not use votes (03).
+
+### 6.6 Open questions
+
+1. 00/owner: explorable set (E1-E6) and B-min vs B-full.
+2. 00 + 08 + 10: films key `mod 2048` (schema 2, new ADR), gzip kind indexes, file-count limit for deploys.
+3. 10: is a popularity rank order the restricted field? Are 940,225 extra overviews (≤ 600 chars) covered by LIC §3?
+4. 02: normalised overview and `text_md5` for non-pool films (today only the pool corpus has them).
+5. C12 is still open: 4.4 MB pool cards on the first pool film page.
+

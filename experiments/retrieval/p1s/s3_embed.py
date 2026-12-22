@@ -1,0 +1,116 @@
+"""S3: Qwen3-Embedding-0.6B vectors for the proof-slice corpus, with an item cache keyed by (tmdb_id, text_md5).
+
+Usage: HF_HUB_OFFLINE=1 python s3_embed.py [--side doc|inst]
+  doc  = document side, overview only, no prompt (what neighbours use; same setup as P1 data/p1/emb_qwen3.npy).
+  inst = the same overview with the P1 task instruction (query side), for comparison only.
+Cache: data/cache/embed/<fp12>/{vec_NNNNN.npy, tmdb_ids.npy, text_md5.npy, meta.json} (backend.md 1.4).
+Rows of vec_* chunks, concatenated in chunk order, align with tmdb_ids.npy / text_md5.npy. Vectors are float32, L2 = 1.
+Reuse order: (1) rows already in this cache, (2) for the doc side only, P1 vectors (read only) whose tmdb_id and MD5
+of the exact input string match, (3) embed the rest on MPS under data/runs/gpu.lock.
+Also re-embeds up to 256 reused P1 rows to measure batch-composition drift (reported, not stored).
+Appends a JSON line to results/s3_runs.jsonl.
+"""
+import argparse
+import json
+import os
+import time
+
+import numpy as np
+import pandas as pd
+
+from p1s_lib import CACHE_EMBED, CORPUS, EMBED_CFG, EMBED_CFG_INST, HERE, P1_DATA, fp, gpu_lock, md5
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--side", default="doc", choices=["doc", "inst"])
+ap.add_argument("--batch", type=int, default=32)
+a = ap.parse_args()
+assert os.environ.get("HF_HUB_OFFLINE") == "1", "run with HF_HUB_OFFLINE=1 (no downloads)"
+
+cfg = EMBED_CFG if a.side == "doc" else EMBED_CFG_INST
+efp = fp(cfg)
+D = CACHE_EMBED / efp[:12]
+D.mkdir(parents=True, exist_ok=True)
+corp = pd.read_parquet(CORPUS / "corpus.parquet", columns=["id", "overview", "text_md5"])
+assert all(md5(t) == m for t, m in zip(corp.overview, corp.text_md5)), "text_md5 does not match overview"
+
+
+def load_cache():
+    if not (D / "tmdb_ids.npy").exists(): return {}, []
+    ids, ms = np.load(D / "tmdb_ids.npy"), np.load(D / "text_md5.npy")
+    chunks = sorted(D.glob("vec_*.npy"))
+    V = np.concatenate([np.load(c) for c in chunks])
+    assert len(V) == len(ids) == len(ms)
+    return {(int(i), str(m)): k for k, (i, m) in enumerate(zip(ids, ms))}, V
+
+
+def save_chunk(ids, ms, V):
+    """Append one chunk atomically: vec file first, then the id/md5 arrays (tmp + rename)."""
+    n = len(sorted(D.glob("vec_*.npy")))
+    old_i = np.load(D / "tmdb_ids.npy") if (D / "tmdb_ids.npy").exists() else np.zeros(0, np.int64)
+    old_m = np.load(D / "text_md5.npy") if (D / "text_md5.npy").exists() else np.zeros(0, "<U32")
+    for name, arr in ((f"vec_{n:05d}.npy", V.astype(np.float32)),
+                      ("tmdb_ids.npy", np.concatenate([old_i, np.asarray(ids, np.int64)])),
+                      ("text_md5.npy", np.concatenate([old_m, np.asarray(ms, "<U32")]))):
+        tmp = D / (name + ".tmp")
+        with open(tmp, "wb") as f: np.save(f, arr); f.flush(); os.fsync(f.fileno())
+        os.replace(tmp, D / name)
+
+
+(D / "meta.json").write_text(json.dumps(dict(cfg, embed_fp=efp), indent=1, sort_keys=True) + "\n")
+have, _ = load_cache()
+need = corp[[(int(i), m) not in have for i, m in zip(corp.id, corp.text_md5)]]
+rec = dict(side=a.side, embed_fp=efp[:12], corpus=len(corp), already_cached=len(corp) - len(need))
+
+reused = pd.DataFrame()
+if a.side == "doc" and len(need):
+    cand = pd.read_parquet(P1_DATA / "candidates.parquet", columns=["tmdb_id", "overview"])
+    E1 = np.load(P1_DATA / "emb_qwen3.npy", mmap_mode="r")
+    assert len(E1) == len(cand)
+    cand["row"] = np.arange(len(cand)); cand["md5"] = [md5(t) for t in cand.overview]
+    m = need.merge(cand[["tmdb_id", "md5", "row"]], left_on=["id", "text_md5"], right_on=["tmdb_id", "md5"])
+    rec["p1_same_id"] = int(need.id.isin(cand.tmdb_id).sum())
+    rec["p1_reused"] = len(m)
+    if len(m):
+        save_chunk(m.id.to_numpy(), m.text_md5.to_numpy(), np.asarray(E1[m.row.to_numpy()]))
+        reused = m
+    need = need[~need.id.isin(m.id)]
+rec["new"] = len(need)
+
+if len(need) or len(reused):
+    import torch
+    from sentence_transformers import SentenceTransformer
+    with gpu_lock():
+        t0 = time.time()
+        model = SentenceTransformer(cfg["model"], device="mps", revision=cfg["revision"])
+        model.max_seq_length = cfg["max_seq_length"]
+        assert str(next(model.parameters()).dtype) == "torch.bfloat16", next(model.parameters()).dtype
+        rec["load_s"] = round(time.time() - t0, 1)
+        kw = {"prompt": cfg["prompt"]} if cfg["prompt"] else {}
+
+        def enc(texts):
+            V = model.encode(texts, batch_size=a.batch, normalize_embeddings=True, convert_to_numpy=True, **kw)
+            V = V.astype(np.float32)
+            return V / np.linalg.norm(V, axis=1, keepdims=True)  # re-normalise in fp32, as P1 embed.py
+
+        if len(need):
+            t1 = time.time()
+            CH = 1024
+            for s in range(0, len(need), CH):  # one chunk per 1,024 films: a crash loses at most one chunk
+                part = need.iloc[s:s + CH]
+                save_chunk(part.id.to_numpy(), part.text_md5.to_numpy(), enc(part.overview.tolist()))
+            t = time.time() - t1
+            rec.update(encode_s=round(t, 1), docs_per_s=round(len(need) / t, 1))
+        if len(reused):  # drift check: same text, different batch neighbours
+            chk = reused.iloc[:256]
+            V2 = enc(chk.overview.tolist())
+            cos = (V2 * np.asarray(E1[chk.row.to_numpy()])).sum(1)
+            rec["reuse_drift_check"] = dict(n=len(chk), cos_min=round(float(cos.min()), 5),
+                                            cos_median=round(float(np.median(cos)), 5))
+        rec["peak_mps_driver_gb"] = round(torch.mps.driver_allocated_memory() / 1e9, 2)
+
+have, V = load_cache()
+rec["cache_rows"] = len(have)
+assert all((int(i), m) in have for i, m in zip(corp.id, corp.text_md5)), "cache incomplete"
+n = np.linalg.norm(V, axis=1); assert abs(n - 1).max() < 1e-3
+with open(HERE / "results" / "s3_runs.jsonl", "a") as f: f.write(json.dumps(rec) + "\n")
+print(json.dumps(rec))

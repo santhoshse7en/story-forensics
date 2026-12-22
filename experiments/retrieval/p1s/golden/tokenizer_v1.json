@@ -1,0 +1,257 @@
+{
+ "tokenizer": "v1",
+ "stopwords": [
+  "about",
+  "after",
+  "all",
+  "also",
+  "and",
+  "are",
+  "been",
+  "before",
+  "being",
+  "but",
+  "can",
+  "for",
+  "from",
+  "had",
+  "has",
+  "have",
+  "he",
+  "her",
+  "him",
+  "his",
+  "into",
+  "its",
+  "just",
+  "more",
+  "most",
+  "not",
+  "off",
+  "one",
+  "only",
+  "our",
+  "out",
+  "over",
+  "own",
+  "she",
+  "some",
+  "such",
+  "than",
+  "that",
+  "the",
+  "their",
+  "them",
+  "then",
+  "there",
+  "these",
+  "they",
+  "this",
+  "those",
+  "through",
+  "two",
+  "until",
+  "upon",
+  "very",
+  "was",
+  "were",
+  "what",
+  "when",
+  "where",
+  "which",
+  "while",
+  "who",
+  "will",
+  "with",
+  "would",
+  "yet",
+  "you",
+  "your"
+ ],
+ "rules": [
+  "Tokenizer v1. Steps, in order:",
+  "1. Unicode NFC normalisation (JS: text.normalize(\"NFC\")).",
+  "2. Lowercase ASCII A-Z only; every other character is left as is (no full Unicode lowercasing, no accent stripping).",
+  "3. Tokens = maximal runs of [a-z0-9]; every other character is a separator.",
+  "4. Drop tokens shorter than 3 characters and tokens in STOPWORDS. No stemming. Duplicates are kept, in order."
+ ],
+ "cases": [
+  {
+   "name": "ascii",
+   "input": "The man's DOG ran to Paris!",
+   "expected": [
+    "man",
+    "dog",
+    "ran",
+    "paris"
+   ]
+  },
+  {
+   "name": "punctuation",
+   "input": "Love, lies & murder: a (very) dark tale... of revenge?",
+   "expected": [
+    "love",
+    "lies",
+    "murder",
+    "dark",
+    "tale",
+    "revenge"
+   ]
+  },
+  {
+   "name": "digits",
+   "input": "In 1999, agent 007 meets R2-D2 and a 3D T-800 on route 66; 10000 BC.",
+   "expected": [
+    "1999",
+    "agent",
+    "007",
+    "meets",
+    "800",
+    "route",
+    "10000"
+   ]
+  },
+  {
+   "name": "apostrophes",
+   "input": "Don't stop: it's the killer's mother's house. O'Brien won't go.",
+   "expected": [
+    "don",
+    "stop",
+    "killer",
+    "mother",
+    "house",
+    "brien",
+    "won"
+   ]
+  },
+  {
+   "name": "curly_apostrophe",
+   "input": "The detective’s wife can’t sleep.",
+   "expected": [
+    "detective",
+    "wife",
+    "sleep"
+   ]
+  },
+  {
+   "name": "hyphens",
+   "input": "A well-known ex-cop and a twenty-one-year-old hitch-hiker.",
+   "expected": [
+    "well",
+    "known",
+    "cop",
+    "twenty",
+    "year",
+    "old",
+    "hitch",
+    "hiker"
+   ]
+  },
+  {
+   "name": "stopwords_only",
+   "input": "The and for with his her their its this that from into who",
+   "expected": []
+  },
+  {
+   "name": "short_tokens",
+   "input": "An ox is at my AI lab on TV in LA by 2 am",
+   "expected": [
+    "lab"
+   ]
+  },
+  {
+   "name": "accented_nfc",
+   "input": "Café owner Renée meets José in São Paulo; naïve führer",
+   "expected": [
+    "caf",
+    "owner",
+    "ren",
+    "meets",
+    "jos",
+    "paulo",
+    "hrer"
+   ]
+  },
+  {
+   "name": "accented_nfd",
+   "input": "Café owner Renée meets José",
+   "expected": [
+    "caf",
+    "owner",
+    "ren",
+    "meets",
+    "jos"
+   ]
+  },
+  {
+   "name": "hindi",
+   "input": "एक आदमी अपनी याददाश्त खो देता है Ghajini 2008",
+   "expected": [
+    "ghajini",
+    "2008"
+   ]
+  },
+  {
+   "name": "tamil",
+   "input": "ஒரு மனிதன் நினைவை இழக்கிறான் revenge",
+   "expected": [
+    "revenge"
+   ]
+  },
+  {
+   "name": "cjk_mixed",
+   "input": "東京 story of a samuraiサムライ in Tokyo",
+   "expected": [
+    "story",
+    "samurai",
+    "tokyo"
+   ]
+  },
+  {
+   "name": "unicode_case",
+   "input": "ÉCOLE KELVIN K and İSTANBUL Straße",
+   "expected": [
+    "cole",
+    "kelvin",
+    "stanbul",
+    "stra"
+   ]
+  },
+  {
+   "name": "whitespace_tabs",
+   "input": "\tcrime\n\nboss dies tonight  ",
+   "expected": [
+    "crime",
+    "boss",
+    "dies",
+    "tonight"
+   ]
+  },
+  {
+   "name": "repeats",
+   "input": "Shark shark SHARK attack; the shark.",
+   "expected": [
+    "shark",
+    "shark",
+    "shark",
+    "attack",
+    "shark"
+   ]
+  },
+  {
+   "name": "underscore_emoji",
+   "input": "snake_case_name 🦈 jaws_2",
+   "expected": [
+    "snake",
+    "case",
+    "name",
+    "jaws"
+   ]
+  },
+  {
+   "name": "empty",
+   "input": "",
+   "expected": []
+  }
+ ]
+}

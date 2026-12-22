@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-22 by 00. Phase: **P1 complete; proof slice approved by owner (2026-12-22), runs in a separate session.** P0 approved by the owner.
+Last updated: 2026-12-22 by 00. Phase: **P1 proof slice done locally** (branch `p1-proof-slice`, uncommitted). Report: `docs/agents/reports/P1S-00-chief-orchestrator.md`. P0 approved by the owner.
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.
@@ -44,7 +44,78 @@ offline extraction. Pilot pairs validated before benchmark use.
 - 09 benchmark `sfb-v1` spec (300 remake / 300 hard-negative pairs) and acceptance targets.
 - 00: `docs/architecture/OVERVIEW.md`, ADR 0003, roadmap P2-P8 revised, consolidated report P1-00.
 
+## P1 proof slice (done locally 2026-12-22, branch `p1-proof-slice`)
+Plan: 02 sample (5,000 pool films) -> 03 BM25 + Qwen3 k=50 neighbours -> 07 export to ADR 0003 format under
+`data/site/<build_id>/` -> 08 minimal `web/` page -> 09 local acceptance tests. 10 prepares (does not run) a private
+test deploy. No full-pool runs, ONNX download, Story DNA batch, push or new repo.
+- Found by 00: `.gitignore` `data/` also ignored `docs/data/`, so 02's `docs/data/*.md` were never committed. 00 copied
+  them into the branch; 10 is fixing the pattern.
+- 02 done: 5,000 pool films (pilot 53, eval_pair 32, indian_pair 123, fill 4,792; Measured, re-counted by 00) in
+  `data/corpus/proof-s5000/`; 142 of 179 eval pairs fully inside; 9 pilot members out of pool (overview < 150).
+  X31 (369865/496635) has identical overviews: trivially retrieved, flagged for 01. Report `P1S-02`.
+- 10 done: `.gitignore` anchored (`/data/`, `/models/`); re-checked by 00 with `git check-ignore`. Test-deploy plan
+  in `deployment.md` §12, draft workflow `infra/pages/proof-slice.yml.draft` (not runnable), pre-deploy checker
+  `infra/pages/check_site.py` (12 unit tests pass, re-run by 00), allow-list `config/site.toml`. Key finding: a
+  Pages site is public even from a private repo (Sourced, GitHub docs); a test deploy with real data is a public
+  deploy in licence terms. 5 owner questions in §12.8. Report `P1S-10`.
+- 03 done: Qwen3 doc vectors (387 reused from P1 cache, 4,613 new at 50.3 films/s), BM25 (N 5,000, 26,465 terms),
+  k=50 `rrf-60-bidir` lists (250,000 rows; 00 re-ran selftest: ok, 50 per film, no self). Golden tokenizer/BM25 files
+  for 08. Sample-only pair check (NOT comparable with sfb-v1): remake 23/28 in fwd k=50; hard negatives 6/13 in k=50;
+  dense alone beat fusion on remake candidates (47 vs 42 of 59): needs sfb-v1 before any change. Report `P1S-03`.
+- 07 done: export `data/site/2026-12-15-972370d8-s5000-dirty/` (S8-S10 in `src/storyforensics/export/`): 5,121 files,
+  4,187,996 bytes stored (Measured; re-counted by 00), 36/36 validation checks, byte-identical re-export, 13/13
+  reader tests incl. golden BM25 from shards. Cold first film page 105,336 B / 7 files; 3-term BM25 query 99,338 B /
+  5 files (bm25 index 78.7 KB is 79 % of it) (Measured by 07). 00 re-checked: content hashes, `public:false`, only
+  allow-listed film keys, independent decode of Jaws' neighbour list. 10's `check_site.py` fails only on `-dirty`
+  build id (needs commit + rebuild, owner decision). Contract clarifications in `backend.md` §2.7. Report `P1S-07`.
+- 08 done: `web/` (plain JS + module Worker, 47,917 B without tests; Measured by 08). Modes A (films like this film)
+  and B (BM25 synopsis search), attribution, noindex, honest states, gzip magic-byte check, 404 retry. `node
+  web/test/run.mjs` 585 passed (re-run by 00). 00 tested in the built-in browser: Jaws page shows 50 ranked rows with
+  "found by" signals and no percentages; BM25 query scored 974 films in 21 ms locally; console empty. 00 found a
+  literal "null" under film titles; 08 fixed it and 00 re-checked. Open: query text sits in the URL hash (not
+  sent to the server, but kept in history); one unreproduced term-shard load failure (no retry). Report `P1S-08`.
+- 09 done (old pre-poster build; M4 Pro, Chrome 159 headless; Measured): landing 49,807 B; first film page data
+  105,336 B; laptop targets pass (neighbours 8.7 ms, cold query p95 35 ms); `slow4g` emulation fails phone targets
+  (2.29 s vs 2 s; 6.3 s vs 4 s). Bug B1: term-shard fetch resets (6 of 3,200 golden queries), no retry; likely
+  local `http.server` backlog. 00 ran 09's allow-list scanner on the poster build: 0 findings. Report `P1S-09`.
+- Parallel UI design session (branch `ui-design`) builds the presentation layer on top of 08's engine; engine, export
+  and shard format stay with this branch. `poster_path` is not in the proof slice; proposed for P2.
+
+## Decisions (owner, 2026-12-22, confirmed in the proof-slice session)
+- Posters: hot-linked on demand from image.tmdb.org, never rehosted. Owner asked for them in the proof slice
+  (in progress: 02 adds `poster_path`, 10 allow-list/CSP/licensing, 08 renders, 07 re-exports). Reverses 10's no-images V1 advice. Before it
+  ships, 10 updates `licensing.md` (image terms) and `deployment.md` (CSP `img-src`, privacy note: TMDB's CDN sees
+  visitor IPs), and 07 adds `p` (poster path) to the allow-list and films shards (P2).
+- Fonts: self-hosted SIL OFL fonts allowed (licence files shipped with them).
+- Users: both viewers and researchers; evidence stays researcher-grade.
+- Scope of the final product: visitors can explore **all films in the snapshot** (1,287,230; owner said "1.4
+  million"), lazy-loaded while browsing, not only the 279,624-film comparison pool. Comparison features still need a
+  usable overview. Changes ADR 0002/0003 ("V1 publishes the pool only"): needs a new ADR with 02/07/10 sizing in P2.
+  Open: does "all" include TV (239,025)? 02's options (Measured, `P1S-02` addendum): E1 non-adult, non-video,
+  titled = 1,219,849 films (941,782 with poster; 940,225 outside the pool); E3 any overview = 1,036,691; E4 poster or
+  overview ≥ 40 = 1,136,330. `adult` flags only 1 film, so it is no content filter (06/10 to review). 07 is sizing it.
+- 10 done (posters): `p` allowed in `config/site.toml` (regex `^/[A-Za-z0-9_-]{1,64}\.(jpg|png)$`, matches all 993,147
+  real paths, Measured); `check_site.py` enforces CSP `img-src` ⊆ 'self', image.tmdb.org, data: (25 tests pass,
+  re-run by 00); `licensing.md` §3a and `deployment.md` §6/§9a updated. TMDB image terms Unverified (Zscaler).
+- 07 done (posters): new build `data/site/2026-12-15-fbdc9429-s5000-dirty/` with `p` (4,589 films; 00 re-checked: all
+  match 10's regex, only allow-listed keys, `public:false`); films format_version 1 → 2; 38/38 checks; +133,521 B.
+  Old build untouched. Full-catalogue sizing (backend.md §6, Estimate, E1 = 1,219,849 films): ≈ 413 MB (year-only
+  browse) to ≈ 511 MB (full browse), ≈ 10,140-12,970 files: fits 1 GB but exceeds 10's 10,000-file guard; films key
+  mod 2048 needs schema_version 2 + ADR. Correction: neighbours are 257.5 B/film as exported → ≈ 72 MB full pool,
+  not 43 MB.
+- 08 done (posters): poster on film page (lazy, no-referrer, 2:3 box, placeholder on missing/failed), w92 thumbnails
+  in search (no extra data requests), none in the neighbour table (would add ~47 requests / ~132 KB per page,
+  Measured by 08). Reader accepts films format 2. `node web/test/run.mjs` 672 passed (re-run by 00). **Zscaler blocks
+  image.tmdb.org here** (HTTP 403), so no real poster has been seen; 00 confirmed the placeholder in the built-in
+  browser. Real-poster check needs another network.
+- Posters in the sample: 4,589 of 5,000 (Measured; 00 re-counted); all 993,147 catalogue paths are `/`+base62+`.jpg`.
+
 ## Next
+Owner: approve commit of `p1-proof-slice`; decide test deploy (§12.8 of deployment.md), scope of "all" (films vs
+TV; E1-E6), reference devices. Then 08 fixes B1/F-1/A-1/A-2, 09 re-runs on the poster build, 00 writes the ADR for
+full-catalogue explore + posters, and P2 starts.
+
+Earlier plan (kept for history):
 Owner review of P1, then the P1 proof slice (5,000-film export + minimal page + private test deploy), then P2.
 
 ## Owner decisions needed

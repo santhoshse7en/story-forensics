@@ -2,9 +2,13 @@
 # Rule: no data, models, secrets or build outputs in git. TMDB data is private (no redistribution).
 
 # --- Data and derived artefacts (never commit) ---
-data/
+# Anchored with a leading "/": an unanchored "data/" also matched docs/data/ (fixed 2026-12-22).
+/data/
+/web/data/
 artifacts/
 outputs/
+site-data-*.tar*
+*.tar.zst
 *.sqlite
 *.sqlite3
 *.db
@@ -24,7 +28,8 @@ outputs/
 *.tsv.gz
 
 # --- Models and model caches ---
-models/
+# Root only, so a source module named models/ is not hidden; weights anywhere are caught by extension below.
+/models/
 *.gguf
 *.safetensors
 *.onnx
@@ -63,4 +68,5 @@ node_modules/
 logs/
 *.log
 .claude/settings.local.json
+.claude/worktrees/
 .DS_Store

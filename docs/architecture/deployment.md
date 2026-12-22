@@ -1,7 +1,8 @@
 # Deployment: static site on GitHub Pages
 
 Owner: 10 devops-security. Status: **Planned** (design only, P1, 2026-12-22). Nothing is deployed. No `.github/`
-workflow exists yet. Basis: ADR 0002 (`docs/decisions/0002-static-site-and-p1-scope.md`).
+workflow exists yet. Proof-slice test deploy: prepared, not run (section 12). 2026-12-22: posters hot-linked
+from TMDB, self-hosted OFL fonts, explore-all-films recorded (sections 6, 9, 9a, 12.5). Basis: ADR 0002 (`docs/decisions/0002-static-site-and-p1-scope.md`).
 
 **Gate.** No public deploy until (1) the owner accepts `docs/architecture/licensing.md`, (2) the owner has read the
 TMDB API terms and answered the questions there, and (3) the owner approves the first deploy. Until then the site is
@@ -10,6 +11,7 @@ built and served locally only.
 Claim labels as in `AGENTS.md`. I had no web access for this document. GitHub facts marked Sourced come from the
 GitHub docs page "GitHub Pages limits" (https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits),
 as supplied by 00 on 2026-12-22. Everything else about GitHub behaviour is Unverified and must be checked before use.
+Section 12 adds GitHub docs pages that 10 fetched on 2026-12-22 (listed there).
 
 ## 1. Constraints
 
@@ -54,7 +56,8 @@ data/<build_id>/...                immutable shards; a new build gets a new dire
 LICENSES/                          third-party licence texts (Apache-2.0 for any shipped model, CC BY-SA if used)
 ```
 
-`data/`, `build/`, `dist/` are already gitignored; `_site/` is added to `.gitignore` in P1 by 10.
+`/data/` (root only, since 2026-12-22; the unanchored `data/` also hid `docs/data/`), `/web/data/`, `build/`,
+`dist/` and `_site/` are gitignored.
 
 ## 3. Getting offline data into the deploy
 
@@ -130,8 +133,24 @@ fill with estimates without labelling them.
 | Story DNA shards | 04/07 | | | lazy per comparison |
 | Evidence / comparison shards | 06/07 | | | lazy |
 | Browser embedding model (if any) | 03/08 | | | opt-in only |
-| Credits, licences | 10 | | | no |
+| Credits, licences (incl. OFL texts for self-hosted fonts) | 10 | | | no |
+| Self-hosted OFL fonts | 08 | | | yes (keep small; subset) |
+| Poster images | TMDB CDN | 0 on Pages | By design: hot-linked from `image.tmdb.org` | lazy, per visible card |
+| Full-catalogue explore (all 1,287,230 films, lazy-loaded; owner decision 2026-12-22) | 07 (P2) | to be sized by 07 (P2) | | lazy |
 | **Total published** | | | | |
+
+**Posters and the budget.** Poster bytes come from TMDB's CDN, not from Pages, so they count against neither the
+1 GB site limit nor the 100 GB/month Pages bandwidth. Only the `p` strings ship: real values are 29-32 bytes each
+(Measured, P1S-10 addendum), about 40 bytes per record with the JSON key, so roughly 0.2 MB raw for 5,000 films and
+about 40 MB raw for the 993,147 films that have a poster (Estimate, before compression). The visitor still downloads
+the images: a page of 20 thumbnails at `w185` is perhaps 0.2-0.4 MB (Estimate, not measured). That counts toward the
+visitor's data use, not ours, but 08 should load posters lazily (`loading="lazy"`) and use small sizes.
+
+**"Explore all films" changes this budget.** The owner decided on 2026-12-22 that the final product lets visitors
+explore every film in the snapshot, lazy-loaded, not only the 279,624-film pool. The 700 MB ceiling and the per-film
+shard plan above were sized for the pool. Metadata, cards and title search for ~1.29 M films may not fit beside the
+pool's neighbour lists and Story DNA. 07 sizes it in P2 (placeholder row above); 10 then re-checks the ceilings. If
+it does not fit, options are fewer fields for non-pool films, or a second Pages site, decided by the owner.
 
 Ceilings (Estimate, chosen by 10 to leave headroom; owner may change):
 
@@ -171,15 +190,33 @@ Headers cannot be set (Unverified, see section 1), so caching is done in URLs an
 
 - No runtime secrets. Build-time: `GITHUB_TOKEN` with least privilege per job; option B adds one fine-grained,
   read-only token scoped to the data repo, stored as an Actions secret, rotated yearly. Never echo it.
-- No third-party scripts, analytics, fonts or trackers without an owner decision. No TMDB image hot-linking (see
-  licensing.md).
+- No third-party scripts, analytics, fonts or trackers without an owner decision. Fonts are self-hosted (SIL OFL,
+  owner decision 2026-12-22; licence texts shipped, licensing.md section 3a). Posters are hot-linked from
+  `image.tmdb.org` (owner decision 2026-12-22); never rehosted or proxied.
 - CSP via `<meta http-equiv="Content-Security-Policy">` because headers cannot be set (Unverified): `default-src
-  'self'`; `connect-src 'self'` (plus a model CDN only if the owner approves opt-in dense search).
+  'self'`; `connect-src 'self'` (plus a model CDN only if the owner approves opt-in dense search); `img-src 'self'
+  https://image.tmdb.org` (changed 2026-12-22 for posters; `data:` tolerated). `https://image.tmdb.org` is the only
+  third-party origin allowed in any directive, and only in `img-src`; no `*`, `https:` or wildcard hosts.
+  `check_site.py` enforces this on every root `.html` page (`config/site.toml [csp]`).
 - User-entered synopses stay in the browser; nothing is sent anywhere. State this on the site.
 - Repo: branch protection on `main`; workflows pinned by SHA; Dependabot for actions (Planned); fork PRs cannot reach
   deploy (dispatch-only trigger).
 - `robots.txt`: owner decision whether to allow indexing of per-film pages.
 
+### 9a. Privacy: poster hot-linking
+
+Every poster request goes from the visitor's browser to TMDB's image CDN. That request carries the visitor's IP
+address, User-Agent and, unless suppressed, a `Referer` naming our page (and with it the film being viewed). TMDB and
+its CDN provider can log these. We cannot stop the IP being sent; that is how hot-linking works.
+
+- Send no referrer: `<meta name="referrer" content="no-referrer">` in every page (08's `web/index.html` has it,
+  Measured 2026-12-22) and `referrerpolicy="no-referrer"` on each poster `<img>` as a second layer.
+  `check_site.py` warns if the meta tag is missing.
+- One-line notice on the site (footer or credits), suggested text: "Poster images load directly from TMDB's servers,
+  which receive your IP address. Text you type stays in your browser." 08 places it. GitHub (the host) also sees
+  every visitor's IP, as for any website; the opt-in dense search from HF Hub, if shipped, needs its own line.
+- Load posters lazily and only for visible cards, so a visit sends as few requests as needed.
+- Optional, 08 decides: a "hide posters" toggle stored in `localStorage`, which then makes no TMDB requests at all.
 ## 10. Downloads behind Zscaler (offline factory)
 
 - Zscaler intercepts TLS on the owner's network (Measured P0). Use `REQUESTS_CA_BUNDLE` and `SSL_CERT_FILE` =
@@ -192,7 +229,143 @@ Headers cannot be set (Unverified, see section 1), so caching is done in URLs an
 
 ## 11. Open items
 
-1. Owner: confirm data transport B (A ruled out by licensing.md); approve first private test deploy.
+1. Owner: confirm data transport B (A ruled out by licensing.md); approve first private test deploy (section 12.8).
 2. 02/03: fill section 6 with measured sizes.
 3. 10: after the first test deploy, measure headers, compression and deploy time, and replace Unverified rows.
 4. 07: confirm manifest schema; 08: confirm service worker and CSP.
+
+## 12. Proof-slice test deploy (prepared, not run)
+
+Status: **Prepared** 2026-12-22. Nothing was deployed, pushed or created. Every step below needs the owner's explicit
+approval. Files: `infra/pages/proof-slice.yml.draft` (workflow, inactive), `infra/pages/assemble.sh`,
+`infra/pages/check_site.py` + `test_check_site.py`, `infra/pages/measure.sh`, `config/site.toml`.
+
+### 12.1 Facts that shape the plan
+
+Fetched by 10 on 2026-12-22 from docs.github.com through the Zscaler CA (`curl --cacert`).
+
+| Fact | Label |
+|---|---|
+| Pages works on public repos with GitHub Free; on private repos only with Pro, Team, Enterprise Cloud or Enterprise Server | Sourced, "What is GitHub Pages?" (docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) |
+| "GitHub Pages sites are publicly available on the internet, even if the repository for the site is private" | Sourced, "Creating a GitHub Pages site" (warning box) |
+| Private publishing (access-controlled site) needs an organisation on Enterprise Cloud | Sourced, "Changing the visibility of your GitHub Pages site" (enterprise-cloud docs) |
+| Custom workflow = `configure-pages`, `upload-pages-artifact`, `deploy-pages`; deploy job needs `pages: write` and `id-token: write`; default environment `github-pages` | Sourced, "Using custom workflows with GitHub Pages" |
+| Unpublish removes the current deployment; it does not delete the site; admin or maintainer only | Sourced, "Unpublishing a GitHub Pages site" |
+| A site is deleted by deleting the repo or by changing the source | Sourced, "Deleting a GitHub Pages site" |
+| 1 GB site, 10-minute deploy timeout, 100 GB/month soft bandwidth, 10 builds/hour soft, HTTP 429 on rate limit | Sourced, "GitHub Pages limits" (re-fetched) |
+| Latest action tags: checkout v7.0.1, configure-pages v6.0.0, upload-pages-artifact v5.0.1, deploy-pages v5.0.1, upload-artifact v7.0.2 (SHAs pinned in the draft). The docs examples show older majors, so inputs may differ | Measured: `git ls-remote https://github.com/actions/<name>.git refs/tags/<tag>` |
+| Crawlers read `robots.txt` only at the host root. A project site lives at `<user>.github.io/<repo>/`, so our `robots.txt` is not read; the `<meta name="robots" content="noindex">` tag is the real control | Unverified (from memory of RFC 9309) |
+| `gh` is preinstalled on GitHub-hosted Ubuntu runners | Unverified (from memory); the draft depends on it |
+| `workflow_dispatch` appears in the Actions UI only when the workflow is on the default branch | Unverified (from memory) |
+| The owner's GitHub plan (Free or Pro) | Unverified; owner question 1 |
+| Pages `Content-Encoding`, `Cache-Control`, MIME type for `.gz`/`.bin.gz`, time to deploy ~5,000 files | Unverified; this deploy measures them |
+
+**Consequence.** A "private test deploy" means a private repo and an unlisted, noindex URL. The site itself is
+public: anyone with the URL can fetch every published shard. In licence terms it is a public deploy of the
+proof-slice data, so the gate at the top of this file applies to whatever data it carries (12.2).
+
+### 12.2 What the deploy carries (owner picks one)
+
+| Payload | What it measures | Licence exposure |
+|---|---|---|
+| **P-a** real proof-slice export (~5,000 films: title, year, language, genres, overview ≤ 600 chars, k=50 neighbours, BM25 shards) | Everything, including real compressed bytes | TMDB-derived per-film data, as cinematic-universe already publishes (`DATA_NOTICE.md`). Needs the owner to accept `licensing.md` for these fields (at least Q1) |
+| **P-b** as P-a without overview text `x` | Everything except real `films` shard sizes | Lower. BM25 shards still hold overview terms (a bag of words) |
+| **P-c** synthetic export of the same shape (fake ids and titles) | Headers, MIME types, compression behaviour, deploy time, file count. Not real compression ratios | None |
+
+Recommendation (10): P-a if the owner accepts the precedent for these fields; otherwise P-c. Tear down within 7 days.
+
+### 12.3 Repository
+
+| Option | Setup | Notes |
+|---|---|---|
+| **R1 (default)** one new private repo, e.g. `story-forensics-pages-test` | Needs GitHub Pro (personal account) or Team (Sourced, 12.1). Data tarball as a release asset on the same private repo; the job token reads it | Release assets of a private repo are not public (Unverified that this holds for every asset URL). Before the repo is ever made public, delete every data release and tag, or the tarball becomes a public bulk download (`licensing.md` §2.5). For production keep option B (separate data repo, section 3) |
+| R2 GitHub Free | Code repo must be public; data tarball in a separate private repo; fine-grained read-only token as secret `DATA_REPO_TOKEN` (contents: read on that repo only) | Publishes the code, docs and reports. Owner must decide that separately |
+
+### 12.4 Steps (owner runs them, after approval)
+
+Preconditions: 07's build passed S9 validation into `data/site/<build_id>/`; 08's `web/` page has the noindex meta
+tag; 09's local acceptance tests pass.
+
+1. Local gate (no network):
+   `bash infra/pages/assemble.sh web data/site/<build_id> _site --noindex`
+   `python3 infra/pages/check_site.py _site --config config/site.toml --mode test` (must print `"ok": true`).
+2. Tarball (from `data/site/`, no macOS metadata):
+   `COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -czf ../site-data-<build_id>.tar.gz <build_id>`, then
+   `shasum -a 256 ../site-data-<build_id>.tar.gz`. Record the hash.
+3. Create the repo in the web UI (`gh` is not installed locally): private, empty. Settings -> Pages -> Source:
+   "GitHub Actions". Settings -> Actions -> General: workflow permissions read-only. Settings -> Environments ->
+   `github-pages`: allow only the default branch.
+4. Activate the workflow on a local branch: `mkdir -p .github/workflows && cp infra/pages/proof-slice.yml.draft
+   .github/workflows/proof-slice.yml`, commit.
+5. Push: `git remote add pages-test https://github.com/<owner>/<repo>.git` and
+   `git push pages-test p1-proof-slice:main` (git uses `http.sslCAInfo` = the Zscaler bundle, section 10).
+6. Release: web UI -> Releases -> new release, tag `data-<build_id>`, attach the tarball, mark as pre-release.
+7. Run: Actions -> proof-slice -> Run workflow with `build_id`, `data_tag`, `data_sha256` (blank `data_repo` for
+   R1). Jobs: `build` (fetch, verify sha256, assemble, check, upload) -> `deploy` -> `measure`.
+8. Record the run URL, job durations and the `measure-<build_id>` artifact. 10 updates section 1 and the budget.
+
+### 12.5 Pre-deploy checks (`infra/pages/check_site.py`, run in step 1 and again in CI)
+
+| Check | Rule |
+|---|---|
+| Audit file | `sha256(audit file)` equals `manifest.audit.sha256`; every file under `data/` (except `manifest.json` and the audit file) is listed with equal bytes and sha256; nothing listed is missing; totals match; hashed names equal the first 16 hex of the content hash |
+| Allow-list | Keys at every depth of `films` and `cards` shards are in `config/site.toml [fields]`; `manifest.fields_published` covers the keys written and holds nothing outside the allow-list |
+| No IMDb / restricted fields | No key matching `imdb*`, `rating`, `votes`, `vote_*`, `popularity`, `tagline`, `*_path`, `overview`, `poster*`; no `tt` + 7-8 digit string anywhere. The poster path ships only under the short key `p` |
+| Overview | `x` ≤ 600 characters |
+| Licence flag | Test mode: `public` must be `false`. Public mode: `public: true` and `licence_review.accepted_by_owner` set, and no `-s<N>` sample build |
+| Sizes | Every file ≤ 25 MB; total ≤ 50 MB for the proof slice (`max_total_bytes_test`, Estimate) and ≤ 700 MB / 1 GB otherwise; file count reported, guard 10,000 |
+| Denied files | No `*.sqlite`, `*.parquet`, `*.npy`, `*.jsonl`, `*.csv`, tarballs, model weights, `.env*`, keys, `.DS_Store`, `._*`, symlinks; no images under `data/` |
+| Noindex (test) | `index.html` has `<meta name="robots" content="noindex">` (08 to add); `robots.txt` is `Disallow: /` (written by `assemble.sh`; see 12.1 on why it is not enough) |
+
+| Poster path | Optional film key `p`; if present and not null, must fully match `^/[A-Za-z0-9_-]{1,64}\.(jpg|png)$` (`config/site.toml [validate]`) and be in `fields_published` |
+| CSP (since 2026-12-22) | `index.html` must have exactly one CSP meta tag with an explicit `img-src` that contains `'self'` and only `'self'`, `https://image.tmdb.org` (or a path under it) and `data:`; no `*`, `http:`/`https:`/`ws:` schemes or other hosts in any source-list directive; `image.tmdb.org` only in `img-src`. Other root `.html` pages: same rules if they carry a CSP, warning if not. Missing `<meta name="referrer" content="no-referrer">`: warning |
+
+Not checked by the script: schema `format_version` per kind against `web/` (needs 08's `SUPPORTED_SCHEMA`), the
+credits page, `referrerpolicy` on `<img>` elements created in JS, service-worker caching of posters. 09 covers those in
+acceptance tests.
+
+### 12.6 What to measure after the deploy
+
+`measure` job runs `infra/pages/measure.sh <page_url> _site` twice from the runner (outside Zscaler). Columns: status,
+Content-Type, Content-Encoding, Cache-Control, ETag, Age, bytes on the wire (`curl -H 'Accept-Encoding: br, gzip'`
+without decoding, `%{size_download}`), local bytes, time.
+
+| Question | How |
+|---|---|
+| Real bytes over the wire for HTML, JS, `manifest.json`, audit JSON, one `.json.gz`, one `.bin.gz` | `wire_bytes` vs `local_bytes` in `measure.tsv` |
+| Does Pages add `Content-Encoding` to `.json`? to `.json.gz` / `.bin.gz`? | `content_encoding` column. **If a `.gz` file comes back with `Content-Encoding: gzip`, the browser inflates it and 08's `DecompressionStream` would then fail.** 08's reader should check for the gzip magic bytes `1f 8b` before inflating |
+| MIME type of `.gz` and `.bin.gz` | `content_type` column |
+| Cache headers | `cache_control`, `etag`, `age` columns; second run shows edge caching |
+| Deploy time | Actions UI: duration of the `deploy` job and of its "Deploy to GitHub Pages" step; whole-run time |
+| File count and total bytes | `build` job log line from the check step; `# site files` line in `measure.tsv` |
+| First-visit transfer in a browser | 09: DevTools Network "transferred" on the reference laptop and phone, on a network without Zscaler |
+
+Measurements from the owner's Mac go through Zscaler, which may rewrite headers and compression. Label them as such.
+
+### 12.7 Rollback and teardown
+
+- Rollback: rerun the workflow with the previous `build_id` / `data_tag`. Keep the last two data releases.
+- Unpublish (keeps the repo): Settings -> Pages -> Unpublish site (Sourced, 12.1).
+- Teardown (default within 7 days of the measurements): unpublish; delete the data releases and tags; delete the
+  repo (Settings -> Danger zone); revoke `DATA_REPO_TOKEN` if R2; `git remote remove pages-test` locally. 00 records
+  the date in `PROJECT_STATUS.md`.
+- Copies made while the site was up (crawlers that ignore noindex, archives, visitors) cannot be recalled
+  (Unverified how many, if any).
+
+### 12.8 Owner questions that block the test deploy
+
+1. Which GitHub account or org, and does it have Pro/Team (needed for Pages from a private repo)? If not, R2
+   (public code repo) or no deploy.
+2. Accept that the "private" test site is publicly reachable (unlisted, noindex, not access-controlled)?
+3. Payload P-a, P-b or P-c? P-a and P-b need `licensing.md` accepted for those fields (at least Q1).
+4. Approve: repo creation, push of `p1-proof-slice`, upload of the data tarball, activating and running the workflow.
+5. Teardown deadline (10 proposes 7 days after measurement) and who runs it.
+
+### 12.9 Dependencies
+
+- 07: backend.md §1.3 says `-s<N>` sample builds are never deployed. The proof slice is a sample, so it needs a
+  test-only exception (the checker allows `-s<N>` in test mode only). 07 also confirms `config/site.toml [fields]`
+  matches the exporter.
+- 08: noindex meta tag in `web/index.html` for test builds; no `web/data/` directory (assembly refuses it); gzip
+  magic-byte check in the shard reader; `web/` must be servable as-is (the draft has no build step).
+- 09: browser first-visit measurements after the deploy.

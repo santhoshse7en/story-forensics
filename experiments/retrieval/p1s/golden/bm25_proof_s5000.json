@@ -1,0 +1,316 @@
+{
+ "index": "data/index/proof-s5000/bm25/ (built by s4_bm25.py)",
+ "corpus_build_id": "2026-12-15-52a43b31-s5000-dirty",
+ "N": 5000,
+ "avgdl": 35.018,
+ "k1": 1.2,
+ "b": 0.75,
+ "idf": "ln(1 + (N - df + 0.5) / (df + 0.5))",
+ "score": "sum over distinct query terms in index: idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * dl / avgdl))",
+ "order": "score desc, then tmdb_id asc; only docs with score > 0",
+ "score_tolerance": 1e-06,
+ "queries": [
+  {
+   "query": "a great white shark terrorises a small beach town",
+   "tokens": [
+    "great",
+    "white",
+    "shark",
+    "terrorises",
+    "small",
+    "beach",
+    "town"
+   ],
+   "top5": [
+    {
+     "tmdb_id": 578,
+     "score": 22.095694
+    },
+    {
+     "tmdb_id": 26905,
+     "score": 14.189367
+    },
+    {
+     "tmdb_id": 429542,
+     "score": 11.337648
+    },
+    {
+     "tmdb_id": 975352,
+     "score": 9.939469
+    },
+    {
+     "tmdb_id": 1241674,
+     "score": 9.555161
+    }
+   ],
+   "score_6th": 9.02718,
+   "tie_at_5": false,
+   "n_scored": 521
+  },
+  {
+   "query": "a man with short-term memory loss hunts the killer of his wife",
+   "tokens": [
+    "man",
+    "short",
+    "term",
+    "memory",
+    "loss",
+    "hunts",
+    "killer",
+    "wife"
+   ],
+   "top5": [
+    {
+     "tmdb_id": 77,
+     "score": 29.204387
+    },
+    {
+     "tmdb_id": 308279,
+     "score": 25.84518
+    },
+    {
+     "tmdb_id": 1824,
+     "score": 15.059655
+    },
+    {
+     "tmdb_id": 1125499,
+     "score": 13.344344
+    },
+    {
+     "tmdb_id": 1125897,
+     "score": 12.12514
+    }
+   ],
+   "score_6th": 12.089701,
+   "tie_at_5": false,
+   "n_scored": 1023
+  },
+  {
+   "query": "a hitman protects a young girl",
+   "tokens": [
+    "hitman",
+    "protects",
+    "young",
+    "girl"
+   ],
+   "top5": [
+    {
+     "tmdb_id": 984307,
+     "score": 8.355363
+    },
+    {
+     "tmdb_id": 557356,
+     "score": 8.074441
+    },
+    {
+     "tmdb_id": 916937,
+     "score": 8.052164
+    },
+    {
+     "tmdb_id": 1450529,
+     "score": 7.164647
+    },
+    {
+     "tmdb_id": 1240800,
+     "score": 7.067277
+    }
+   ],
+   "score_6th": 6.980049,
+   "tie_at_5": false,
+   "n_scored": 1032
+  },
+  {
+   "query": "time loop: he wakes up on the same day again and again",
+   "tokens": [
+    "time",
+    "loop",
+    "wakes",
+    "same",
+    "day",
+    "again",
+    "again"
+   ],
+   "top5": [
+    {
+     "tmdb_id": 713118,
+     "score": 9.93307
+    },
+    {
+     "tmdb_id": 484690,
+     "score": 9.687339
+    },
+    {
+     "tmdb_id": 1824,
+     "score": 9.537116
+    },
+    {
+     "tmdb_id": 713138,
+     "score": 8.942938
+    },
+    {
+     "tmdb_id": 112563,
+     "score": 8.644024
+    }
+   ],
+   "score_6th": 8.573074,
+   "tie_at_5": false,
+   "n_scored": 944
+  },
+  {
+   "query": "zombies overrun the city after a virus outbreak",
+   "tokens": [
+    "zombies",
+    "overrun",
+    "city",
+    "virus",
+    "outbreak"
+   ],
+   "top5": [
+    {
+     "tmdb_id": 469532,
+     "score": 18.159413
+    },
+    {
+     "tmdb_id": 13812,
+     "score": 16.044029
+    },
+    {
+     "tmdb_id": 336455,
+     "score": 15.342206
+    },
+    {
+     "tmdb_id": 36907,
+     "score": 10.801464
+    },
+    {
+     "tmdb_id": 363284,
+     "score": 9.451344
+    }
+   ],
+   "score_6th": 9.412963,
+   "tie_at_5": false,
+   "n_scored": 279
+  },
+  {
+   "query": "two brothers separated at birth",
+   "tokens": [
+    "brothers",
+    "separated",
+    "birth"
+   ],
+   "top5": [
+    {
+     "tmdb_id": 331543,
+     "score": 18.731806
+    },
+    {
+     "tmdb_id": 879416,
+     "score": 8.971318
+    },
+    {
+     "tmdb_id": 1500651,
+     "score": 6.614172
+    },
+    {
+     "tmdb_id": 334753,
+     "score": 6.57338
+    },
+    {
+     "tmdb_id": 732707,
+     "score": 6.522548
+    }
+   ],
+   "score_6th": 6.378848,
+   "tie_at_5": false,
+   "n_scored": 131
+  },
+  {
+   "query": "a ghost haunts the family in their new house",
+   "tokens": [
+    "ghost",
+    "haunts",
+    "family",
+    "new",
+    "house"
+   ],
+   "top5": [
+    {
+     "tmdb_id": 683701,
+     "score": 10.725751
+    },
+    {
+     "tmdb_id": 1242776,
+     "score": 10.631386
+    },
+    {
+     "tmdb_id": 643816,
+     "score": 10.564132
+    },
+    {
+     "tmdb_id": 379316,
+     "score": 9.718736
+    },
+    {
+     "tmdb_id": 2176,
+     "score": 8.732689
+    }
+   ],
+   "score_6th": 8.416453,
+   "tie_at_5": false,
+   "n_scored": 1236
+  },
+  {
+   "query": "Mafia don's son takes over the family crime business",
+   "tokens": [
+    "mafia",
+    "don",
+    "son",
+    "takes",
+    "family",
+    "crime",
+    "business"
+   ],
+   "top5": [
+    {
+     "tmdb_id": 622918,
+     "score": 11.638266
+    },
+    {
+     "tmdb_id": 238,
+     "score": 11.506283
+    },
+    {
+     "tmdb_id": 329280,
+     "score": 11.184312
+    },
+    {
+     "tmdb_id": 464326,
+     "score": 11.013106
+    },
+    {
+     "tmdb_id": 128815,
+     "score": 10.544998
+    }
+   ],
+   "score_6th": 10.500966,
+   "tie_at_5": false,
+   "n_scored": 1189
+  },
+  {
+   "query": "एक आदमी अपनी याददाश्त खो देता है",
+   "tokens": [],
+   "top5": [],
+   "score_6th": null,
+   "tie_at_5": false,
+   "n_scored": 0
+  },
+  {
+   "query": "the and of a",
+   "tokens": [],
+   "top5": [],
+   "score_6th": null,
+   "tie_at_5": false,
+   "n_scored": 0
+  }
+ ]
+}
