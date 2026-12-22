@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data: https://image.tmdb.org; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#141517">
 <meta name="description" content="Story Forensics investigates narrative similarity across film, with quoted evidence and stated limits.">
 <title>Story Forensics: Investigating the DNA of every story.</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23141517'/%3E%3Crect x='4' y='4' width='6.5' height='16' rx='1' fill='none' stroke='%23ebe5d7'/%3E%3Crect x='13.5' y='4' width='6.5' height='16' rx='1' fill='none' stroke='%23ebe5d7'/%3E%3Cpath d='M7.2 8v8M16.8 9.5v8M7.2 12h9.6' stroke='%23bc9d5f' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="ui/icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/bodoni-moda-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles/tokens.css">
@@ -24,5 +24,28 @@
 <main id="main" tabindex="-1"></main>
 <div id="live" class="live-region" aria-live="polite"></div>
 <noscript><p class="wrap">This site needs JavaScript to search the data.</p></noscript>
+<footer class="billing">
+  <div class="wrap billing-in">
+    <div>
+      <p class="wordmark-name billing-mark">Story <i>Forensics</i></p>
+      <p>Story Forensics reports text evidence. Similar synopses do not show that one film influenced another.</p>
+    </div>
+    <div><h2>Investigate</h2><ul>
+      <li><a href="#/investigate?mode=synopsis">Synopsis</a></li>
+      <li><a href="#/investigate?mode=story">Story</a></li>
+      <li><a href="#/investigate?mode=scene">Scene</a></li>
+      <li><a href="#/explore">Explore cinema</a></li></ul></div>
+    <div><h2>Method</h2><ul>
+      <li><a href="#/methodology">How it works</a></li>
+      <li><a href="#/methodology#labels">Classification labels</a></li>
+      <li><a href="#/methodology#limits">Limits of the data</a></li>
+      <li><a href="#/about">Credits and licences</a></li></ul></div>
+    <div><h2>Data</h2>
+      <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p id="foot-snapshot">Data: TMDB snapshot (loading).</p>
+      <p>Posters load from TMDB's image server, which sees your IP address. Posters remain © their rights holders.</p></div>
+    <p class="billing-agate" id="foot-agate"></p>
+  </div>
+</footer>
 </body>
 </html>

@@ -200,7 +200,7 @@ button.chip[aria-pressed="true"]:hover { color: var(--desk-0); }
 .input:hover, .select:hover { border-color: var(--ivory-3); }
 .input:focus-visible, .select:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .select { appearance: none; padding-right: 2rem; cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23bdb6a8' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("chevron.svg");
   background-repeat: no-repeat; background-position: right 0.75rem center; }
 .search-box { position: relative; }
 .search-box svg { position: absolute; left: 0.8rem; top: 50%; translate: 0 -50%; width: 1rem; height: 1rem; color: var(--ivory-3); pointer-events: none; }
@@ -305,6 +305,8 @@ button.chip[aria-pressed="true"]:hover { color: var(--desk-0); }
 .billing ul { list-style: none; display: grid; gap: var(--s-1); }
 .billing a { text-decoration: none; }
 .billing a:hover { text-decoration: underline; }
+.billing-mark { margin-bottom: var(--s-3); color: var(--ivory); }
+.billing-mark i { color: var(--gold); }
 .billing-agate { grid-column: 1 / -1; padding-top: var(--s-5); border-top: 1px solid var(--rule); font-family: var(--font-slug); font-size: var(--fs-11); line-height: 1.7; color: var(--ivory-3); letter-spacing: 0.02em; }
 @media (max-width: 52rem) { .billing-in { grid-template-columns: 1fr 1fr; } .billing-in > :first-child { grid-column: 1 / -1; } }
 

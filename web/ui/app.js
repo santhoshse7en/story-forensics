@@ -61,36 +61,19 @@ function masthead() {
       toggle, nav));
 }
 
-function footer() {
-  const snap = h("p", { id: "foot-snapshot" }, C.loading);
-  const agate = h("p", { class: "billing-agate", id: "foot-agate" });
+// The footer is static HTML (attribution and poster notice are there before any script runs); fill the build facts.
+function fillFooter() {
+  const snap = document.getElementById("foot-snapshot");
+  const agate = document.getElementById("foot-agate");
   manifest().then((m) => {
     const build = String(m.build_id).replace(/-dirty$/, "");
-    snap.textContent = C.footSnapshot(m.snapshot_date, build);
-    agate.textContent = [
+    if (snap) snap.textContent = C.footSnapshot(m.snapshot_date, build);
+    if (agate) agate.textContent = [
       `BUILD ${build}`, `SCHEMA ${m.schema_version}`, `FILMS ${(m.counts.published_films || 0).toLocaleString("en")}`,
       `NEIGHBOUR LISTS ${(m.counts.neighbour_lists || 0).toLocaleString("en")}`, `STORY DNA FILMS ${m.counts.dna_films || 0}`,
       `FUSION ${m.fusion || "n/a"}`, m.public ? "PUBLIC" : "TEST ONLY, NOT PUBLIC",
     ].join("  ·  ");
-  }).catch(() => { snap.textContent = ""; });
-  return h("footer", { class: "billing" },
-    h("div", { class: "wrap billing-in" },
-      h("div", {},
-        h("p", { class: "wordmark-name", style: { marginBottom: "var(--s-3)" } }, "Story ", h("i", { style: { color: "var(--gold)" } }, "Forensics")),
-        h("p", {}, C.footAbout)),
-      h("div", {}, h("h2", {}, "Investigate"), h("ul", {},
-        h("li", {}, h("a", { href: "#/investigate?mode=synopsis" }, "Synopsis")),
-        h("li", {}, h("a", { href: "#/investigate?mode=story" }, "Story")),
-        h("li", {}, h("a", { href: "#/investigate?mode=scene" }, "Scene")),
-        h("li", {}, h("a", { href: "#/explore" }, C.nav.explore)))),
-      h("div", {}, h("h2", {}, "Method"), h("ul", {},
-        h("li", {}, h("a", { href: "#/methodology" }, "How it works")),
-        h("li", {}, h("a", { href: "#/methodology#labels" }, "Classification labels")),
-        h("li", {}, h("a", { href: "#/methodology#limits" }, "Limits of the data")),
-        h("li", {}, h("a", { href: "#/about" }, "Credits and licences")))),
-      h("div", {}, h("h2", {}, "Data"),
-        h("p", {}, C.footAttribution), snap, h("p", {}, C.footPosters)),
-      agate));
+  }).catch(() => {});
 }
 
 let current = null;
@@ -130,7 +113,7 @@ render.first = true;
 
 function boot() {
   document.body.prepend(masthead());
-  document.body.append(footer());
+  fillFooter();
   // Views that edit their own query use setQuery (replaceState), which does not fire hashchange.
   window.addEventListener("hashchange", render);
   render();
