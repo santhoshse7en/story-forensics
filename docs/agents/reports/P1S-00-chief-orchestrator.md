@@ -105,3 +105,59 @@ scanner and the checker were run there); full-catalogue sizes (Estimate only); T
 - **Pending:** B1 retry, snippet ordering, "not recorded" wording, A-1/A-2 (08); X31 (01); 09's re-run on the poster
   build; ADR for full-catalogue explore and posters (00, P2).
 - **Blocked:** the deploy (owner approval); real poster check (Zscaler); real-device tests (owner question 6).
+
+## 9. Addendum (later on 2026-12-22): commits, bug fixes, new UI
+
+**Owner decisions.**
+- Commit the branch.
+- Films only (no TV).
+- The explorable set is E1 (1,219,849 films).
+- Adopt the UI session's design.
+- Headline: "Find films that tell a similar story, and see the evidence."
+- Finish with what is complete.
+
+**Commits on `p1-proof-slice`** (none pushed):
+
+| Commit | What it holds |
+|---|---|
+| 937d5b7 | the proof slice |
+| e6a3d6e | bug fixes |
+| c74eb25 | the UI, fast-forwarded from `ui-design` |
+| ef05c71 | UI integration |
+| 4ec9eb2 | 06's wording fixes and the sidecar guard |
+| final commit | 09's partial re-run, this addendum and the status update |
+
+**Fixed and re-checked by 00:**
+1. **B1:** fetches retry on network errors. 09 measured the golden top 5 correct with 1-2 resets per shard.
+2. **Progressive search:** ranked titles show first, then snippets.
+3. **"Found by":** the label reads "combined ranking only", with a legend.
+4. **Accessibility:** the mode switch uses links with `aria-current`, and the search view has headings.
+5. **Publishing:** `web/test/` and dev tools are not published, and `infra/pages/serve.py` replaces
+   `http.server`.
+6. **Evaluation rule 6:** copied overviews are excluded from recall. This covers X31 and *Shall We Dance?*.
+7. **Story DNA kept off the site:** the dev Story DNA sidecar can't be deployed (`assemble.sh` skips it and
+   `check_site.py` rejects it).
+8. **06 must-fix items:** M1-M6 fixed, and M7 is enforced by item 7.
+
+**Clean build.** `2026-12-15-8150f71e-s5000` (no `-dirty`). 10's `check_site.py` reports ok:true, 0 errors and
+0 warnings on the assembled site (5,164 files). It is still marked `test_only` because it is a sample.
+
+**Test counts at 4ec9eb2** (re-run by 00):
+- `web/test`: 862 pass.
+- UI tests: 14 pass.
+- `infra/pages`: 41 tests OK.
+- Export unit tests: OK.
+- Sample checks: ALL PASS.
+
+**New-UI performance.** Partial results, in `docs/qa/P1S_ACCEPTANCE_RESULTS.md` "Re-run 2":
+- Laptop and `lan4g` targets pass.
+- Landing is 357,682 B raw, over 08's 300 KB raw target. The gzip figure is an Estimate.
+- The first film page is about 485 KB in 53 requests, 3.2x the old page. This is finding N-2 for P2.
+
+**Still open:**
+- 09's remaining checks: `slow4g`, warm repeats, golden queries × 20 and the wording/keyboard scans on the new UI.
+- 06 re-reviews the changed strings before any deploy.
+- 00 reviews ADR 0004 (Proposed).
+- 00 writes the ADR for E1 explore.
+- The test deploy needs the owner's answers (`deployment.md` §12.8).
+- Real phone and reference laptop; real poster check off Zscaler.

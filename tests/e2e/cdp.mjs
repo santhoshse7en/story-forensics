@@ -132,7 +132,9 @@ export class Context {
             session: this.sessions.get(sid).type, t0: p.timestamp, status: null, wire: 0, body: null,
             fromCache: false, failed: null, done: false });
           this.order.push(p.requestId);
-          this.inflight.add(p.requestId);
+          // Only same-machine requests count for idle detection: a blocked third-party image (e.g. posters behind
+          // a proxy) can hang for a long time and is not part of the page's own data flow.
+          if (/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(p.request.url)) this.inflight.add(p.requestId);
         }
         break;
       }
@@ -184,6 +186,11 @@ export class Context {
       this.page);
     if (r.exceptionDetails) throw new Error(`eval: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
     return r.result.value;
+  }
+
+  // Run `source` in every new document of this page before its own scripts (Page.addScriptToEvaluateOnNewDocument).
+  async addInit(source) {
+    return this.b.send("Page.addScriptToEvaluateOnNewDocument", { source }, this.page);
   }
 
   async navigate(url) {

@@ -128,7 +128,10 @@ tests 862 pass, re-run by 00). 06 wording review: 7 must-fix, 17 should-fix
 tell a similar story, and see the evidence." Done: 08 applied M1-M6, S1-S15, S17 (ui tests
 14 pass, web 862; re-run by 00; new headline seen in the built-in browser, console empty); 10 blocks the dev Story DNA
 sidecar from assembly and check_site (41 tests; re-run by 00). 06 to re-review changed strings before any deploy.
-In progress: 09 re-run on the new UI. The UI design session has ended; 08 maintains web/ui/ on this branch.
+09 re-run on the new UI stopped part-way on owner request ("complete with whatever is completed"). Partial
+results are in `docs/qa/P1S_ACCEPTANCE_RESULTS.md` "Re-run 2": laptop and lan4g targets pass; B1 fixed. Landing is
+357,682 B raw (over the 300 KB raw target; gzip Unverified). First film page is 485 KB / 53 requests (N-2). Summary:
+`P1S-00` §9. The UI design session has ended; 08 maintains web/ui/ on this branch.
 Earlier plan:
 Owner asked to adopt the UI session's design (branch `ui-design`, uncommitted: web/ui/, web/styles/, web/fonts/ OFL;
 uses 08's worker unchanged). Plan sent: after 08's fixes, commit; UI session rebases; posters from `p` (drop sidecar);

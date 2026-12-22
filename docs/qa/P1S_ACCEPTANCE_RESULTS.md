@@ -236,3 +236,41 @@ Not checked: colour contrast, screen readers, axe, zoom/reflow, the phone viewpo
 - Colour contrast, axe and screen readers.
 - Whether CDP catches network errors from the worker in the console. The failed fetches above produced no console
   entry. The app catches them.
+
+## Re-run 2: new UI (partial; stopped on owner request, compiled by 00 from 09's raw output)
+
+The owner asked to finish with what was complete, so 00 stopped 09 during this run. 00 copied the numbers below
+from 09's raw JSON (`perf-none.json`, `perf-lan4g.json`, `reset.log`; kept in the session scratchpad, not in git).
+Setup:
+- Site: build `2026-12-15-8150f71e-s5000` with the new UI at commit c74eb25 (`data/_site_qa3`). This is before the
+  06 wording fixes in 4ec9eb2, which change copy only.
+- Server: `infra/pages/serve.py`, which does not gzip JS, CSS or fonts. Payloads below are therefore raw bytes.
+- Browser and machine: Chrome 159 headless on an M4 Pro.
+- Throttling: in `lan4g`, CPU throttling reaches the page but not the worker.
+
+All Measured unless marked.
+
+| Test | Unthrottled (median / p95) | `lan4g` (median / p95) | Old UI (Re-run 1) | Target | Verdict |
+|---|---|---|---|---|---|
+| Landing: ready / FCP | 32 / 36 ms; 28 ms FCP | 817 / 824 ms; 336 ms FCP | - | laptop ≤ 2.5 s, phone ≤ 5 s | Pass |
+| Landing bytes at idle (raw) | 357,682 B, 39 requests | same | 49,807 B | ≤ 300 KB (08 F1); ≤ 1.5 MB (§2.6) | **Over 08's 300 KB raw.** The ≈ 228 KB with Pages gzip is the UI session's Estimate, Unverified |
+| First film page, title + 10 neighbours (5 films incl. hi/ta) | 43-49 ms | 1,315-1,331 ms | 8.7 ms / 345 ms | laptop ≤ 1 s, phone ≤ 2 s | Pass (emulation) |
+| First film page bytes | 484,469-491,330 B, 53 requests | same | 153,253 B, 18 requests | none | **Recorded: 3.2x the old UI** |
+| First 3-term search: titles / full (UI marks) | 13.6 / 22.4 ms | 489 / 1,099 ms | 35 ms / 946 ms (full) | laptop ≤ 2.5 s, phone ≤ 4 s | Pass (emulation) |
+| First 3-term search bytes | 364,645 B, 52 requests (BM25 files 99,338 B, the same as before) | same | 251,986 B | none | Recorded |
+| First 10-term search: titles / full | 14.3 / 23.1 ms | 577 / 1,195 ms | 38 ms / 1,042 ms | as above | Pass (emulation) |
+| Shard reset retry (term shards fail 1x / 2x / 3x) | golden top 5: 10/10, 10/10, then the honest failure message | - | no retry (B1) | top 5 correct after transient resets | **B1 fixed** |
+
+Not completed in this run:
+- `slow4g` (the log is incomplete);
+- warm repeats;
+- golden queries × 20 through the new UI (only the reset scenario ran);
+- the wording, banned-word and keyboard scans on 4ec9eb2;
+- a review of the neighbour-order check output.
+
+00 checked separately:
+- In the built-in browser on 4ec9eb2: the new headline and test-build line show, and the console is empty.
+- `node web/ui/test/ui.test.mjs`: 14 pass. It locks the 06 wording fixes.
+
+Finding N-2 (for 08 / 07): the new UI's first film page fetches 53 files and about 485 KB raw, against 18 files and
+153 KB on the old page. Likely causes: the cards file, fonts and per-neighbour film shards. Measure it before P6.

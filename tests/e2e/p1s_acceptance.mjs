@@ -3,7 +3,9 @@
 //
 // Usage (from the worktree root, server already running on the assembled site):
 //   node tests/e2e/p1s_acceptance.mjs <scenario> <baseURL> <expected.json> <golden.json> <out.json> [runs]
-// scenarios: perf-none | perf-lan4g | perf-slow4g | warm | golden | golden-hash | neighbours | wording | a11y
+// scenarios: perf-none | perf-lan4g | perf-slow4g | warm | golden | golden-hash | neighbours | wording | a11y | reset
+// Re-run 2 (2026-12-22): progressive search (titles, then snippets; aria-busy), result links inside div.with-thumb,
+// posters from image.tmdb.org counted as an allowed third-party origin (ALLOWED_THIRD_PARTY), forced-reset scenario.
 // expected.json comes from tests/e2e/make_expected.py; golden.json is experiments/retrieval/p1s/golden/bm25_proof_s5000.json.
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -16,6 +18,9 @@ const RUNS = Number(runsArg || 20);
 const EXP = JSON.parse(readFileSync(expectedPath, "utf8"));
 const GOLD = JSON.parse(readFileSync(goldenPath, "utf8"));
 const ORIGIN = new URL(BASE).origin;
+// Allowed third-party origin since the poster change (00, 2026-12-22). Counted separately, never as a failure.
+const ALLOWED_THIRD_PARTY = ["https://image.tmdb.org/"];
+const isAllowed3p = (u) => ALLOWED_THIRD_PARTY.some((o) => u.startsWith(o));
 
 // Throttle profiles. Emulation on one M4 Pro; not a phone or a mid-range laptop measurement.
 const PROFILES = {
@@ -33,7 +38,9 @@ const T = (name) => `(window.__sfTimings||[]).find(x=>x.name===${JSON.stringify(
 const READY = `(${T("sf:manifest-loaded")}) && !document.getElementById('search-q').disabled`;
 const NB_DONE = `document.querySelectorAll('#film-detail table.neighbours tbody tr').length`;
 
-function sumReq(list) {
+function sumReq(all) {
+  const posters = all.filter((r) => r && isAllowed3p(r.url));
+  const list = all.filter((r) => r && !isAllowed3p(r.url));
   const net = list.filter((r) => r && !r.fromCache);
   return {
     requests: list.length,
@@ -43,6 +50,8 @@ function sumReq(list) {
     data_payload_bytes: net.filter((r) => r.url.includes("/data/")).reduce((a, r) => a + (r.body || 0), 0),
     failed: list.filter((r) => r.failed || (r.status && r.status >= 400)).map((r) => ({ url: r.url, status: r.status, failed: r.failed })),
     third_party: list.filter((r) => !r.url.startsWith(ORIGIN) && !r.url.startsWith("data:")).map((r) => r.url),
+    poster_requests: posters.length,
+    poster_failed: posters.filter((r) => r.failed || (r.status && r.status >= 400)).length,
   };
 }
 
@@ -54,21 +63,30 @@ function submitQuery(q) {
     const before = (window.__sfTimings||[]).length;
     ta.value = ${JSON.stringify(q)};
     const t0 = performance.now();
+    let t1 = null;
     const done = new Promise((res) => {
       const ok = () => box.querySelector('ol.results, p.status');
-      const mo = new MutationObserver(() => { if (ok()) { mo.disconnect(); res(performance.now()); } });
-      mo.observe(box, { childList: true, subtree: true });
+      const full = () => box.getAttribute('aria-busy') === 'false' && ok();
+      const check = () => {
+        if (t1 == null && ok()) t1 = performance.now();
+        if (t1 != null && full()) { mo.disconnect(); res(performance.now()); }
+      };
+      const mo = new MutationObserver(check);
+      mo.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
     });
     document.getElementById('search-form').requestSubmit();
-    const t1 = await done;
+    const tFull = await done;
     const t2 = await new Promise((r) => requestAnimationFrame(() => setTimeout(() => r(performance.now()), 0)));
     const tl = (window.__sfTimings||[]).slice(before);
     const end = tl.find((x) => x.name === 'sf:bm25-end');
     const ms = tl.find((x) => x.name === 'sf:bm25');
+    const fm = tl.find((x) => x.name === 'sf:bm25-full');
     return {
-      e2e_dom_ms: t1 - t0, e2e_frame_ms: t2 - t0,
-      mark_bm25_ms: ms ? ms.ms : null, worker_ms: end ? end.worker_score_ms : null, scored: end ? end.scored : null,
-      top5: [...box.querySelectorAll('ol.results > li > a')].slice(0, 5).map((a) => Number(a.getAttribute('href').split('/').pop())),
+      e2e_dom_ms: t1 - t0, e2e_full_ms: tFull - t0, e2e_frame_ms: t2 - t0,
+      mark_bm25_ms: ms ? ms.ms : null, mark_full_ms: fm ? fm.ms : null,
+      worker_ms: end ? end.worker_score_ms : null, scored: end ? end.scored : null,
+      snippets: box.querySelectorAll('p.snippet').length,
+      top5: [...box.querySelectorAll('ol.results > li')].slice(0, 5).map((li) => Number(li.querySelector('a[href^="#/film/"]').getAttribute('href').split('/').pop())),
       errors: [...box.querySelectorAll('p.status-error')].map((p) => p.textContent),
       info: [...box.querySelectorAll('p.status-info')].map((p) => p.textContent),
     };
@@ -154,6 +172,8 @@ async function perf(profileName) {
     bm25: Object.fromEntries(Object.entries(out.bm25).map(([k, rs]) => [k, {
       e2e_frame_ms: stats(rs.map((x) => x.e2e_frame_ms)),
       e2e_dom_ms: stats(rs.map((x) => x.e2e_dom_ms)),
+      e2e_full_ms: stats(rs.map((x) => x.e2e_full_ms)),
+      mark_full_ms: stats(rs.map((x) => x.mark_full_ms)),
       mark_bm25_ms: stats(rs.map((x) => x.mark_bm25_ms)),
       worker_ms: stats(rs.map((x) => x.worker_ms)),
       payload: stats(rs.map((x) => x.req.payload_bytes)),
@@ -242,6 +262,9 @@ async function warm(profileName = "none") {
     q_new_words_dom: pick("q_new_words", (x) => x.e2e_dom_ms),
     q_first_dom: pick("q_first", (x) => x.e2e_dom_ms),
     q_first_worker: pick("q_first", (x) => x.worker_ms),
+    q_first_full: pick("q_first", (x) => x.e2e_full_ms),
+    q_new_words_full: pick("q_new_words", (x) => x.e2e_full_ms),
+    q_repeat_full: stats(out.runs.flatMap((r) => [r.q_repeat.e2e_full_ms, r.q_repeat2.e2e_full_ms])),
   };
   return out;
 }
@@ -276,9 +299,9 @@ async function golden(viaHash) {
         for (const q of GOLD.queries) {
           const ctx = await b.newContext({ cacheDisabled: true });
           await ctx.navigate(`${BASE}#/search?q=${encodeURIComponent(q.query)}`);
-          await ctx.waitFor(`document.querySelector('#search-results ol.results, #search-results p.status')`);
+          await ctx.waitFor(`document.querySelector('#search-results ol.results, #search-results p.status') && document.getElementById('search-results').getAttribute('aria-busy') === 'false'`);
           await ctx.idle({ quiet: 100 });
-          const r = await ctx.eval(`({top5: [...document.querySelectorAll('#search-results ol.results > li > a')].slice(0,5).map(a=>Number(a.getAttribute('href').split('/').pop())),
+          const r = await ctx.eval(`({top5: [...document.querySelectorAll('#search-results ol.results > li')].slice(0,5).map(li=>Number(li.querySelector('a[href^="#/film/"]').getAttribute('href').split('/').pop())),
             errors: [...document.querySelectorAll('#search-results p.status-error')].map(p=>p.textContent),
             info: [...document.querySelectorAll('#search-results p.status-info')].map(p=>p.textContent)})`);
           const c = checkGolden(q, r);
@@ -327,7 +350,7 @@ function wordingCheck() {
   // Runs in the page. Separates UI text from data text (overviews, snippets, titles from TMDB).
   return `(() => {
     const clone = document.body.cloneNode(true);
-    const dataSel = 'blockquote.overview, p.snippet, #film-detail h2, table.neighbours tbody td:nth-child(2), ol.results > li > a, #film-detail p.meta, ol.results span.meta, p.matched, #title-results';
+    const dataSel = 'blockquote.overview, p.snippet, #film-detail h2, table.neighbours tbody td:nth-child(2), ol.results a[href^="#/film/"], #film-detail p.meta, ol.results span.meta, ol.results .meta, p.matched, #title-results, .poster-none-title, .poster-none-note';
     const dataText = [...clone.querySelectorAll(dataSel)].map((e) => e.textContent).join('\\n');
     clone.querySelectorAll(dataSel).forEach((e) => e.remove());
     clone.querySelectorAll('textarea, input').forEach((e) => e.remove());
@@ -346,7 +369,7 @@ async function wording() {
     ["film 578", "#/film/578", `${NB_DONE}===50`],
     ["film 20453 (hi)", "#/film/20453", `${NB_DONE}===50`],
     ["film not in build (1)", "#/film/1", `document.querySelector('#film-detail p.status')`],
-    ["search golden 1", `#/search?q=${encodeURIComponent(GOLD.queries[0].query)}`, `document.querySelector('#search-results ol.results')`],
+    ["search golden 1", `#/search?q=${encodeURIComponent(GOLD.queries[0].query)}`, `document.querySelector('#search-results ol.results') && document.getElementById('search-results').getAttribute('aria-busy') === 'false'`],
     ["search Hindi", `#/search?q=${encodeURIComponent(GOLD.queries[8].query)}`, `document.querySelector('#search-results p.status')`],
     ["search stopwords", `#/search?q=${encodeURIComponent("the and of a")}`, `document.querySelector('#search-results p.status')`],
     ["search no match", `#/search?q=${encodeURIComponent("zzqx vbnmrt qwpl")}`, `document.querySelector('#search-results p.status')`],
@@ -364,7 +387,7 @@ async function wording() {
       const hits = (s) => [...s.matchAll(BANNED)].map((m) => s.slice(Math.max(0, m.index - 40), m.index + 40));
       const pct = (s) => [...s.matchAll(/%/g)].map((m) => s.slice(Math.max(0, m.index - 40), m.index + 10));
       const req = sumReq(ctx.since(0));
-      out.pages.push({ name, hash, lang: w.lang, robots: w.robots, footer: w.footer, banner: w.banner,
+      out.pages.push({ poster_requests: req.poster_requests, poster_failed: req.poster_failed, name, hash, lang: w.lang, robots: w.robots, footer: w.footer, banner: w.banner,
         ui_banned: hits(w.ui), data_banned: hits(w.data), ui_pct: pct(w.ui), data_pct: pct(w.data),
         has_attribution: w.footer.includes("This product uses the TMDB API but is not endorsed or certified by TMDB."),
         has_snapshot: w.footer.includes("2026-12-15"),
@@ -437,8 +460,8 @@ async function a11y() {
     const btn = await ctx.eval(active);
     out.steps.push({ step: "Tab to Search button", ok: btn.id === "search-go", focus: btn });
     await ctx.key("Enter");
-    await ctx.waitFor(`document.querySelector('#search-results ol.results')`);
-    const r = await ctx.eval(`({first: document.querySelector('#search-results ol.results li a').getAttribute('href'), focus: document.activeElement.id})`);
+    await ctx.waitFor(`document.querySelector('#search-results ol.results') && document.getElementById('search-results').getAttribute('aria-busy') === 'false'`);
+    const r = await ctx.eval(`({first: document.querySelector('#search-results ol.results li a[href^="#/film/"]').getAttribute('href'), focus: document.activeElement.id})`);
     out.steps.push({ step: "Enter runs the search", ok: r.first === "#/film/578", result: r });
     out.headings_search = await ctx.eval(headings);
     // Ctrl/Enter inside textarea does not submit (plain textarea): record behaviour only.
@@ -448,6 +471,8 @@ async function a11y() {
     await ctx.b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 }, ctx.page);
     out.tabs_arrow_right = await ctx.eval(`document.activeElement.id`);
     out.tab_tabindex = await ctx.eval(`[...document.querySelectorAll('[role=tab]')].map(t=>({id:t.id, tabindex:t.getAttribute('tabindex'), selected:t.getAttribute('aria-selected')}))`);
+    out.nav_current = await ctx.eval(`[...document.querySelectorAll('nav a[aria-current="page"]')].map(a=>a.id)`);
+    out.role_tab_count = await ctx.eval(`document.querySelectorAll('[role=tab],[role=tablist],[role=tabpanel]').length`);
     out.status_role = await ctx.eval(`document.getElementById('status').getAttribute('role')`);
     out.console.push(...ctx.console, ...ctx.exceptions);
     await ctx.close();
@@ -455,9 +480,57 @@ async function a11y() {
   return out;
 }
 
+// ---------------- forced resets on BM25 term shards (B1 retry check) ----------------
+// CDP Fetch interception on the page session (it also pauses the worker's requests): the first `n` attempts for each
+// term-shard URL fail with ConnectionReset, later attempts continue. n = 1, 2 should be absorbed by the page's retry;
+// n = 3 (all attempts) must show the "could not be searched (network)" message.
+async function reset() {
+  const out = { modes: [] };
+  await withBrowser(async (b) => {
+    out.chrome = b.version.product;
+    for (const n of [1, 2, 3]) {
+      const ctx = await b.newContext({ cacheDisabled: true });
+      const attempts = new Map();
+      let paused = 0;
+      const off = b.on((m) => {
+        if (m.method !== "Fetch.requestPaused") return;
+        paused++;
+        const url = m.params.request.url;
+        const k = (attempts.get(url) || 0) + 1;
+        attempts.set(url, k);
+        const sid = m.sessionId;
+        if (k <= n) b.send("Fetch.failRequest", { requestId: m.params.requestId, errorReason: "ConnectionReset" }, sid).catch(() => {});
+        else b.send("Fetch.continueRequest", { requestId: m.params.requestId }, sid).catch(() => {});
+      });
+      await b.send("Fetch.enable", { patterns: [{ urlPattern: "*/data/v1/bm25/*.bin.gz", requestStage: "Request" }] }, ctx.page);
+      await ctx.navigate(`${BASE}#/search`);
+      await ctx.waitFor(READY);
+      const res = [];
+      for (const q of GOLD.queries) {
+        const r = await ctx.eval(submitQuery(q.query));
+        const c = checkGolden(q, r);
+        res.push({ query: q.query, ok: c.ok, errors: r.errors, top5: r.top5, want: c.want });
+      }
+      off();
+      const termShardUrls = [...attempts.keys()].filter((u) => !/\/docs\./.test(u) && !/index\./.test(u));
+      const hist = {};
+      for (const u of termShardUrls) hist[attempts.get(u)] = (hist[attempts.get(u)] || 0) + 1;
+      out.modes.push({ fail_first_n: n, paused, distinct_urls: attempts.size, attempts_histogram: hist,
+        queries: res.length, golden_ok: res.filter((x) => x.ok).length,
+        with_error_message: res.filter((x) => x.errors.length).length,
+        error_examples: res.filter((x) => x.errors.length).slice(0, 3).map((x) => x.errors[0]),
+        console: [...ctx.console, ...ctx.exceptions].length });
+      await ctx.close();
+    }
+  });
+  out.summary = out.modes.map(({ fail_first_n, paused, distinct_urls, attempts_histogram, golden_ok, queries, with_error_message, error_examples }) =>
+    ({ fail_first_n, paused, distinct_urls, attempts_histogram, golden_ok, queries, with_error_message, error_examples }));
+  return out;
+}
+
 const scenarios = {
   "perf-none": () => perf("none"), "perf-lan4g": () => perf("lan4g"), "perf-slow4g": () => perf("slow4g"),
-  warm: () => warm("none"), golden: () => golden(false), "golden-hash": () => golden(true), neighbours, wording, a11y,
+  warm: () => warm("none"), golden: () => golden(false), "golden-hash": () => golden(true), neighbours, wording, a11y, reset,
 };
 if (!scenarios[scenario]) { console.error(`unknown scenario ${scenario}`); process.exit(2); }
 const t0 = Date.now();
