@@ -119,6 +119,12 @@ deduped), titles-first search, "combined ranking only", mode links with aria-cur
 `http.server` failed), check_site rejects non-site files; 01 rule 6 (copied overviews excluded from recall: X31
 identical, 11239→4380 near-identical 0.973); 02 tags them in pairs.csv. Next: clean rebuild, 09 re-run. Still open for the owner: test deploy
 (deployment.md §12.8), reference devices.
+UI merged (owner request): `ui-design` fast-forwarded into `p1-proof-slice` at c74eb25. web/index.html is the new UI;
+engine unchanged. 00 checked: check_site ok on the clean build `2026-12-15-8150f71e-s5000` (passes with 0 errors);
+UI tests pass; 3 old-page tests in web/test fail (08 replacing them); console empty; scene limits stated; no
+Story DNA on the site (dev sidecar only). ADR 0004 is Proposed, awaiting 00 review. In progress: 08 test
+cleanup + API completeness, 06 wording review (headline "DNA of every story", casebook labels), 09 re-run on new UI.
+Earlier plan:
 Owner asked to adopt the UI session's design (branch `ui-design`, uncommitted: web/ui/, web/styles/, web/fonts/ OFL;
 uses 08's worker unchanged). Plan sent: after 08's fixes, commit; UI session rebases; posters from `p` (drop sidecar);
 no pilot Story DNA on the site without 06 review; then merge, 09 re-run, 06 wording review.

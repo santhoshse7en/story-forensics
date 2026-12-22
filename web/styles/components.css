@@ -242,6 +242,9 @@ button.chip[aria-pressed="true"]:hover { color: var(--desk-0); }
 .disclose > summary::-webkit-details-marker { display: none; }
 .disclose > summary svg { width: 0.9rem; height: 0.9rem; transition: transform var(--t-med) var(--ease-out); color: var(--gold); }
 .disclose[open] > summary svg { transform: rotate(90deg); }
+.how-legend { margin: 0; }
+.how-legend dt { color: var(--ivory); font-weight: 600; margin-top: 0.5rem; }
+.how-legend dd { margin: 0.1rem 0 0; }
 .disclose > summary:hover { color: var(--ivory); }
 .disclose-body { padding: 0 0 var(--s-4); font-size: var(--fs-14); color: var(--ivory-2); display: grid; gap: var(--s-3); }
 .strip .disclose { border-top: 0; }

@@ -384,3 +384,89 @@ unchanged: h1, then the film title as h2, then h3 sections.
 **Files changed.** `web/js/engine/net.js` (new), `web/js/engine/search.js` (new), `web/js/engine/store.js`,
 `web/js/worker.js`, `web/js/app.js`, `web/js/strings.js`, `web/js/util.js`, `web/index.html`, `web/style.css`,
 `web/test/run.mjs`, this report. Size: `web/` is 90,136 B, or 61,384 B without `web/test/` (Measured).
+
+## Fix 4 (2026-12-22): new UI integration
+
+**Objective.** The owner adopted the UI session's design (`web/index.html` -> `web/ui/app.js`, views in
+`web/ui/views/`, data layer `web/ui/data.js`). The engine is unchanged except as listed below. Tasks from 00: move the
+old-page source checks in `web/test/run.mjs` to the new shell and views, remove dead old-page files, make the BM25
+final result complete, smoke the new UI.
+
+**Test checks moved to the new UI (`web/test/run.mjs` 3b, 3c, 3e, 3f).** They read every `web/ui/*.js` and
+`web/ui/views/*.js`:
+- 3b: `dom.js` `h()` drops null/undefined/false/"" children; no `replaceChildren/append/prepend(...list)` in `web/ui`
+  bypasses `h()` or `compact()`.
+- 3c: no `web/ui` file contains `image.tmdb.org` or `/t/p/`; `data.js` `posterUrl` delegates to `util.js`
+  `posterUrl`; every `h("img", ...)` has `loading: "lazy"` and `referrerpolicy: "no-referrer"`; no `innerHTML`,
+  `createElement("img")` or `new Image(`.
+- 3e: Found-by chips come from `util.js` `foundByLabels` ("combined ranking only" kept); the film page shows the
+  `S.howLegend` legend; zero rows with failed words do not claim that nothing shares the words.
+- 3f: `index.html` loads `ui/app.js` and no old page file; the five nav entries are links, no buttons; `app.js`
+  moves `aria-current`; ARIA tabs only in the mode console (labelled tablist, `aria-selected`, roving tabindex, arrow
+  keys, set on load); every view renders an h1; investigate view has its h1, read-panel h2 and results h2 that labels
+  the results section; `data.js` records `sf:bm25-start/-titles/-end/-snippets` and exposes `window.__sfTimings`;
+  no neighbour score (`s`, `score_u8`) is read, and a percent sign appears in code only as a CSS position; the
+  preview sidecar is fetched only with `?preview`.
+- Rule checks unchanged: CSP, TMDB attribution, poster IP notice, no `data:` URLs, noindex, banned words in
+  `strings.js` and `index.html`.
+
+**UI fixes found while moving the checks (web/ui).**
+- `components.js` `howChips` hand-built labels and showed **nothing** for src 0 or 8 (neither ranking alone). It now
+  uses `foundByLabels`, so those pairs read "Combined ranking only". New `howLegend()` (S.howLegend in a disclosure)
+  under the film page's similar-films list. Two CSS rules in `web/styles/components.css` (`.how-legend`).
+- `views/investigate.js`: zero rows with failed words showed "No shared words found". It now shows the error state,
+  "N words could not be searched (network), so the search is incomplete.", with a Try again button.
+- `data.js`: the 09 timing marks (`sf:bm25-start`, `-titles`, `-end` alias, `-snippets`, measures `sf:bm25` and
+  `sf:bm25-full`, `window.__sfTimings`) were lost with the old page; restored in `keywordSearch`.
+- `data.js`: the dev-only sidecar (`ui-preview/sidecar.json`, ADR 0004: never deployed) was fetched on every film
+  page, so a deployed site logged a 404 in the console. It is now fetched only when the URL has `?preview` (before
+  the `#`). Without it, the pilot Story DNA strand does not show.
+
+**API change (engine/search.js, additive).** `bm25Progressive` now returns the complete result:
+`{queryTerms, indexTerms, failed, scored, asciiShare, scoreMs, rows: [{...card row, x, p}]}` (the head fields again,
+rows with card fields plus `x` / `p`). The progress messages are unchanged and the head object is not mutated.
+`worker.js`'s comment ("the final result repeats them") is now true. `web/ui/data.js` already returns a final result
+that has `queryTerms` as is; the merge with the head is kept for an older engine. New test in section 6 (F-1).
+
+**Files removed.** `web/js/app.js`, `web/style.css`. Checked first: nothing in `web/index.html`, `web/ui/*`,
+`web/js/worker.js`, `web/test/run.mjs`, `infra/pages/*` loads them (`infra/pages/test_check_site.py` only uses
+synthetic files with those names). `web/js/strings.js` is kept (UI imports `BANNED` and `S`). `web/favicon.svg` is
+also unused now (`index.html` uses `ui/icon.svg`); left in place, not asked.
+
+**Tests (Measured).**
+- `node web/test/run.mjs data/site/2026-12-15-8150f71e-s5000`: 862 passed, 0 failed (was 822 / 3).
+- `node web/ui/test/ui.test.mjs`: 7 pass, 0 fail.
+- `python3 -m unittest discover -s infra/pages -p 'test_*.py'`: 36 tests OK.
+
+**Smoke (Measured, headless Chrome 159.0.8154.113, port 8751 only).** `infra/pages/assemble.sh web
+data/site/2026-12-15-8150f71e-s5000 data/_site_local_08 --noindex` (5,164 files); `python3 infra/pages/serve.py
+data/_site_local_08 --port 8751 --quiet`; driver `tests/e2e/cdp.mjs` from a scratch script; server stopped and
+`data/_site_local_08` removed afterwards.
+- Home: h1 "Investigating the DNA of every story.", nav `aria-current` on home, mode tabs Synopsis selected, footer
+  snapshot filled. Console empty.
+- Jaws `#/film/578`: h1 "Jaws", nav current "explore"; after "Show more", 50 neighbour rows, every row has Found-by
+  chips; kinds seen: Shared keywords, Similar meaning, Via the other film's list, Combined ranking only; legend
+  present. Imgs lazy + no-referrer; image.tmdb.org requests fail (`net::ERR_BLOCKED_BY_ORB` here, Zscaler), so the
+  title-card placeholders stay (51). Console empty (before the sidecar change: one 404 for `sidecar.json`).
+- Search "a great white shark terrorises a small island beach town": 20 rows, Jaws first, 20 snippets, marks
+  `sf:bm25=13 ms`, `sf:bm25-full=16.6 ms` (local, no throttling); no percent, no "null"/"undefined" text. Console
+  empty.
+- Retry: CDP `Fetch.failRequest` (ConnectionReset) on the first attempt of every `*/data/v1/bm25/*.bin.gz`: 8 term
+  shards took 2 attempts each; same 20 rows and top 3; no error note; console empty.
+
+**Not checked.** Firefox, Safari, mobile layouts, screen readers. Reset 2x / 3x in the new UI (unit tests cover
+them). `?preview` with a real sidecar. Real poster rendering (blocked on this network).
+
+**Dependencies.**
+- 09: `tests/e2e/p1s_acceptance.mjs` targets the old markup (`#film-detail`, `table.neighbours`, `#view-search`,
+  `#tab-film`). New selectors: neighbour rows `[aria-labelledby=sim-h] ol.strips > li` (10 shown, "Show more" button
+  in `.more-row`), Found-by chips `.chip-how`, film h1 `h1.profile-title`, search via
+  `#/investigate?mode=synopsis&q=...`, results heading `#results-h`, rows `ol.strips .strip-title a`, snippets
+  `.strip-snippet`, errors `.note.error` / `.state-title`. Timing marks unchanged.
+- 00 / UI session: the sidecar now needs `?preview` in the URL to show pilot Story DNA.
+
+**Files changed.** `web/js/engine/search.js`, `web/ui/data.js`, `web/ui/components.js`, `web/ui/views/film.js`,
+`web/ui/views/investigate.js`, `web/styles/components.css`, `web/test/run.mjs`, this report. Removed
+`web/js/app.js`, `web/style.css`.
+
+Completed: tasks 1-4. Pending: none from this list. Blocked: none.

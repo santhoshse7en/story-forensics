@@ -24,6 +24,17 @@ function ok(cond, name, detail = "") {
   else { fail++; console.log(`FAIL ${name}${detail ? ": " + detail : ""}`); }
 }
 
+// The UI sources (web/ui/*.js and web/ui/views/*.js), read once for the source checks in 3b-3f.
+const uiDir = path.join(repo, "web/ui");
+const uiFiles = {};
+for (const dir of [uiDir, path.join(uiDir, "views")]) {
+  for (const f of (await readdir(dir)).filter((x) => x.endsWith(".js"))) {
+    uiFiles[path.relative(uiDir, path.join(dir, f))] = await readFile(path.join(dir, f), "utf8");
+  }
+}
+const uiAll = Object.values(uiFiles).join("\n");
+const uiCode = uiAll.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n"); // without whole-line comments
+
 // ---------- 1. tokenizer ----------
 const tg = JSON.parse(await readFile(path.join(golden, "tokenizer_v1.json"), "utf8"));
 for (const c of tg.cases) {
@@ -96,9 +107,11 @@ async function gzip(u8) {
   const { compact } = await import("../js/util.js");
   const out = compact(["a", null, undefined, false, ["b", null, ["c"]], 0, ""]);
   ok(JSON.stringify(out) === JSON.stringify(["a", "b", "c", 0, ""]), "compact drops null/undefined/false, keeps 0 and ''");
-  const src = await readFile(path.join(repo, "web/js/app.js"), "utf8");
-  const raw = src.match(/replaceChildren\(\.\.\.(?!compact\()(?!rows\.map)[^)]*\)/g) || [];
-  ok(raw.length === 0, "every replaceChildren(...list) in app.js goes through compact()", raw.join("; "));
+  // The UI builds nodes with dom.js h(), whose append skips null / undefined / false / "", so a missing part never
+  // shows as the text "null". A spread straight into replaceChildren/append would bypass that.
+  ok(/if \(kid == null \|\| kid === false \|\| kid === ""\) continue;/.test(uiFiles["dom.js"]), "dom.js h() drops null/undefined/false children");
+  const raw = uiAll.match(/(replaceChildren|\.append|\.prepend)\(\.\.\.(?!compact\()[^)]*\)/g) || [];
+  ok(raw.length === 0, "no replaceChildren/append(...list) in web/ui bypasses h() or compact()", raw.join("; "));
 }
 
 // ---------- 3c. poster URL builder (util.js): only validated TMDB paths become URLs ----------
@@ -114,10 +127,13 @@ async function gzip(u8) {
   for (const b of bad) {
     ok(posterUrl(b) === null && posterSrcset(b) === null && posterPath(b) === null, `poster rejects ${JSON.stringify(b)}`);
   }
-  const appSrc = await readFile(path.join(repo, "web/js/app.js"), "utf8");
-  ok(!/image\.tmdb\.org/.test(appSrc), "app.js builds no image URL itself (only util.js does)");
-  ok((appSrc.match(/loading: "lazy"/g) || []).length === 2 && (appSrc.match(/referrerpolicy: "no-referrer"/g) || []).length === 2,
-    "every poster/thumb img is lazy and no-referrer");
+  for (const [f, src] of Object.entries(uiFiles)) ok(!/image\.tmdb\.org|\/t\/p\//.test(src), `web/ui/${f} builds no image URL itself (only util.js does)`);
+  ok(/import \{ posterUrl as tmdbPosterUrl \} from "\.\.\/js\/util\.js";/.test(uiFiles["data.js"]) && /return tmdbPosterUrl\(p, size\);/.test(uiFiles["data.js"]),
+    "data.js posterUrl delegates to util.js posterUrl");
+  const imgs = uiAll.match(/h\("img", \{.*$/gm) || [];
+  ok(imgs.length >= 1 && imgs.every((a) => /loading: "lazy"/.test(a) && /referrerpolicy: "no-referrer"/.test(a)),
+    "every img the views create is lazy and no-referrer", `${imgs.length} img calls`);
+  ok(!/createElement\("img"\)|new Image\(|innerHTML|insertAdjacentHTML|outerHTML/.test(uiCode), "no img or HTML built outside h()");
 }
 
 // ---------- 3d. B1: retry transient network errors, never HTTP statuses; share in-flight requests (net.js) ----------
@@ -242,27 +258,41 @@ async function gzip(u8) {
   ok(S.howFusedOnly === "combined ranking only", "fused-only wording");
   const legendTerms = S.howLegend.map(([t]) => t);
   for (const t of [S.howLexical, S.howDense, S.howFusedOnly, S.howReverse]) ok(legendTerms.includes(t), `legend explains "${t}"`);
-  const appSrc = await readFile(path.join(repo, "web/js/app.js"), "utf8");
-  ok(!/not recorded/.test(appSrc) && !Object.values(S).some((v) => typeof v === "string" && /not recorded/.test(v)), "no \"not recorded\" wording left");
-  ok(/found-by-legend/.test(appSrc) && /aria-describedby/.test(appSrc), "neighbour table points to its legend");
-  ok(/S\.howLegend\.flatMap\(/.test(appSrc), "legend dt/dd pairs are flattened before h() (h flattens one level only)");
-  ok(/else if \(!r\.failed\.length\) out\.push\(h\("p", \{ class: "status status-info" \}, S\.searchNoResults\)\)/.test(appSrc),
+  ok(!Object.values(S).some((v) => typeof v === "string" && /not recorded/.test(v)), "no \"not recorded\" Found-by wording in strings.js");
+  const comp = uiFiles["components.js"];
+  ok(/import \{ foundByLabels \} from "\.\.\/js\/util\.js";/.test(comp) && /const labels = foundByLabels\(how\);/.test(comp),
+    "UI Found-by chips come from util.js foundByLabels (keeps \"combined ranking only\")");
+  ok(/S\.howLegend\.map\(/.test(comp) && /howLegend\(\)/.test(uiFiles["views/film.js"]), "film page shows the Found-by legend");
+  ok(/"Found by"/.test(uiFiles["views/film.js"]) && /howChips\(n\.how\)/.test(uiFiles["views/film.js"]), "neighbour rows carry Found by chips");
+  ok(/if \(!res\.rows\.length && res\.failed && res\.failed\.length\)/.test(uiFiles["views/investigate.js"]),
     "zero rows with failed words does not claim that nothing shares the words");
 }
 
-// ---------- 3f. A-1 mode switch (links + aria-current, no half-done ARIA tabs), A-2 headings, F-1 marks ----------
+// ---------- 3f. new UI shell: nav links + aria-current, mode tabs, headings, timing marks, no scores ----------
 {
   const html0 = await readFile(path.join(repo, "web/index.html"), "utf8");
-  const appSrc = await readFile(path.join(repo, "web/js/app.js"), "utf8");
-  ok(!/role="(tab|tablist|tabpanel)"/.test(html0) && !/aria-selected/.test(html0 + appSrc), "no tab roles or aria-selected left (A-1)");
-  const nav = (html0.match(/<nav[^>]*>([\s\S]*?)<\/nav>/) || [])[1] || "";
-  ok(/<a id="tab-film" class="mode" href="#\/" aria-current="page">/.test(nav), "film mode is a link, current on load");
-  ok(/<a id="tab-search" class="mode" href="#\/search">/.test(nav) && (nav.match(/aria-current/g) || []).length === 1, "search mode is a link; one aria-current");
-  ok(!/<button/.test(nav), "nav holds no buttons");
-  ok(/setAttribute\("aria-current", "page"\)/.test(appSrc) && /removeAttribute\("aria-current"\)/.test(appSrc), "app.js moves aria-current on route");
-  ok(/<section id="view-search" aria-labelledby="search-heading" hidden>\s*<h2 id="search-heading">/.test(html0), "search view starts with its h2 (A-2)");
-  ok(/h\("h3", \{ id: "results-heading" \}, S\.resultsHeading\)/.test(appSrc), "search results get an h3 (A-2)");
-  for (const m of ["sf:bm25-titles", "sf:bm25-snippets", "sf:bm25-end"]) ok(appSrc.includes(`"${m}"`), `app.js records ${m}`);
+  const app = uiFiles["app.js"], home = uiFiles["views/home.js"], inv = uiFiles["views/investigate.js"];
+  ok(/<script type="module" src="ui\/app\.js"><\/script>/.test(html0), "index.html loads ui/app.js");
+  ok(!/js\/app\.js|style\.css/.test(html0), "index.html loads no old page file");
+  const nav = (app.match(/const nav = h\("nav"[\s\S]*?\);\n/) || [""])[0];
+  for (const r of ["home", "investigate", "explore", "method", "about"]) ok(new RegExp(`h\\("a", \\{ href: "#/[a-z]*", "data-nav": "${r}" \\}`).test(nav), `nav "${r}" is a link`);
+  ok(nav && !/h\("button"/.test(nav), "nav holds no buttons");
+  ok(/a\.setAttribute\("aria-current", "page"\); else a\.removeAttribute\("aria-current"\)/.test(app), "app.js moves aria-current on route");
+  ok(!/role: "(tab|tablist|tabpanel)"|aria-selected/.test(uiAll.replace(home, "")), "ARIA tabs only in the mode console (home.js)");
+  ok(/role: "tablist", "aria-label": "Investigation mode"/.test(home) && /role: "tab"/.test(home) &&
+    /setAttribute\("aria-selected", String\(on\)\)/.test(home) && /b\.tabIndex = on \? 0 : -1/.test(home) && /ArrowRight/.test(home) && /select\(current\);/.test(home),
+    "mode tabs: labelled tablist, aria-selected, roving tabindex, arrow keys, set on load");
+  for (const [f, src] of Object.entries(uiFiles)) if (f.startsWith("views/")) ok(/h\("h1"/.test(src), `${f} renders an h1`);
+  ok(/h\("h1", \{ class: "h2" \}, "Investigate a "/.test(inv) && /h\("h2", \{ class: "h3", id: "results-h" \}/.test(inv) &&
+    /"aria-labelledby": "results-h"/.test(inv), "investigate view: h1, results h2 labels the results section");
+  ok(/h\("h2", \{ class: "panel-h", id: "read-h" \}/.test(inv), "investigate view: read panel h2");
+  for (const m of ["sf:bm25-start", "sf:bm25-titles", "sf:bm25-end", "sf:bm25-snippets"]) ok(uiFiles["data.js"].includes(`"${m}"`), `data.js records ${m}`);
+  ok(/window\.__sfTimings = timings/.test(uiFiles["data.js"]), "timings readable as window.__sfTimings");
+  ok(/if \(!sidecarP && !wantSidecar\(\)\) sidecarP = Promise\.resolve\(EMPTY_SIDECAR\);/.test(uiFiles["data.js"]),
+    "dev-only preview sidecar is fetched only with ?preview (no 404 in a deployed site's console)");
+  ok(!/score_u8|\bn\.s\b|\br\.s\b|\.score\b/.test(uiCode), "no neighbour score (s / score_u8) read in web/ui");
+  const pctLines = uiCode.split("\n").filter((l) => /\d\s?%|\}%/.test(l) && !/style: \{/.test(l));
+  ok(pctLines.length === 0, "a percent sign in web/ui code is only a CSS position (style), never shown text", pctLines.join(" | "));
 }
 
 // ---------- 4. manifest checks ----------
@@ -451,6 +481,9 @@ if (!build) {
         if ((f && f.x ? f.x : null) !== out.rows[i].x || out.rows[i].id !== titlesRows[i].id) same = false;
       }
       ok(same, `F-1 "${q.query}": final rows carry the films record overview`);
+      ok(["queryTerms", "indexTerms", "failed", "scored", "asciiShare", "scoreMs"].every((k) => k in out) &&
+        out.rows.length === titlesRows.length && out.rows.every((r, i) => r.t === titlesRows[i].t && r.y === titlesRows[i].y && "p" in r) &&
+        titlesRows.every((r) => !("x" in r)), `F-1 "${q.query}": final result is complete (head fields + rows with cards and x / p), head not mutated`);
       const ixB = await s5.bm25Params();
       const { termShard } = await import("../js/engine/crc32.js");
       const expected = new Set(["manifest.json", s5.kindInfo("bm25").index, s5.docsPath(ixB), s5.kindInfo("cards").file, filmsIx]);

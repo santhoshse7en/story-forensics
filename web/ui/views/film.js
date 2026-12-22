@@ -3,7 +3,7 @@
 import { h, icon } from "../dom.js";
 import { C } from "../copy.js";
 import { film, storyDna, manifest, langName, yearText, runtimeText, tmdbUrl } from "../data.js";
-import { poster, filmMeta, howChips, note, stateBlock, errorState, skeletonStrips, sheet, disclose } from "../components.js";
+import { poster, filmMeta, howChips, howLegend, note, stateBlock, errorState, skeletonStrips, sheet, disclose } from "../components.js";
 import { spannedText, linkEvidence, drawMarginRules } from "../lining.js";
 import { flattenDna, strand, elementIndex } from "../dna.js";
 
@@ -103,7 +103,7 @@ function render(f, res, m, dna) {
   // Similar films
   const sim = h("section", { class: "profile-sec", "aria-labelledby": "sim-h" },
     h("h2", { class: "h3", id: "sim-h" }, C.similarHead),
-    h("p", { class: "small muted measure" }, C.similarExplain));
+    h("p", { class: "small muted measure" }, C.similarExplain), howLegend());
   if (!res.neighbours || !res.neighbours.length) sim.append(note(C.noNeighbours));
   else {
     const list = h("ol", { class: "strips" });

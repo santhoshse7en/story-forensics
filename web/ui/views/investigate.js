@@ -113,6 +113,13 @@ export default function investigate({ params }) {
     if (!res) return;
     if (res.asciiShare < 0.5) { results.append(stateBlock({ title: "Your text is not in English", body: C.nonEnglish })); return; }
     if (!res.queryTerms.length) { results.append(stateBlock({ title: "Nothing to search yet", body: C.tooFewWords })); return; }
+    // Zero rows with failed words: the search is incomplete, so it must not claim that no film shares the words.
+    if (!res.rows.length && res.failed && res.failed.length) {
+      results.append(stateBlock({ title: C.errorTitle,
+        body: `${res.failed.length} ${res.failed.length === 1 ? "word" : "words"} could not be searched (network), so the search is incomplete.`,
+        action: h("button", { class: "btn btn-ghost", type: "button", onclick: () => run(lastRun) }, C.retry) }));
+      return;
+    }
     if (!res.rows.length) { results.append(stateBlock({ title: "No shared words found", body: C.noResults })); return; }
 
     const langs = new Map();

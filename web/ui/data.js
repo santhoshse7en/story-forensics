@@ -87,24 +87,51 @@ export async function titleSearch(q) {
   return call("titleSearch", { q });
 }
 
+// ---------- timings for 09 (performance marks, readable as window.__sfTimings) ----------
+// Same names as the proof-slice page: sf:bm25-start, sf:bm25-titles (sf:bm25-end is kept as an alias for 09's
+// harness), sf:bm25-snippets, and the measures sf:bm25 and sf:bm25-full.
+const timings = [];
+if (typeof window !== "undefined") window.__sfTimings = timings;
+function mark(name, detail) {
+  try { performance.mark(name); } catch { /* no performance API */ }
+  timings.push({ name, t: Math.round(performance.now() * 10) / 10, ...(detail || {}) });
+}
+function measure(name, start, end) {
+  try {
+    const m = performance.measure(name, start, end);
+    timings.push({ name, ms: Math.round(m.duration * 10) / 10 });
+  } catch { /* a mark is missing */ }
+}
+
 // Keyword search. The worker sends the ranked titles first ({stage: "titles", ...head}), then one films record per row,
-// and finishes with {rows: [{id, x, p}]} only (engine/search.js bm25Progressive). onHead gets the titles early so the
-// list can render before snippets arrive; the returned value merges head and rows. Older engines return everything at
-// once; that shape is passed through.
+// and finishes with the complete result: the head fields again and rows with x / p (engine/search.js bm25Progressive).
+// onHead gets the titles early so the list can render before snippets arrive. A final result without queryTerms (an
+// engine before the complete final result) is merged with the head.
 export async function keywordSearch(q, onHead) {
   await manifest();
   let head = null;
+  mark("sf:bm25-start", { q_len: q.length });
   const res = await call("bm25", { q }, (pg) => {
     if (pg && pg.stage === "titles") {
       const { stage, ...rest } = pg;
       head = rest;
+      const ms = Math.round(rest.scoreMs * 10) / 10;
+      mark("sf:bm25-titles", { rows: rest.rows.length, scored: rest.scored, worker_score_ms: ms });
+      mark("sf:bm25-end", { scored: rest.scored, worker_score_ms: ms });
+      measure("sf:bm25", "sf:bm25-start", "sf:bm25-end");
       if (onHead) onHead(head);
     }
   });
-  if (res && Array.isArray(res.queryTerms)) return res;
-  if (!head) throw Object.assign(new Error("search returned no titles"), { code: "format" });
-  const byPos = (res && res.rows) || [];
-  return { ...head, rows: head.rows.map((r, i) => ({ ...r, ...(byPos[i] && byPos[i].id === r.id ? byPos[i] : {}) })) };
+  let out;
+  if (res && Array.isArray(res.queryTerms)) out = res;
+  else {
+    if (!head) throw Object.assign(new Error("search returned no titles"), { code: "format" });
+    const byPos = (res && res.rows) || [];
+    out = { ...head, rows: head.rows.map((r, i) => ({ ...r, ...(byPos[i] && byPos[i].id === r.id ? byPos[i] : {}) })) };
+  }
+  mark("sf:bm25-snippets", { rows: out.rows.length, with_text: out.rows.filter((v) => v.x).length });
+  measure("sf:bm25-full", "sf:bm25-start", "sf:bm25-snippets");
+  return out;
 }
 
 async function gunzipJson(res) {
@@ -145,13 +172,18 @@ export function cards() {
   return cardsP;
 }
 
-// Preview sidecar: posters + pilot Story DNA. Optional: the site works without it.
+// Preview sidecar: posters + pilot Story DNA. Optional: the site works without it. It is dev-only and never deployed
+// (ADR 0004), so it is fetched only when the page URL asks for it (?preview, before the #); otherwise every film page
+// of a deployed site would log a 404 for it in the console.
+const EMPTY_SIDECAR = { posters: {}, dna: {}, review_meta: null };
+const wantSidecar = () => typeof location !== "undefined" && /[?&]preview\b/.test(location.search);
 export function sidecar() {
+  if (!sidecarP && !wantSidecar()) sidecarP = Promise.resolve(EMPTY_SIDECAR);
   if (!sidecarP) {
     sidecarP = fetch(new URL("ui-preview/sidecar.json", document.baseURI))
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
-      .then((s) => s || { posters: {}, dna: {}, review_meta: null });
+      .then((s) => s || EMPTY_SIDECAR);
   }
   return sidecarP;
 }

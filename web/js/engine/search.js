@@ -20,13 +20,15 @@ function filmFields(f) {
 
 // onTitles(head): head = {queryTerms, indexTerms, failed, scored, rows, asciiShare, scoreMs}; rows have no x / p yet.
 // onFilm(i, {x, p}): row i's films record arrived (x / p null when the record or the shard is missing).
-// Returns {rows: [{id, x, p}]} once every row is filled.
+// Returns the complete result once every row is filled: the head fields again plus rows with card fields and x / p,
+// i.e. {queryTerms, indexTerms, failed, scored, asciiShare, scoreMs, rows: [{...head row, x, p}]}. A caller can ignore
+// the progress messages and read only this.
 export async function bm25Progressive(store, q, { limit = 20, onTitles = () => {}, onFilm = () => {}, now = () => performance.now() } = {}) {
   const t0 = now();
   const r = await store.bm25Search(q, limit);
   const t1 = now();
   const rows = await withCards(store, r.results);
-  onTitles({
+  const head = {
     queryTerms: r.queryTerms,
     indexTerms: r.terms.map((t) => t.term),
     failed: r.failed,
@@ -34,12 +36,13 @@ export async function bm25Progressive(store, q, { limit = 20, onTitles = () => {
     rows,
     asciiShare: asciiLetterShare(q),
     scoreMs: t1 - t0,
-  });
+  };
+  onTitles(head);
   const filled = await Promise.all(rows.map(async (row, i) => {
     const f = await store.film(row.id).catch(() => null);
     const v = filmFields(f);
     onFilm(i, v);
-    return { id: row.id, ...v };
+    return { ...row, ...v };
   }));
-  return { rows: filled };
+  return { ...head, rows: filled };
 }

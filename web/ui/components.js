@@ -3,6 +3,8 @@
 import { h, icon } from "./dom.js";
 import { C } from "./copy.js";
 import { posterUrl, langName, yearText } from "./data.js";
+import { foundByLabels } from "../js/util.js";
+import { S } from "../js/strings.js";
 
 // Poster with a typographic title card underneath; the image fades in only when it has loaded.
 export function poster({ id, t, y, p }, size = "md", imgSize) {
@@ -29,13 +31,18 @@ export function filmMeta(f) {
     f.d && f.d.length ? h("span", {}, f.d.slice(0, 2).join(", ")) : null);
 }
 
+// "Found by" chips. Labels and their rules are the engine's (util.js foundByLabels, src bits per 03): a pair that
+// neither ranking alone found reads "combined ranking only", never an empty cell. how = null: the build records no src.
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function howChips(how) {
-  if (!how) return [];
-  const out = [];
-  if (how.lexical) out.push(h("span", { class: "chip chip-how" }, C.howLexical));
-  if (how.dense) out.push(h("span", { class: "chip chip-how" }, C.howDense));
-  if (how.reverseOnly) out.push(h("span", { class: "chip chip-how" }, C.howReverse));
-  return out;
+  const labels = foundByLabels(how);
+  return labels ? labels.map((t) => h("span", { class: "chip chip-how" }, cap(t))) : [];
+}
+
+// What each "Found by" label means (S.howLegend), as a disclosure under a neighbour list.
+export function howLegend() {
+  return disclose(S.howLegendHeading,
+    h("dl", { class: "how-legend small" }, S.howLegend.map(([t, d]) => [h("dt", {}, cap(t)), h("dd", {}, d)])));
 }
 
 export function note(text, { kind = "info", strong } = {}) {
