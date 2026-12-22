@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-22 by 00. Phase: **P1 complete, awaiting owner review.** P0 approved by the owner.
+Last updated: 2026-12-22 by 00. Phase: **P1 complete; proof slice approved by owner (2026-12-22), runs in a separate session.** P0 approved by the owner.
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.
@@ -54,4 +54,4 @@ Owner review of P1, then the P1 proof slice (5,000-film export + minimal page + 
 4. Data repo for deploys: private data repo (10's default) or other?
 5. TMDB terms: confirm §2.A wording and the ML-use clause (page blocked on this network).
 6. Accept 09's targets; name a reference laptop and phone; native Hindi/Tamil reviewers.
-7. Approve the proof slice and moving code into `src/` (implementation).
+7. ~~Approve the proof slice~~ Approved 2026-12-22 (commit d18d63a is the P1 baseline).
