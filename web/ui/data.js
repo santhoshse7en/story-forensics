@@ -2,6 +2,7 @@
 // engine does not expose: the title cards list (for Explore) and the UI preview sidecar (posters, pilot Story DNA).
 
 import { Store } from "../js/engine/store.js";
+import { posterUrl as tmdbPosterUrl } from "../js/util.js";
 
 let worker = null;
 let seq = 0;
@@ -156,17 +157,13 @@ export function sidecar() {
 }
 
 // Posters are hot-linked from TMDB, never rehosted (ADR 0004). The path is the export's optional films key `p`
-// (backend.md, films format 2), read from the film record through the worker. Only a plain file path is accepted.
-const TMDB_IMG = "https://image.tmdb.org/t/p/";
-const POSTER_PATH = /^\/[A-Za-z0-9_-]+\.(jpg|png)$/;
-const POSTER_SIZES = new Set(["w92", "w154", "w185", "w342", "w500"]);
+// (backend.md, films format 2). URL building and path validation are the engine's (web/js/util.js).
 export async function posterUrl(id, size = "w342", known) {
   let p = known;
   if (p === undefined) {
     try { const r = await filmRecord(id); p = r ? r.p : undefined; } catch { p = undefined; }
   }
-  if (typeof p !== "string" || !POSTER_PATH.test(p) || !POSTER_SIZES.has(size)) return null;
-  return `${TMDB_IMG}${size}${p}`;
+  return tmdbPosterUrl(p, size);
 }
 
 export async function storyDna(id) {

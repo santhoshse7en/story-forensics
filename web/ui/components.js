@@ -11,7 +11,7 @@ export function poster({ id, t, y, p }, size = "md", imgSize) {
     h("span", { class: "title-card-t", style: { "--fit": `${Math.min(13, 135 / longest).toFixed(2)}cqi` } }, t || "Untitled"),
     h("span", { class: "title-card-y" }, y ? String(y) : ""));
   const box = h("div", { class: `poster poster-${size}` }, card);
-  const want = imgSize || ({ xs: "w92", sm: "w154", md: "w342", lg: "w500" }[size] || "w342");
+  const want = imgSize || ({ xs: "w92", sm: "w185", md: "w342", lg: "w500" }[size] || "w342");
   posterUrl(id, want, p).then((url) => {
     if (!url) return;
     const img = h("img", { src: url, alt: `Poster for ${t || "this film"}`, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: 342, height: 513 });
