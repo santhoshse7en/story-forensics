@@ -1,0 +1,68 @@
+# ADR 0005: Two-branch deploy and a 1.2 M-film static catalogue
+
+Status: **Proposed by 00** (2026-12-22). Needs the owner's acceptance and agreement from 02, 07, 08 and 10, because it
+changes ADR 0003 (pool-only V1) and `deployment.md` §3 (10 recommended against a data branch, option D).
+
+## Context
+The owner asked for (2026-12-22): a static site on GitHub Pages, no server; `main` for source only; a `deploy`
+branch holding only the built site and data, used as the Pages source; the final site covers about 1.2 million films.
+
+## Measured facts (2026-12-22)
+| Fact | Value | Command |
+|---|---|---|
+| Films in snapshot | 1,287,230 | `sqlite3 -readonly cinematic.sqlite "select count(*) from movies"` |
+| Not adult, not `video` | 1,219,842 | same, `where adult=0 and video=0` |
+| ... with a poster path | 941,776 (77.2 %) | same, `and poster_path<>''` |
+| gzip-9 JSON bytes per film, 1/61 sample (n = 19,938) | full record 145.8 B, no overview 46.8 B, id+title+year 17.5 B | `tmdb_id % 61 = 7` sample, Python `gzip.compress` |
+| GitHub repo `santhoshse7en/story-forensics` | public | `api.github.com/repos/...` returns `"private": false` |
+| Proof-slice build `2026-12-15-8150f71e-s5000` | 5,121 files, 4.32 MB; neighbours 258 B/film | `find`/`stat` over `data/site/` |
+| `publish_branch.sh` tests | 17 passed, 0 failed, 31 s | `bash infra/pages/test_publish_branch.sh web data/site/2026-12-15-8150f71e-s5000 config/site.toml` |
+
+Pages limits were fetched today by 10 (`deployment.md` §12.1, Sourced): 1 GB site, 10-minute deploy, 100 GB/month
+soft bandwidth, 10 builds/hour soft for branch builds.
+
+## Decision (proposed)
+1. **Branches.** `main` holds source, scripts, tests, docs. `deploy` is one parentless commit holding exactly the
+   assembled `_site/` (HTML, JS, CSS, fonts, `data/`). It is replaced on each release; the old tip moves to
+   `deploy-previous` for rollback. Replacing rather than appending keeps the repo near one site's size (the
+   repo-size guidance is 1 GB; an appended history would double with each full data rebuild).
+2. **Pipeline** (all local, from a clean `main` commit): export (07) -> `assemble.sh` -> `check_site.py` (schema,
+   counts, hashes, field allow-list, denylist, size and file budgets) -> `publish_branch.sh` (re-checks, stages in a
+   private index, verifies tree = site, moves `deploy` + `deploy-previous` in one ref transaction) -> owner runs
+   `git push --atomic --force-with-lease=deploy:<old> origin deploy deploy-previous`. A failed check moves no ref
+   (tested). Pages source: "Deploy from a branch", `deploy` / root, with `.nojekyll`.
+3. **Mid-release consistency.** Shard names are content-hashed and the manifest is fetched with `no-cache`. A visitor
+   holding the old manifest during a swap can hit a 404; the reader reloads the manifest once and retries
+   (08's 404 retry). Carrying the previous build's shards for one release is the fallback if that proves not enough.
+4. **Data families for 1.22 M films** (sizes are Estimates from the measured per-film bytes above):
+
+   | Family | Covers | Partition | Size (gz) | Files |
+   |---|---|---|---|---|
+   | title index | all 1.22 M: id, title, original title, year | normalised 2-char title prefix, split to ≤ 64 KB | ~21-30 MB | ~1,000 |
+   | film records | all 1.22 M: ADR 0003 fields, overview ≤ 600, poster path | `tmdb_id mod 2048` (~87 KB each) | ~178 MB | 2,048 |
+   | neighbours k = 50 | the 279,624 pool only | `tmdb_id mod 512` | ~44-72 MB | 512 |
+   | BM25 overview index | overviews ≥ 40 chars (~1.04 M) | term-hash shards | ~55-80 MB | ~4,096 |
+   | Story DNA, comparisons | none yet (prompt not ready) | - | 0 | 0 |
+   | site code + fonts | - | - | < 1 MB | ~45 |
+   | **Total** | | | **~300-360 MB** | **~7,700** |
+
+   Fits the 700 MB and 10,000-file budgets in `config/site.toml`. A film page fetches one film shard (~87 KB) and,
+   for pool films, one neighbour shard. A title search fetches one title bucket. Nobody downloads the catalogue.
+   Rejected: one big JSON; language partitioning (uneven: English dominates); alphabetical shards for records
+   (titles change, ids do not). Non-pool films get metadata and search only, labelled as outside the analysed pool.
+5. **Posters.** Only `poster_path` is stored. The browser builds `https://image.tmdb.org/t/p/w{185,342,500}{path}`
+   with `srcset`, `loading="lazy"`, a fixed 2:3 box and a text fallback. Already built in the proof slice
+   (`web/js/util.js` `posterUrl`, commit c74eb25). No image is downloaded or committed; missing paths stay missing.
+
+## Consequences and blockers
+- **Licence (blocks any push of `deploy`).** The repo is public, so `deploy` is a public, clone-able bulk copy of
+  TMDB-derived data for 1.22 M films. 10 ruled this out (`deployment.md` §3, `licensing.md` §2). Only the owner can
+  accept it, after the TMDB terms check (owner question 5). Alternative that keeps the branch model: a separate
+  private repo whose `deploy` branch feeds Pages (needs Pro/Team for Pages from a private repo; the site is public
+  either way).
+- 02/07 must extend the export beyond the pool, and add the title index and the `mod 2048` film shards (ADR 0003 C4
+  change). 03 must size BM25 over 1.04 M overviews (Estimate above is unmeasured).
+- Deploy time for ~7,700 files from a branch is Unverified against the 10-minute limit; measure on the first deploy.
+- Bandwidth: ~0.3-0.5 MB per investigation (Estimate) gives roughly 200-300 k investigations per month at 100 GB.
+- Not production-ready and must not be presented as such: Story DNA (prompt v1 failed), trope-vs-remake separation,
+  unvalidated pilot pairs, Wikipedia licensing.
