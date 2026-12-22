@@ -185,6 +185,84 @@ class CheckSiteTest(unittest.TestCase):
         self.assertEqual(self.run_check(site)[0], [])
 
 
+class NonSiteFilesTest(unittest.TestCase):
+    """P1S-09 N-1: tests, docs, tooling and dotfiles in web/ must not be published."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def junk_web(self) -> Path:
+        web = make_web(self.tmp)
+        for rel in ["test/run.mjs", "tests/a.js", "js/__tests__/b.js", "js/engine/bm25.test.js", "js/x.spec.js",
+                    "README.md", "notes.md", ".eslintrc", ".github/x.yml", "js/.hidden.js", "app.js.map",
+                    "package.json", "build.sh", "Makefile"]:
+            (web / rel).parent.mkdir(parents=True, exist_ok=True)
+            (web / rel).write_text("x")
+        for rel in ["js/engine/bm25.js", "style.css", "favicon.svg", "LICENSES/fonts/OFL.txt", "fonts/a.woff2"]:
+            (web / rel).parent.mkdir(parents=True, exist_ok=True)
+            (web / rel).write_text("x")
+        return web
+
+    def test_assemble_copies_only_site_files(self):
+        out = self.tmp / "_site"
+        r = subprocess.run(["bash", str(HERE / "assemble.sh"), str(self.junk_web()), str(make_build(self.tmp / "b")),
+                            str(out), "--noindex"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = sorted(p.relative_to(out).as_posix() for p in out.rglob("*")
+                     if p.is_file() and not p.relative_to(out).as_posix().startswith("data/"))
+        self.assertEqual(got, ["LICENSES/fonts/OFL.txt", "app.js", "favicon.svg", "fonts/a.woff2", "index.html",
+                               "js/engine/bm25.js", "robots.txt", "style.css"])
+        self.assertIn("skip web/test/run.mjs", r.stderr)
+        self.assertIn("skip web/build.sh (type not on the include list)", r.stderr)
+        self.assertEqual(check_site.check(out, CFG, "test")[0], [])
+
+    def test_assemble_follows_symlinks(self):
+        web = make_web(self.tmp)
+        real = self.tmp / "real.css"
+        real.write_text("body{}")
+        (web / "linked.css").symlink_to(real)
+        out = self.tmp / "_site"
+        r = subprocess.run(["bash", str(HERE / "assemble.sh"), str(web), str(make_build(self.tmp / "b")), str(out),
+                            "--noindex"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((out / "linked.css").is_symlink())
+        self.assertEqual((out / "linked.css").read_text(), "body{}")
+
+    def test_assemble_real_web_dir_excludes_web_test(self):
+        web = ROOT / "web"
+        if not (web / "index.html").is_file():
+            self.skipTest("no web/index.html")
+        out = self.tmp / "_site"
+        r = subprocess.run(["bash", str(HERE / "assemble.sh"), str(web), str(make_build(self.tmp / "b")), str(out)],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((out / "test").exists())
+        published = [p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()]
+        self.assertEqual([x for x in published if check_site.non_site_reason(x, CFG["deny"])], [])
+
+    def test_checker_fails_on_non_site_files(self):
+        site = self.tmp / "_site"
+        r = subprocess.run(["bash", str(HERE / "assemble.sh"), str(make_web(self.tmp)), str(make_build(self.tmp / "b")),
+                            str(site), "--noindex"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        bad = ["test/run.mjs", "tests/a.js", "js/Tests/b.js", "js/bm25.test.js", "x.spec.js", "README", "Readme.md",
+               ".eslintrc", ".git/config", "node_modules/a/index.js", "app.js.map"]
+        for rel in bad:
+            (site / rel).parent.mkdir(parents=True, exist_ok=True)
+            (site / rel).write_text("x")
+        errors, _ = check_site.check(site, CFG, "test")
+        for rel in bad:
+            self.assertTrue(any(e.startswith("non-site file") and e.endswith(f": {rel}") for e in errors), rel)
+
+    def test_non_site_reason_allows_site_paths(self):
+        for rel in ["index.html", "js/engine/test_vectors.js", "js/latest.js", "LICENSES/fonts/OFL.txt",
+                    "data/v1/films/011.0123456789abcdef.json.gz", "data/manifest.json", "robots.txt"]:
+            self.assertEqual(check_site.non_site_reason(rel, CFG["deny"]), "", rel)
+
+
 class PosterAndCspTest(unittest.TestCase):
     """Owner decision 2026-12-22: posters hot-linked from image.tmdb.org, never rehosted."""
 

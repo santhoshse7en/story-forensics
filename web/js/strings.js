@@ -5,11 +5,14 @@ export const S = {
   tagline: "Find films whose TMDB overviews describe similar stories. Test build.",
   tabFilm: "Films like this film",
   tabSearch: "Synopsis keyword search",
+  searchHeading: "Synopsis keyword search",
+  resultsHeading: "Results",
 
   loadingManifest: "Loading the data index…",
   loadingTitles: "Loading the title list (once per visit)…",
   loadingFilm: "Loading film…",
   searching: "Searching…",
+  loadingSnippets: "Loading overview excerpts…",
 
   sample: (n, buildId) =>
     `Test sample: this build holds ${n.toLocaleString("en")} films, a small sample of the catalogue (build ${buildId}). ` +
@@ -38,7 +41,18 @@ export const S = {
   howLexical: "shared keywords",
   howDense: "similar meaning",
   howReverse: "via the other film's list",
+  howFusedOnly: "combined ranking only",
   howHeading: "Found by",
+  // Legend under the neighbour table. Meanings of the src bits per 03 (P1S-03 section 5).
+  howLegendHeading: "What \"Found by\" means",
+  howLegend: [
+    ["shared keywords", "the keyword ranking (BM25) alone puts the pair in its top 50, in either direction."],
+    ["similar meaning", "the semantic (embedding) ranking alone puts the pair in its top 50, in either direction."],
+    ["combined ranking only",
+      "neither ranking alone puts the pair in its top 50; the film is here because the combined ranking does."],
+    ["via the other film's list",
+      "the film comes in through the other direction: this film is close to it in that film's own ranking."],
+  ],
   noReports: "Comparison reports are not part of this test build.",
   unknownTitle: (id) => `Film ${id} (no title in this build)`,
 

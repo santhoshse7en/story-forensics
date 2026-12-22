@@ -41,6 +41,23 @@ def poster_ok(x):
     return x is None or bool(POSTER_RE.match(x))
 
 
+def lnorm(x):
+    """EVAL §1 rule 6 l(x): norm(), NFKC, casefold, non-word non-space chars to space, collapse whitespace."""
+    x = unicodedata.normalize("NFKC", norm(x)).casefold()
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", x)).strip()
+
+
+def overview_copy(a, b):
+    """EVAL §1 rule 6 on raw overviews a, b (None = film not in snapshot). Returns (tag, ratio)."""
+    if a is None or b is None:
+        return "", None
+    if hashlib.md5(norm(a).encode()).digest() == hashlib.md5(norm(b).encode()).digest():
+        return "identical", 1.0
+    import difflib
+    r = difflib.SequenceMatcher(None, lnorm(a), lnorm(b), autojunk=False).ratio()
+    return ("near_identical" if r >= 0.90 else ""), r
+
+
 def hkey(seed, tmdb_id):
     return int.from_bytes(hashlib.sha256(f"{seed}:{tmdb_id}".encode()).digest()[:8], "big")
 
@@ -225,8 +242,8 @@ def main():
     info = {r["id"]: r for r in recs}
     tl = {t: (ti, l, rd) for t, ti, l, rd in W.execute(
         f"select tmdb_id, title, original_language, substr(release_date,1,4) from src.movies where tmdb_id in ({q})")}
-    md5 = {t: hashlib.md5(norm(o).encode()).hexdigest() for t, o in W.execute(
-        f"select tmdb_id, overview from src.movies where tmdb_id in ({q})")}
+    rawov = dict(W.execute(f"select tmdb_id, coalesce(overview,'') from src.movies where tmdb_id in ({q})"))
+    md5 = {t: hashlib.md5(norm(o).encode()).hexdigest() for t, o in rawov.items()}
     # remake_group: connected component over remake + remake_candidate edges (id = smallest member), so 09 can
     # treat chain members as mutual positives (EVAL §1 rules 2-3). Empty for other relations.
     parent = {}
@@ -243,14 +260,16 @@ def main():
         w = csv.writer(fh)
         w.writerow(["a", "b", "relation", "tags", "source_ref", "a_title", "a_lang", "a_year", "b_title", "b_lang",
                     "b_year", "a_in_pool", "b_in_pool", "a_in_sample", "b_in_sample", "both_in_sample",
-                    "same_overview", "remake_group"])
+                    "same_overview", "remake_group", "overview_copy", "overview_ratio"])
         for p in sorted(pairs, key=lambda p: (p["relation"], p["a"], p["b"])):
             A, B = p["a"], p["b"]
             ta, tb = tl.get(A, (None,) * 3), tl.get(B, (None,) * 3)
+            oc, orat = overview_copy(rawov.get(A), rawov.get(B))
             grp = find(A) if p["relation"] in ("remake", "remake_candidate") else ""
             w.writerow([A, B, p["relation"], p["tags"], p["source_ref"], *ta, *tb, int(A in pool), int(B in pool),
                         int(A in info), int(B in info), int(A in info and B in info),
-                        int(md5.get(A) is not None and md5.get(A) == md5.get(B)), grp])
+                        int(md5.get(A) is not None and md5.get(A) == md5.get(B)), grp,
+                        oc, "" if orat is None else f"{orat:.4f}"])
     (out / "genres.json").write_text(json.dumps(genres, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
     pool_n = len(pool)

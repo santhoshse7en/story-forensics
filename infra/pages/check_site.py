@@ -2,7 +2,8 @@
 """Pre-deploy gate for an assembled GitHub Pages tree (_site/). Owner: 10 devops-security.
 
 Repeats backend.md checks E6, E7, E10 and the licence checks E1-E4, E11 on the tree that would be uploaded.
-Also checks the poster field `p` against [validate] and the page CSP against [csp] (config/site.toml).
+Also checks the poster field `p` against [validate], the page CSP against [csp], and that no test, doc, tooling or
+dot file is published ([deny] dir_names/file_globs; P1S-09 N-1) (config/site.toml).
 Stdlib only (Python >= 3.11 for tomllib). Exit 0 = pass, 1 = fail, 2 = usage error.
 
     python3 infra/pages/check_site.py _site --config config/site.toml --mode test
@@ -10,6 +11,7 @@ Stdlib only (Python >= 3.11 for tomllib). Exit 0 = pass, 1 = fail, 2 = usage err
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import gzip
 import hashlib
 import json
@@ -126,6 +128,21 @@ def check_csp(html: str, csp_cfg: dict, name: str, required: bool) -> tuple[list
     return errors, warnings
 
 
+def non_site_reason(rel: str, deny: dict) -> str:
+    """Why a published path is a test, doc, tooling or dot file (P1S-09 N-1), or "" if it is a site file."""
+    parts = rel.lower().split("/")
+    dirs = {d.lower() for d in deny.get("dir_names", [])}
+    for d in parts[:-1]:
+        if d in dirs:
+            return f"under {d}/"
+    if any(part.startswith(".") for part in parts):
+        return "dotfile or dot-directory"
+    for g in deny.get("file_globs", []):
+        if fnmatch.fnmatchcase(parts[-1], g.lower()):
+            return f"matches {g}"
+    return ""
+
+
 def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
     errors: list[str] = []
     dep, fields, deny = cfg["deploy"], cfg["fields"], cfg["deny"]
@@ -168,6 +185,9 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
             errors.append(f"denied file: {rel}")
         if any(lower.endswith(s) or f"{s}." in lower for s in deny["file_suffixes"]):
             errors.append(f"denied file type: {rel}")
+        why = non_site_reason(rel, deny)
+        if why:
+            errors.append(f"non-site file ({why}): {rel}")
         if rel.startswith("data/") and any(lower.endswith(s) for s in deny["data_image_suffixes"]):
             errors.append(f"image under data/: {rel}")
         if size > dep["max_file_bytes"]:

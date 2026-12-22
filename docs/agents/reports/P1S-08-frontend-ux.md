@@ -285,3 +285,102 @@ w92 and tens of KB at w185/w342 (Estimate, Unverified).
 Size: `web/` is 67,455 bytes, or 52,909 without `web/test/` (Measured, `find web -type f | xargs cat | wc -c`).
 Files changed: `web/index.html`, `web/style.css`, `web/favicon.svg` (new), `web/js/app.js`, `web/js/util.js`,
 `web/js/worker.js`, `web/js/strings.js`, `web/js/engine/store.js`, `web/test/run.mjs`, this report.
+
+## Fix 3 (2026-12-22): P1S bugs (B1, F-1, "not recorded", A-1, A-2)
+
+Source of the bugs: `docs/agents/reports/P1S-09-qa-performance.md`, `docs/qa/P1S_ACCEPTANCE_RESULTS.md`,
+`docs/agents/reports/P1S-00-chief-orchestrator.md` section 4. Edited only `web/` and this report. Nothing was
+committed, pushed, installed or downloaded.
+
+**B1: retry on network errors.**
+- New `web/js/engine/net.js`: `resilientFetcher(fetchBytes, {delays, sleep})`. The `Store` constructor wraps every
+  fetch with it, so every kind (term shards, films, neighbours, cards, docs, manifest) is covered.
+- It retries only when the fetcher throws (`TypeError` from a reset, refused connection or broken body). Two retries,
+  after 100 ms and 300 ms. It never retries an HTTP status (404 keeps the manifest-refetch path in `withRetry`; 5xx is
+  returned as before), an `AbortError`, or a format / unsupported-format error.
+- Concurrent requests for the same path (and the same `noCache` flag) share one promise and one retry sequence.
+- If all 3 attempts fail, the word goes to `failed` as before and the page shows "N of M words could not be searched
+  (network)". New: when no row is found and some words failed, the page no longer also says "No synopsis in the
+  catalogue shares these words", which would be untrue.
+
+**F-1: titles first, then snippets.**
+- New `web/js/engine/search.js`: `bm25Progressive(store, q, {onTitles, onFilm})`. The worker posts interim
+  `{qid, progress}` messages: first `stage: "titles"` (scored rows with card title, year, language), then one
+  `stage: "film"` per row as its films record arrives (`x`, `p`). The final result repeats `x`/`p`.
+- `app.js` renders the ranked list on `titles`, with a same-size thumbnail placeholder per row. Snippets and
+  thumbnails fill in per row. The results box has `aria-busy="true"` until all rows are filled, so screen readers do not
+  announce 20 inserts.
+- Marks: `sf:bm25-titles` (and `sf:bm25-end` at the same moment, kept for 09's harness; `sf:bm25` measure is now
+  start to titles), `sf:bm25-snippets`, measure `sf:bm25-full`.
+- Files fetched are the same set as before. Test 6 checks this file by file for 3 golden queries.
+
+**"Found by".** `foundByLabels()` in `util.js`. Neither bit0 nor bit1 gives "combined ranking only". The reverse bit
+still adds "via the other film's list". A legend (`#found-by-legend`, linked by `aria-describedby`) under the table
+explains all four labels, using 03's bit meanings (P1S-03 section 5). If a build records no `src` at all, the column
+and legend are left out. The words "not recorded" no longer appear anywhere.
+
+**A-1.** I dropped the tab roles. The two modes are now links in `<nav aria-label="Investigation mode">`
+(`a#tab-film` `href="#/"`, `a#tab-search` `href="#/search"`). The current one has `aria-current="page"`. They change
+the URL, so links are the honest semantics. After a search, the search link's `href` carries the last query.
+`aria-selected`, `role=tab/tablist/tabpanel` and `aria-controls` are gone.
+
+**A-2.** The search view starts with `<h2 id="search-heading">Synopsis keyword search</h2>`. The results start with
+`<h3 id="results-heading">Results</h3>`, and the `ol` is labelled by it. The order is h1, h2, h3. The film view is
+unchanged: h1, then the film title as h2, then h3 sections.
+
+**Tests (Measured).**
+- `node web/test/run.mjs data/site/2026-12-15-fbdc9429-s5000-dirty`: **825 passed, 0 failed** (was 672). The same
+  on `972370d8`.
+- New 3d: mocked fetcher. Covers 2 failures then success (3 attempts, backoff [100, 300]), 3 failures (gives up and
+  rethrows), 404 and 503 (1 attempt), AbortError / status / format errors (1 attempt), in-flight sharing, and a
+  refetch after settle. At Store level, on a synthetic in-memory build: a films shard with 2 resets loads; 3 resets
+  fail and are not cached; a 404 fetches the manifest again exactly once; an unreadable shard is fetched once.
+- New in section 6 (real build): every term shard resets once, or twice, and all 10 golden queries still give the
+  golden top 5 with `failed` empty. A shard that always fails is tried 3 times and its word is reported.
+- New 3e: labels for src 0-15; "combined ranking only" for 0, 4 and 8; reverse wording kept; legend covers every
+  label; no "not recorded" text.
+- New 3f: no tab roles and no `aria-selected`; nav links with one `aria-current`; the search h2 and results h3;
+  F-1 marks present.
+- F-1 (section 6): titles come before any films file is fetched, one update per row, and the final rows carry the
+  overview.
+- Mutation checks: with retry delays set to `[]`, the run fails. With films loaded before `onTitles`, it gives 3
+  FAILs.
+- Headless Chrome 159 run. Site assembled from current `web/` plus `data/site/2026-12-15-fbdc9429-s5000-dirty` into
+  a scratch `data/_site_local_f3`, served with `python3 -m http.server 8751` (removed and stopped afterwards; 8731 and
+  8741 untouched). Scratch scripts: `cdp_fix3.mjs` and `cdp_f1.mjs`, which reuse 09's `tests/e2e/cdp.mjs`.
+  - Golden query 1: same top 5. 20 rows, 20 snippets, 0 placeholders left, `aria-busy="false"`. 32 data requests, 32
+    unique (the same count as Fix 2). 0 exceptions. 0 console entries apart from blocked posters.
+  - Headings on search: H1 Story Forensics, H2 Synopsis keyword search, H3 Results. 0 elements with tab roles.
+    `aria-current` moves between the links. Enter on a focused link switches mode.
+  - Jaws: 1 row "combined ranking only", legend rendered, `aria-describedby` set. Over 30 neighbour pages: 42
+    "combined ranking only" rows, 0 "not recorded", 0 empty cells.
+  - B1 in the browser. CDP `Fetch.failRequest` (ConnectionReset) on term shards, enabled on the page session, which
+    also catches the worker's requests:
+    - Each shard reset once: every shard needed 2 attempts. Golden top 5, no error.
+    - Reset twice: 3 attempts. Golden top 5, no error (2 queries).
+    - Reset 3 times: 3 attempts, then "7 of 7 words could not be searched (network)."
+- F-1 timing in 09's profiles (emulated, CPU throttle does not reach the worker; n = 5; "shark beach town", from
+  `sf:bm25-start`):
+  - `lan4g`: titles 488-496 ms; snippets filled 932-953 ms.
+  - `slow4g`: titles 3,291-3,300 ms; snippets filled 6,376-6,412 ms.
+  - So ranked titles appear in about half of the old wait. The total stays the same, because the same files are
+    fetched.
+
+**Notes for 09 (`tests/e2e/`).**
+- The tabs are now links. `#tab-film` and `#tab-search` keep their ids. Your `[role=tab]` / `aria-selected` probe
+  (`tab_tabindex`) now finds nothing. Check `nav a[aria-current="page"]` instead.
+- `sf:bm25-end` now marks when the titles render, not when everything has loaded. Use `sf:bm25-snippets` (and the
+  `sf:bm25-full` measure) for "fully filled". `sf:bm25-titles` equals `sf:bm25-end`.
+- Search-row selector: `#search-results ol.results > li > div.with-thumb > div > a` (from Fix 2). Snippets
+  (`p.snippet`) arrive after the titles. Wait for `sf:bm25-snippets` before reading them, or before the wording scan.
+- The heading probe now sees H2 and H3 in the search view. The neighbour table has a new `#found-by-legend` block
+  under it; it is UI text, not data.
+- A search with zero rows and failed words shows only the error line, not the "no synopsis shares these words" info
+  line.
+
+**Not checked.** Firefox and Safari. A real network reset on Pages. Screen-reader output for `aria-busy` and
+`aria-current`. The full 09 suite (it is 09's to rerun).
+
+**Files changed.** `web/js/engine/net.js` (new), `web/js/engine/search.js` (new), `web/js/engine/store.js`,
+`web/js/worker.js`, `web/js/app.js`, `web/js/strings.js`, `web/js/util.js`, `web/index.html`, `web/style.css`,
+`web/test/run.mjs`, this report. Size: `web/` is 90,136 B, or 61,384 B without `web/test/` (Measured).

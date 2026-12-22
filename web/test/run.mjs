@@ -120,6 +120,151 @@ async function gzip(u8) {
     "every poster/thumb img is lazy and no-referrer");
 }
 
+// ---------- 3d. B1: retry transient network errors, never HTTP statuses; share in-flight requests (net.js) ----------
+{
+  const { resilientFetcher, RETRY_DELAYS_MS, isRetryableFetchError } = await import("../js/engine/net.js");
+  ok(JSON.stringify(RETRY_DELAYS_MS) === "[100,300]", "retry delays 100 ms, 300 ms");
+  const okRes = { status: 200, bytes: new Uint8Array([1]) };
+  const mk = (behaviour) => {
+    const log = { calls: 0, slept: [] };
+    const f = resilientFetcher(async (rel, opts) => { log.calls++; return behaviour(log.calls, rel, opts); },
+      { sleep: async (ms) => { log.slept.push(ms); } });
+    return { f, log };
+  };
+  {
+    const { f, log } = mk((n) => { if (n <= 2) throw new TypeError("Failed to fetch"); return okRes; });
+    const r = await f("bm25/01.x.bin.gz").catch((e) => e);
+    ok(r === okRes && log.calls === 3 && JSON.stringify(log.slept) === "[100,300]", "network error x2 then success: 3 attempts, backoff 100/300",
+      `${log.calls} ${log.slept}`);
+  }
+  {
+    const { f, log } = mk(() => { throw new TypeError("net::ERR_CONNECTION_RESET"); });
+    let err = null; try { await f("a"); } catch (e) { err = e; }
+    ok(err instanceof TypeError && log.calls === 3 && log.slept.length === 2, "network error x3: gives up after 2 retries and rethrows", `${log.calls}`);
+  }
+  {
+    const { f, log } = mk(() => ({ status: 404, bytes: null }));
+    const r = await f("a");
+    ok(r.status === 404 && log.calls === 1 && log.slept.length === 0, "HTTP 404 is returned once, not retried");
+  }
+  {
+    const { f, log } = mk(() => ({ status: 503, bytes: null }));
+    const r = await f("a");
+    ok(r.status === 503 && log.calls === 1, "HTTP 5xx status is returned, not retried");
+  }
+  for (const [name, err] of [["AbortError", Object.assign(new Error("aborted"), { name: "AbortError" })],
+    ["error with status", Object.assign(new Error("x"), { status: 404 })],
+    ["format error", Object.assign(new Error("x"), { code: "format" })],
+    ["unsupported format", Object.assign(new Error("x"), { code: "unsupported_format" })]]) {
+    const { f, log } = mk(() => { throw err; });
+    let got = null; try { await f("a"); } catch (e) { got = e; }
+    ok(got === err && log.calls === 1, `${name} is not retried`);
+    ok(!isRetryableFetchError(err), `${name} classed as not retryable`);
+  }
+  ok(isRetryableFetchError(new TypeError("Failed to fetch")), "TypeError classed as retryable");
+  {
+    let release; const gate = new Promise((r) => { release = r; });
+    const { f, log } = mk(async () => { await gate; return okRes; });
+    const a = f("films/1.json.gz"), b = f("films/1.json.gz"), c = f("films/2.json.gz"), d = f("films/1.json.gz", { noCache: true });
+    ok(a === b, "concurrent fetches of one path share one promise");
+    release();
+    await Promise.all([a, b, c, d]);
+    ok(log.calls === 3, "dedup: 2 paths + 1 no-cache variant = 3 requests", `${log.calls}`);
+    await f("films/1.json.gz");
+    ok(log.calls === 4, "after it settles, a new fetch of the path goes to the network again");
+  }
+  {
+    const { f, log } = mk(() => { throw new TypeError("reset"); });
+    const res = await Promise.allSettled([f("a"), f("a")]);
+    ok(res.every((x) => x.status === "rejected") && log.calls === 3, "concurrent callers share one retry sequence and both see the failure");
+  }
+
+  // Store level, synthetic in-memory build: a films shard that resets twice still loads; 404 keeps the manifest path.
+  const enc = (o) => new TextEncoder().encode(JSON.stringify(o));
+  const mani = { schema_version: 1, build_id: "t1", kinds: { cards: { format_version: 1, file: "cards.json" },
+    films: { format_version: 2, index: "films/index.json" }, neighbours: { format_version: 1, index: "nb/index.json" },
+    bm25: { format_version: 1, index: "bm25/index.json" } } };
+  const files = { "manifest.json": enc(mani), "films/index.json": enc({ format_version: 2, shards: 2, hashes: ["aaaa", "bbbb"] }),
+    "films/0.aaaa.json.gz": enc([{ id: 4, t: "Four" }]), "films/1.bbbb.json.gz": enc([{ id: 5, t: "Five" }]) };
+  const mkStore = (shardBehaviour) => {
+    const count = {};
+    const fetchBytes = async (rel) => {
+      count[rel] = (count[rel] || 0) + 1;
+      if (rel === "films/0.aaaa.json.gz") { const r = shardBehaviour(count[rel]); if (r) return r; }
+      return files[rel] ? { status: 200, bytes: files[rel] } : { status: 404, bytes: null };
+    };
+    return { store: new Store(fetchBytes, { sleep: async () => {} }), count };
+  };
+  {
+    const { store, count } = mkStore((n) => { if (n <= 2) throw new TypeError("reset"); });
+    await store.loadManifest();
+    const f = await store.film(4);
+    ok(f && f.t === "Four" && count["films/0.aaaa.json.gz"] === 3, "Store: films shard with 2 resets loads on the 3rd attempt");
+  }
+  {
+    const { store, count } = mkStore(() => { throw new TypeError("reset"); });
+    await store.loadManifest();
+    let err = null; try { await store.film(4); } catch (e) { err = e; }
+    ok(err instanceof TypeError && count["films/0.aaaa.json.gz"] === 3, "Store: 3 resets give up with the network error");
+    let again = null; try { await store.film(4); } catch (e) { again = e; }
+    ok(again && count["films/0.aaaa.json.gz"] === 6, "Store: a failed shard is not cached; the next request tries again");
+  }
+  {
+    const { store, count } = mkStore(() => ({ status: 404, bytes: null }));
+    await store.loadManifest();
+    let err = null; try { await store.film(4); } catch (e) { err = e; }
+    ok(err && err.status === 404 && count["films/0.aaaa.json.gz"] === 2 && count["manifest.json"] === 2,
+      "Store: 404 is not retried by net.js; withRetry refetches the manifest once and tries once more",
+      `shard ${count["films/0.aaaa.json.gz"]}, manifest ${count["manifest.json"]}`);
+  }
+  {
+    const { store, count } = mkStore(() => ({ status: 200, bytes: new Uint8Array([1, 2, 3]) }));
+    await store.loadManifest();
+    let err = null; try { await store.film(4); } catch (e) { err = e; }
+    ok(err && err.code === "format" && count["films/0.aaaa.json.gz"] === 1, "Store: an unreadable shard is not retried");
+  }
+}
+
+// ---------- 3e. "Found by" labels: never "not recorded" (src bits per 03, P1S-03 section 5) ----------
+{
+  const { foundByLabels } = await import("../js/util.js");
+  const { srcFlags } = await import("../js/engine/binfmt.js");
+  const L = (src) => JSON.stringify(foundByLabels(srcFlags(src)));
+  ok(L(1) === JSON.stringify([S.howLexical]), "src 1 -> shared keywords");
+  ok(L(2) === JSON.stringify([S.howDense]), "src 2 -> similar meaning");
+  ok(L(3) === JSON.stringify([S.howLexical, S.howDense]), "src 3 -> both");
+  ok(L(0) === JSON.stringify([S.howFusedOnly]), "src 0 -> combined ranking only");
+  ok(L(4) === JSON.stringify([S.howFusedOnly, S.howReverse]), "src 4 -> combined ranking only + reverse wording kept");
+  ok(L(5) === JSON.stringify([S.howLexical, S.howReverse]), "src 5 -> shared keywords + via the other film's list");
+  ok(L(8) === JSON.stringify([S.howFusedOnly]), "src 8 (reranked bit only) -> combined ranking only");
+  ok(foundByLabels(srcFlags(null)) === null, "no src recorded -> null (column omitted)");
+  for (let src = 0; src < 16; src++) ok(foundByLabels(srcFlags(src)).length > 0, `src ${src} always has a label`);
+  ok(S.howFusedOnly === "combined ranking only", "fused-only wording");
+  const legendTerms = S.howLegend.map(([t]) => t);
+  for (const t of [S.howLexical, S.howDense, S.howFusedOnly, S.howReverse]) ok(legendTerms.includes(t), `legend explains "${t}"`);
+  const appSrc = await readFile(path.join(repo, "web/js/app.js"), "utf8");
+  ok(!/not recorded/.test(appSrc) && !Object.values(S).some((v) => typeof v === "string" && /not recorded/.test(v)), "no \"not recorded\" wording left");
+  ok(/found-by-legend/.test(appSrc) && /aria-describedby/.test(appSrc), "neighbour table points to its legend");
+  ok(/S\.howLegend\.flatMap\(/.test(appSrc), "legend dt/dd pairs are flattened before h() (h flattens one level only)");
+  ok(/else if \(!r\.failed\.length\) out\.push\(h\("p", \{ class: "status status-info" \}, S\.searchNoResults\)\)/.test(appSrc),
+    "zero rows with failed words does not claim that nothing shares the words");
+}
+
+// ---------- 3f. A-1 mode switch (links + aria-current, no half-done ARIA tabs), A-2 headings, F-1 marks ----------
+{
+  const html0 = await readFile(path.join(repo, "web/index.html"), "utf8");
+  const appSrc = await readFile(path.join(repo, "web/js/app.js"), "utf8");
+  ok(!/role="(tab|tablist|tabpanel)"/.test(html0) && !/aria-selected/.test(html0 + appSrc), "no tab roles or aria-selected left (A-1)");
+  const nav = (html0.match(/<nav[^>]*>([\s\S]*?)<\/nav>/) || [])[1] || "";
+  ok(/<a id="tab-film" class="mode" href="#\/" aria-current="page">/.test(nav), "film mode is a link, current on load");
+  ok(/<a id="tab-search" class="mode" href="#\/search">/.test(nav) && (nav.match(/aria-current/g) || []).length === 1, "search mode is a link; one aria-current");
+  ok(!/<button/.test(nav), "nav holds no buttons");
+  ok(/setAttribute\("aria-current", "page"\)/.test(appSrc) && /removeAttribute\("aria-current"\)/.test(appSrc), "app.js moves aria-current on route");
+  ok(/<section id="view-search" aria-labelledby="search-heading" hidden>\s*<h2 id="search-heading">/.test(html0), "search view starts with its h2 (A-2)");
+  ok(/h\("h3", \{ id: "results-heading" \}, S\.resultsHeading\)/.test(appSrc), "search results get an h3 (A-2)");
+  for (const m of ["sf:bm25-titles", "sf:bm25-snippets", "sf:bm25-end"]) ok(appSrc.includes(`"${m}"`), `app.js records ${m}`);
+}
+
 // ---------- 4. manifest checks ----------
 const base = { schema_version: 1, kinds: { cards: { format_version: 1 }, films: { format_version: 1 }, neighbours: { format_version: 1 }, bm25: { format_version: 1 } } };
 const throwsCode = (m) => { try { checkManifest(m); return null; } catch (e) { return e.code; } };
@@ -242,6 +387,82 @@ if (!build) {
   if (j) console.log(`578 neighbours top 5: ${j.slice(0, 5).map((r) => `${r.id}:${r.score_u8}:src${r.src}`).join(" ")}`);
   const missing = await store.neighbours(1);
   ok(missing === null, "neighbours for a film not in the build is null");
+
+  // B1 on the real build: every term shard resets once (or twice) before it loads -> golden results unchanged.
+  for (const fails of [1, 2]) {
+    const seen = {};
+    const flaky = async (rel) => {
+      if (rel.startsWith("v1/bm25/") || /\/bm25\//.test(rel)) {
+        if (!rel.endsWith("index.json") && !/docs\./.test(rel)) {
+          seen[rel] = (seen[rel] || 0) + 1;
+          if (seen[rel] <= fails) throw new TypeError("net::ERR_CONNECTION_RESET");
+        }
+      }
+      return diskFetch(rel);
+    };
+    const s2 = new Store(flaky, { sleep: async () => {} });
+    await s2.loadManifest();
+    let good = 0;
+    for (const q of bg.queries) {
+      const r = await s2.bm25Search(q.query, 5);
+      if (r.failed.length === 0 && JSON.stringify(r.results.map((x) => x.id)) === JSON.stringify(q.top5.map((x) => x.tmdb_id))) good++;
+    }
+    ok(good === bg.queries.length && Object.keys(seen).length > 0, `B1: term shards resetting ${fails}x still give the golden top 5`, `${good}/${bg.queries.length}`);
+  }
+  {
+    // A shard that never loads: 3 attempts, then the word is reported in failed (the honest partial message).
+    const q0 = bg.queries[0];
+    const s3 = new Store(diskFetch, { retry: false });
+    await s3.loadManifest();
+    const ix3 = await s3.bm25Params();
+    const { termShard } = await import("../js/engine/crc32.js");
+    const w = tokenize(q0.query)[0];
+    const bad = s3.shardPath("bm25", ix3, termShard(w, ix3.shards), ".bin.gz");
+    let n = 0;
+    const s4 = new Store(async (rel) => { if (rel === bad) { n++; throw new TypeError("reset"); } return diskFetch(rel); }, { sleep: async () => {} });
+    await s4.loadManifest();
+    const r = await s4.bm25Search(q0.query, 5);
+    ok(n === 3 && r.failed.includes(w), "B1: a shard that keeps failing is tried 3 times, then its words are reported failed", `${n} ${r.failed}`);
+  }
+
+  // F-1: titles are delivered before any films shard is fetched; snippets follow; the files fetched are the same set
+  // as before (term shards, docs, bm25 index, cards, films index, films shards of the rows), each once.
+  {
+    const { bm25Progressive } = await import("../js/engine/search.js");
+    for (const q of bg.queries.filter((x) => x.top5.length).slice(0, 3)) {
+      const log = [];
+      const s5 = new Store(async (rel, o) => { log.push(rel); return diskFetch(rel, o); });
+      await s5.loadManifest();
+      const filmsIx = s5.kindInfo("films").index;
+      const filmsDir = filmsIx.slice(0, filmsIx.lastIndexOf("/") + 1);
+      let atTitles = null, titlesRows = null; const order = [];
+      const out = await bm25Progressive(s5, q.query, {
+        limit: 20,
+        onTitles: (head) => { atTitles = log.slice(); titlesRows = head.rows; order.push("titles"); },
+        onFilm: (i) => order.push(i),
+      });
+      ok(atTitles && !atTitles.some((p) => p.startsWith(filmsDir)), `F-1 "${q.query}": no films file fetched before titles`);
+      ok(titlesRows.length > 0 && titlesRows.every((r) => typeof r.t === "string" && !("x" in r)) &&
+        JSON.stringify(titlesRows.slice(0, 5).map((r) => r.id)) === JSON.stringify(q.top5.map((x) => x.tmdb_id)), `F-1 "${q.query}": titles carry card fields and the golden order`);
+      ok(order[0] === "titles" && new Set(order.slice(1)).size === titlesRows.length && order.length === titlesRows.length + 1, `F-1 "${q.query}": one film update per row, after titles`);
+      let same = true;
+      for (let i = 0; i < out.rows.length; i++) {
+        const f = await s5.film(out.rows[i].id);
+        if ((f && f.x ? f.x : null) !== out.rows[i].x || out.rows[i].id !== titlesRows[i].id) same = false;
+      }
+      ok(same, `F-1 "${q.query}": final rows carry the films record overview`);
+      const ixB = await s5.bm25Params();
+      const { termShard } = await import("../js/engine/crc32.js");
+      const expected = new Set(["manifest.json", s5.kindInfo("bm25").index, s5.docsPath(ixB), s5.kindInfo("cards").file, filmsIx]);
+      for (const w of tokenize(q.query)) { const pth = s5.shardPath("bm25", ixB, termShard(w, ixB.shards), ".bin.gz"); if (pth) expected.add(pth); }
+      const fix = await s5.kindIndex("films");
+      for (const r of out.rows) { const pth = s5.shardPath("films", fix, r.id % fix.shards, ".json.gz"); if (pth) expected.add(pth); }
+      const got = new Set(log);
+      ok(log.length === got.size, `F-1 "${q.query}": no file fetched twice`, `${log.length} vs ${got.size}`);
+      ok(got.size === expected.size && [...got].every((p) => expected.has(p)), `F-1 "${q.query}": fetched set equals the pre-F-1 set`,
+        `${[...got].filter((p) => !expected.has(p))} / ${[...expected].filter((p) => !got.has(p))}`);
+    }
+  }
 }
 
 console.log(`${pass} passed, ${fail} failed`);

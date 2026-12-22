@@ -2,7 +2,7 @@
 // DOM is built with textContent only; no data string is ever parsed as HTML.
 
 import { S } from "./strings.js";
-import { compact, posterUrl, posterSrcset } from "./util.js";
+import { compact, posterUrl, posterSrcset, foundByLabels } from "./util.js";
 
 // ---------- timings for 09 (performance marks, readable as window.__sfTimings) ----------
 const timings = [];
@@ -53,17 +53,22 @@ const $ = (id) => document.getElementById(id);
 let worker;
 let seq = 0;
 const pending = new Map();
-function call(type, payload = {}) {
+// onProgress receives interim {progress} messages the worker sends before the final result (bm25 does).
+function call(type, payload = {}, onProgress = null) {
   const qid = ++seq;
   return new Promise((resolve, reject) => {
-    pending.set(qid, { resolve, reject });
+    pending.set(qid, { resolve, reject, onProgress });
     worker.postMessage({ qid, type, ...payload });
   });
 }
 function onWorkerMessage(ev) {
-  const { qid, ok, result, error } = ev.data;
+  const { qid, ok, result, error, progress } = ev.data;
   const p = pending.get(qid);
   if (!p) return;
+  if (progress !== undefined) {
+    if (p.onProgress) p.onProgress(progress);
+    return;
+  }
   pending.delete(qid);
   if (ok) p.resolve(result);
   else p.reject(Object.assign(new Error(error.message), error));
@@ -133,10 +138,12 @@ function route() {
     $("film-detail").replaceChildren();
   }
 }
+// The two modes are links (each changes the URL), not ARIA tabs (finding A-1): the current one has aria-current.
 function showTab(name) {
   for (const t of ["film", "search"]) {
     $(`view-${t}`).hidden = t !== name;
-    $(`tab-${t}`).setAttribute("aria-selected", String(t === name));
+    if (t === name) $(`tab-${t}`).setAttribute("aria-current", "page");
+    else $(`tab-${t}`).removeAttribute("aria-current");
   }
 }
 
@@ -257,41 +264,73 @@ function renderFilm({ id, film, card, genres, neighbours }) {
   }
   out.push(h("p", { class: "explain" }, S.neighboursExplain));
   out.push(h("p", { class: "muted" }, S.noReports));
+  // "Found by" column only when the build records src for some row; its legend sits under the table.
+  const showHow = neighbours.some((n) => n.how);
   const rows = neighbours.map((n) => {
-    const how = [];
-    if (n.how) {
-      if (n.how.lexical) how.push(S.howLexical);
-      if (n.how.dense) how.push(S.howDense);
-      if (n.how.reverseOnly) how.push(S.howReverse);
-    }
+    const how = foundByLabels(n.how);
     return h("tr", {},
       h("td", { class: "num" }, String(n.rank)),
       h("td", {}, h("a", { href: `#/film/${n.id}` }, n.t || S.unknownTitle(n.id))),
       h("td", {}, yearText(n.y)),
       h("td", {}, langName(n.l)),
-      h("td", { class: "how" }, how.length ? how.join(", ") : "not recorded"));
+      showHow ? h("td", { class: "how" }, how ? how.join(", ") : "") : null);
   });
-  out.push(h("table", { class: "neighbours" },
+  out.push(h("table", { class: "neighbours", "aria-describedby": showHow ? "found-by-legend" : null },
     h("thead", {}, h("tr", {}, h("th", { scope: "col" }, S.rank), h("th", { scope: "col" }, "Title"),
-      h("th", { scope: "col" }, "Year"), h("th", { scope: "col" }, "Language"), h("th", { scope: "col" }, S.howHeading))),
+      h("th", { scope: "col" }, "Year"), h("th", { scope: "col" }, "Language"),
+      showHow ? h("th", { scope: "col" }, S.howHeading) : null)),
     h("tbody", {}, rows)));
+  if (showHow) {
+    out.push(h("div", { class: "legend", id: "found-by-legend" },
+      h("p", { class: "legend-head" }, S.howLegendHeading),
+      h("dl", {}, S.howLegend.flatMap(([term, def]) => [h("dt", {}, term), h("dd", {}, def)]))));
+  }
   return out;
 }
 
 // ---------- Mode B: BM25 ----------
+// Progressive (F-1): the ranked titles render as soon as the worker has scored and attached the cards
+// (mark sf:bm25-titles; sf:bm25-end is kept as an alias for 09's harness). Overview snippets and thumbnails then
+// fill in, row by row, as their films shards arrive (mark sf:bm25-snippets when every row is filled).
 async function runSearch(q) {
   const my = ++searchSeq;
   const box = $("search-results");
+  box.setAttribute("aria-busy", "true");
   box.replaceChildren(h("p", { class: "muted" }, S.searching));
+  $("tab-search").setAttribute("href", `#/search?q=${encodeURIComponent(q)}`);
   mark("sf:bm25-start", { q_len: q.length });
-  try {
-    const r = await call("bm25", { q });
+  let slots = null; // per row: {thumbSlot, textBox, matched, filled}
+  const fill = (i, v) => {
+    const sl = slots && slots[i];
+    if (!sl || sl.filled) return;
+    sl.filled = true;
+    sl.thumbSlot.replaceWith(thumb(v.p));
+    if (v.x) sl.textBox.insertBefore(h("p", { class: "snippet" }, snippet(v.x)), sl.matched);
+  };
+  const onProgress = (pr) => {
     if (my !== searchSeq) return;
-    mark("sf:bm25-end", { scored: r.scored, worker_score_ms: Math.round(r.scoreMs * 10) / 10 });
-    measure("sf:bm25", "sf:bm25-start", "sf:bm25-end");
-    box.replaceChildren(...compact(renderSearch(r)));
+    if (pr.stage === "titles") {
+      const r = renderSearch(pr);
+      slots = r.slots;
+      box.replaceChildren(...compact(r.nodes));
+      mark("sf:bm25-titles", { rows: pr.rows.length, scored: pr.scored, worker_score_ms: Math.round(pr.scoreMs * 10) / 10 });
+      mark("sf:bm25-end", { scored: pr.scored, worker_score_ms: Math.round(pr.scoreMs * 10) / 10 });
+      measure("sf:bm25", "sf:bm25-start", "sf:bm25-end");
+    } else if (pr.stage === "film") {
+      fill(pr.i, pr);
+    }
+  };
+  try {
+    const r = await call("bm25", { q }, onProgress);
+    if (my !== searchSeq) return;
+    r.rows.forEach((v, i) => fill(i, v)); // in case an interim message was missed; a no-op otherwise
+    if (slots && slots.loading) slots.loading.remove();
+    box.setAttribute("aria-busy", "false");
+    mark("sf:bm25-snippets", { rows: r.rows.length, with_text: r.rows.filter((v) => v.x).length });
+    measure("sf:bm25-full", "sf:bm25-start", "sf:bm25-snippets");
   } catch (e) {
     if (my !== searchSeq) return;
+    box.setAttribute("aria-busy", "false");
     box.replaceChildren(h("p", { class: "status status-error" }, errorText(e)));
   }
 }
@@ -303,37 +342,39 @@ function snippet(x, n = 280) {
   return x.slice(0, cut > 0 ? cut : n) + " …";
 }
 
+// Returns {nodes, slots}. Rows start with a same-size thumbnail placeholder and no snippet; fill() completes them.
 function renderSearch(r) {
-  const out = [];
+  const out = [h("h3", { id: "results-heading" }, S.resultsHeading)];
   if (r.rows.length === 0) {
     if (r.asciiShare < 0.5) out.push(h("p", { class: "status status-info" }, S.nonEnglish));
     else if (r.queryTerms.length === 0) out.push(h("p", { class: "status status-info" }, S.searchEmptyQuery));
-    else out.push(h("p", { class: "status status-info" }, S.searchNoResults));
+    // "Nothing shares these words" is only true when every word was searched.
+    else if (!r.failed.length) out.push(h("p", { class: "status status-info" }, S.searchNoResults));
     if (r.failed.length) out.push(h("p", { class: "status status-error" }, S.failedTerms(r.failed.length, r.queryTerms.length)));
-    return out;
+    return { nodes: out, slots: [] };
   }
   if (r.asciiShare < 0.5) out.push(h("p", { class: "status status-info" }, S.nonEnglish));
   out.push(h("p", { class: "meta" }, S.resultCount(r.rows.length, r.scored)));
   if (r.failed.length) out.push(h("p", { class: "status status-error" }, S.failedTerms(r.failed.length, r.queryTerms.length)));
-  out.push(h("ol", { class: "results" }, r.rows.map((row) =>
-    h("li", {}, h("div", { class: "with-thumb" },
-      thumb(row.p),
-      h("div", {},
+  const slots = [];
+  out.push(h("ol", { class: "results", "aria-labelledby": "results-heading" }, r.rows.map((row) => {
+    const thumbSlot = h("span", { class: "thumb thumb-pending", "aria-hidden": "true" });
+    const matched = h("p", { class: "matched" }, `${S.matchedWords}: ${row.matched.join(", ")}`);
+    const textBox = h("div", {},
       h("a", { href: `#/film/${row.id}` }, row.t || S.unknownTitle(row.id)),
       h("span", { class: "meta" }, ` ${yearText(row.y)} · ${langName(row.l)}`),
-      row.x ? h("p", { class: "snippet" }, snippet(row.x)) : null,
-      h("p", { class: "matched" }, `${S.matchedWords}: ${row.matched.join(", ")}`)))))));
+      matched);
+    slots.push({ thumbSlot, textBox, matched, filled: false });
+    return h("li", {}, h("div", { class: "with-thumb" }, thumbSlot, textBox));
+  })));
+  slots.loading = h("p", { class: "muted loading-snippets" }, S.loadingSnippets);
+  out.push(slots.loading);
   out.push(h("p", { class: "source" }, S.overviewSource(manifest.snapshot_date || "unknown")));
-  return out;
+  return { nodes: out, slots };
 }
 
 // ---------- boot ----------
 async function boot() {
-  $("tab-film").addEventListener("click", () => { location.hash = "#/"; });
-  $("tab-search").addEventListener("click", () => {
-    const q = $("search-q").value.trim();
-    location.hash = q ? `#/search?q=${encodeURIComponent(q)}` : "#/search";
-  });
   $("title-q").addEventListener("input", onTitleInput);
   $("title-q").addEventListener("focus", () => { if (manifest) ensureCards().catch(() => {}); }, { once: true });
   $("search-form").addEventListener("submit", (ev) => {

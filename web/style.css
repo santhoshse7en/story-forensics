@@ -14,8 +14,10 @@ a { color: var(--accent); }
 .meta, .source { font-size: 0.92rem; margin: 0.1rem 0; }
 .banner { background: var(--note); border: 1px solid var(--line); border-radius: 4px; padding: 0.5rem 0.75rem; }
 nav { display: flex; gap: 0.5rem; margin: 1rem 0 0.5rem; border-bottom: 1px solid var(--line); }
-nav button { font: inherit; background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.4rem 0.6rem; color: var(--fg); cursor: pointer; }
-nav button[aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }
+nav a.mode { border-bottom: 3px solid transparent; padding: 0.4rem 0.6rem; color: var(--fg); text-decoration: none; }
+nav a.mode:hover { text-decoration: underline; }
+nav a.mode[aria-current="page"] { border-bottom-color: var(--accent); font-weight: 600; }
+#view-search h2 { font-size: 1.25rem; margin-top: 1rem; }
 label { display: block; font-weight: 600; margin-top: 0.8rem; }
 input, textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: inherit; }
 button[type="submit"] { font: inherit; margin-top: 0.5rem; padding: 0.4rem 1.2rem; border: 1px solid var(--accent); background: var(--accent); color: var(--bg); border-radius: 4px; cursor: pointer; }
@@ -45,6 +47,12 @@ footer p { margin: 0.3rem 0; }
 .poster-none-note { font-size: 0.8rem; color: var(--muted); }
 .thumb { flex: none; width: 46px; height: auto; aspect-ratio: 2 / 3; border-radius: 2px; background: var(--note); }
 .thumb-none { display: block; box-sizing: border-box; border: 1px solid var(--line); }
+.thumb-pending { display: block; }
+.legend { font-size: 0.88rem; color: var(--muted); margin-top: 0.6rem; }
+.legend-head { margin: 0 0 0.2rem; font-weight: 600; }
+.legend dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.1rem 0.75rem; }
+.legend dt { font-style: italic; }
+.legend dd { margin: 0; }
 .with-thumb { display: flex; gap: 0.75rem; align-items: flex-start; }
 /* The text block sets the row baseline, so the list number lines up with the title, not the thumbnail. */
 .with-thumb > div { align-self: baseline; }

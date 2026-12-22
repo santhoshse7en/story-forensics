@@ -25,6 +25,9 @@ Wikipedia article, fetched via the MediaWiki API 2026-12-22. "ov" = TMDB overvie
   its own source film (Singam) that must count as a positive; I3 must use the Tamil Ghajini; in 03's list,
   *The Girl with the Dragon Tattoo* (2009 → 2011) is a same-novel adaptation, not a remake, and 9 of 27 pairs have a
   side under 150 chars.
+- **Copied overviews (added 2026-12-22, P1S).** 2 of the 179 encoded pairs have the same or near-same TMDB overview
+  text [M]: X31 (identical) and 03's *Shall We Dance?* 11239 → 4380 (one job title differs). Rule 6 in §1 takes them
+  out of recall metrics; they are reported in a separate "copied overview" stratum.
 - Expansion (§6): live WD gives **1,653 directed film-to-film links with both films in the snapshot**, of which
   **1,495 are P144/P4969** and **241 involve an Indian language** [M]. Only **1 P941 link** has an Indian-language
   side [M]. Candidates are listed, not validated.
@@ -43,7 +46,25 @@ pairs share a title); (2) a known remake of either side is a positive, never a f
 (Drishyam) does not dominate; (4) **a remake retrieved does not show the system detects uncredited influence**:
 remakes keep premise and character set, influence usually keeps neither; (5) all overviews are TMDB English text,
 often written by contributors from one language community; Indian overviews are short [M: P0 audit], so cultural
-detail is lost and trope-level matches are inflated.
+detail is lost and trope-level matches are inflated; (6) **copied overviews are excluded from recall** (below).
+
+**Rule 6: copied-overview pairs (added 2026-12-22, P1S).** TMDB contributors sometimes paste one film's overview into
+a remake or another adaptation. Such a pair is found by any retriever, so it tests nothing. Criterion, computed on the
+TMDB `overview` of both films:
+
+- `n(x)` = NFC, CR and NBSP to space, collapse whitespace, trim (02's `norm()`, the basis of `text_md5`).
+- `l(x)` = `n(x)` NFKC-normalised, casefolded, every non-word non-space character replaced by a space, whitespace
+  collapsed.
+- **identical_overview**: `md5(n(a)) == md5(n(b))` (same `text_md5`).
+- **near_identical_overview**: not identical, and Python `difflib.SequenceMatcher(None, l(a), l(b),
+  autojunk=False).ratio() >= 0.90`.
+
+Either tag: keep the relation as it is (it is still a remake or remake candidate, and still a positive under rule 2
+for other queries and chains), but **drop the pair from Recall@k / MRR and from the false-positive rate**, and report
+its rank in a separate "copied overview" stratum. If such a pair were a hard negative, it is not a valid negative and
+must be replaced. The 0.90 threshold is set on the gap in the current set: highest ratios are 1.000, 0.973, then 0.715
+(a same-source *Devdas* pair with different text) [M]. It is not tuned on a larger set [U]; 09 may re-check it
+when freezing `sfb-v1`. Chains: the other members of a chain stay in recall; only the copied edge is dropped.
 
 ## 2. Remake pairs (R)
 
@@ -131,6 +152,7 @@ where fetched [S]. "Known positives" lists remakes WD links to one side; these m
 | **Not a remake: same-novel adaptation.** WD: both P144 the Larsson novel (Q678288), no film-to-film link. WP 2011 film: "It is based on the 2005 novel" [S] | 15472 → 65754 | Move to a "same source" class; drop from remake recall |
 | WD has no film-to-film link; both films P144 Krabbé's *The Golden Egg* (Q2428779). WP: "a remake of Sluizer's 1988… film" [S] | 8740 → 1644 | Keep as remake (WP), tag same-source |
 | No WD link; WP-backed [S] | 11239 → 4380 ("A remake of the 1996 Japanese film"); 587030 → 965606 ("a remake of the 2019 Tamil film Kaithi") | Keep |
+| **Near-identical overviews** (rule 6): 11239 → 4380 ratio 0.973; the texts differ only in "A bored accountant" vs "A bored estate lawyer" [M] | 11239 → 4380 | Keep as remake; tag `near_identical_overview`; exclude from recall, report separately |
 | WD-linked (P144/P4969) | 10775→1422, 2671→565, 13310→41402, 11878→391, 432139→851783, 346→966, 1902→1903, 11838→1970, 8329→13812, 26610→320, 670→87516, 69636→14070, 158773→73582, 84368→19025, 84368→53122, 77338→440472, 4484→11000, 18079→14198, 47848→9475, 244049→330421, 244049→352173 | Keep |
 | WP-backed, no WD | 473234→577328, 23381→22717 | Keep |
 | **A side has ov < 150 (outside pool)** | 8740→1644 (86), 8329→13812 (148), 26610→320 (149), 670→87516 (123), 84368→53122 (112), 18079→14198 (118), 47848→9475 (95), 587030→965606 (119), 346→966 (88) | 9 of 27: report separately or retrieval numbers mix two regimes |
@@ -165,7 +187,7 @@ Caveats [M unless marked]: (1) film-to-film P144 is not always a remake: it incl
 (2) the "non-film source" filter is imperfect: *The Invisible Guest* (Q28114432) and *Miss Granny* (Q15708907)
 are films whose WD items lack P4947 [M], so film-to-film counts are lower bounds. (3) TMDB copies overviews across
 same-novel adaptations: 13 *Oliver Twist* records share one overview, 10 *Les Misérables* records share one [M].
-Same-source pairs must be de-duplicated on overview text or they leak. (4) Malayalam is the most-remade source
+Same-source pairs must be de-duplicated on overview text or they leak; rule 6 (§1) gives the criterion. (4) Malayalam is the most-remade source
 language in our pilot but has only 3 WD-linked derivatives [M]; WD coverage is uneven by language. (5) *Naache
 Mayuri* is tagged `en` in TMDB though WD links it from a Telugu film; probably a Hindi film (general knowledge, [U]).
 
@@ -205,7 +227,7 @@ All: WD link [M], QID-consistent, both in pool, derivative not earlier than sour
 | X28 | 80880 Aarya (te 2004, 223) | 912021 Badha (bn 2005, 769) | P144 | also → 69512 Kutty (ta), 1095950 Pagala Premi (or) |
 | X29 | 40909 Vikramarkudu (te 2006, 170) | 961133 Bikram Singha (bn 2012, 813) | P144 | extends P10 chain |
 | X30 | 378227 Natsamrat (mr 2016, 227) | 699966 Natsamrat (gu 2018, 400) | P144 | mr → gu |
-| X31 | 369865 Chhello Divas (gu 2015, 224) | 496635 Days of Tafree (hi 2016, 224) | P144 | gu → hi; equal ov length, check text |
+| X31 | 369865 Chhello Divas (gu 2015, 224) | 496635 Days of Tafree (hi 2016, 224) | P144 | gu → hi. **Overviews identical** (same `text_md5`; both begin "The movie revolves around the lives of eight friends…") [M]. Tag `identical_overview`; keep as remake candidate, exclude from recall (rule 6) |
 
 ### 6c. International ↔ Indian and international cross-language (test: **remake detection**)
 
@@ -280,6 +302,13 @@ sqlite3 -readonly .../cinematic.sqlite "select m.tmdb_id,m.title,m.original_lang
 sqlite3 -readonly .../cinematic.sqlite "select keyword_id,name from keywords where name like '%remake%' ...;"
 sqlite3 -readonly .../cinematic.sqlite "select m.original_language,count(distinct m.tmdb_id) from movies m
   join movie_keywords k using(tmdb_id) where k.keyword_id in (9714,325286,337284,315841) group by 1;"
+```
+
+```bash
+# Rule 6 check (P1S, 2026-12-22): all 179 pairs in 02's data/corpus/proof-s5000/pairs.csv, overviews read with
+# sqlite3.connect("file:.../cinematic.sqlite?mode=ro", uri=True); n(), l() and the ratio as defined in §1.
+# Output: X31 exact (ratio 1.000); 11239->4380 near (0.973); next 0.715, 0.592, 0.590, 0.580. 02's same_overview
+# column (exact md5) flags only X31.
 ```
 
 SPARQL (POST to `https://query.wikidata.org/sparql` with curl; Python's TLS store fails on the proxy, so scripts

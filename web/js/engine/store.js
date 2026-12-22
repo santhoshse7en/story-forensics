@@ -5,6 +5,7 @@ import { maybeGunzip, decodeJson, parseNeighbourShard, neighboursOf, parseDocs, 
 import { termShard } from "./crc32.js";
 import { queryTerms, scoreBm25 } from "./bm25.js";
 import { TOKENIZER_VERSION } from "./tokenizer.js";
+import { resilientFetcher } from "./net.js";
 
 export const SUPPORTED_SCHEMA = [1];
 // Highest format_version this reader understands, per kind. Kinds not listed are ignored.
@@ -24,8 +25,11 @@ const TMDB_GENRES = { 12: "Adventure", 14: "Fantasy", 16: "Animation", 18: "Dram
 const LRU_MAX = 400;
 
 export class Store {
-  constructor(fetchBytes, { now = () => Date.now() } = {}) {
-    this.fetchBytes = fetchBytes;
+  // Every fetch goes through resilientFetcher (net.js): network errors are retried twice (100 ms, 300 ms), HTTP
+  // statuses are not, and concurrent requests for one path are shared. `retry: false` turns this off;
+  // `retryDelays` and `sleep` are for tests.
+  constructor(fetchBytes, { now = () => Date.now(), retry = true, retryDelays, sleep, onRetry } = {}) {
+    this.fetchBytes = retry ? resilientFetcher(fetchBytes, { delays: retryDelays, sleep, onRetry }) : fetchBytes;
     this.now = now;
     this.manifest = null;
     this.reset();

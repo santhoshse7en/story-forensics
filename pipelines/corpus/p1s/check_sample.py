@@ -64,6 +64,23 @@ missing = [(p["a"], p["b"]) for p in pairs for x in ("a", "b")
 check("every in-pool pair member is in the sample", not missing, f"{missing[:5]}")
 flag_ok = all(int(p["both_in_sample"]) == (int(p["a"]) in sample and int(p["b"]) in sample) for p in pairs)
 check("both_in_sample flag consistent", flag_ok)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from select_sample import overview_copy  # noqa: E402
+src2 = sqlite3.connect("file:/Users/santhosh.kumar/Documents/GitHub_Personal/cinematic-universe/data/tmdb/cinematic.sqlite"
+                       "?mode=ro", uri=True)
+pm = sorted({int(p[x]) for p in pairs for x in ("a", "b")})
+rov = dict(src2.execute(f"select tmdb_id, coalesce(overview,'') from movies where tmdb_id in ({','.join(map(str, pm))})"))
+oc_bad = []
+for p in pairs:
+    tag, r = overview_copy(rov.get(int(p["a"])), rov.get(int(p["b"])))
+    if (p["overview_copy"], p["overview_ratio"]) != (tag, "" if r is None else f"{r:.4f}") \
+            or int(p["same_overview"]) != (tag == "identical") or tag not in ("", "identical", "near_identical"):
+        oc_bad.append((p["a"], p["b"]))
+check("overview_copy/ratio recomputed (EVAL rule 6) and same_overview == identical", not oc_bad, f"{oc_bad[:5]}")
+oc = {k: sum(p["overview_copy"] == k for p in pairs) for k in ("identical", "near_identical")}
+check("rule 6 known pairs: X31 identical, 11239-4380 near", any(p["a"] == "369865" and p["b"] == "496635"
+      and p["overview_copy"] == "identical" for p in pairs) and any(p["a"] == "11239" and p["b"] == "4380"
+      and p["overview_copy"] == "near_identical" for p in pairs), json.dumps(oc))
 excl = {e["tmdb_id"] for e in man["pair_members_not_in_pool"]}
 members = {int(p[x]) for p in pairs for x in ("a", "b")}
 check("excluded list = pair members outside pool", excl == members - pool, f"{len(excl)}")

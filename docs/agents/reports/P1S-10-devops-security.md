@@ -250,3 +250,109 @@ All four tasks above.
   no service-worker caching of `image.tmdb.org`; OFL texts under `LICENSES/fonts/`. Note: `assemble.sh` copies all of
   `web/` (`cp -RL`, line 22), so `web/test/` would be published; 08 and 10 to agree whether to exclude it.
 - 09: acceptance checks for the items the gate cannot see (img attributes, SW cache, credits page).
+
+## Addendum 2 (2026-12-22): N-1, B1 local server, films only
+
+### Objective
+
+Fix 09's N-1 (`web/test/` published) and give a local preview server for B1 (P1S-09; P1S-00 §4 items 1 and 7).
+Record the owner's "films only (no TV)" decision in the deployment budget. No deploy, push, commit or install.
+
+### Files inspected
+
+`docs/agents/reports/P1S-09-qa-performance.md` (B1, N-1), `P1S-00-chief-orchestrator.md` §4, `infra/pages/*`,
+`config/site.toml`, `docs/architecture/deployment.md` §6 and §12, the file list of `web/` (not edited).
+
+### Files modified
+
+- `infra/pages/assemble.sh`: `web/` is now copied by an include list of browser file types (`html css js svg ico png
+  webp jpg jpeg woff2 txt webmanifest json wasm`) minus an exclude list (any `test/`, `tests/`, `__tests__/`,
+  `node_modules/`, `coverage/` dir; any dotfile or dot-directory; `*.test.*`, `*.spec.*`, `*.mjs`, `README*`, `*.md`,
+  `CHANGELOG*`, `package*.json`, `*.map`). Every skipped file is printed to stderr with its reason. Symlinks are
+  followed (`find -L` + `cp -L`), so real contents are copied, as before. `data/` is still copied whole with `cp -RL`.
+  Bash 3.2 compatible.
+- `infra/pages/check_site.py`: new `non_site_reason()`; any published path that matches the excludes above fails
+  with `non-site file (<reason>): <path>`.
+- `config/site.toml [deny]`: `dir_names`, `file_globs` (the checker's lists).
+- `infra/pages/serve.py` (new): local preview server. `ThreadingHTTPServer`, listen backlog 1,024, HTTP/1.1
+  keep-alive, loopback only (refuses `0.0.0.0` or LAN addresses), refuses a dir without `index.html`, no directory
+  listings, `Cache-Control: no-cache`. `.gz` -> `application/gzip`, `.bin` -> `application/octet-stream`, no
+  `Content-Encoding`.
+- `infra/pages/test_check_site.py`: 5 new tests (25 -> 30). `infra/pages/test_serve.py` (new): 6 tests.
+- `docs/architecture/deployment.md`: §6 placeholder row and the explore-all paragraph say films only, no TV; new
+  §12.4a Local preview; §12.5 new "Non-site files" row.
+
+**Assumption (Unverified).** Pages serves `.json.gz` / `.bin.gz` byte-for-byte without `Content-Encoding`. The server
+copies that assumption; §12.6 measures it on the test deploy. If Pages adds `Content-Encoding: gzip`, the browser
+inflates the body and 08's reader must detect the missing `1f 8b` magic (already listed for 08 in §12.9).
+
+**Backlog choice.** I first used 128. At 256 parallel connections it failed 1,144 of 2,560 (Measured, but that run
+was partly confounded by ephemeral-port exhaustion, see below). 1,024 costs nothing (macOS `kern.ipc.somaxconn` is
+4,096, `sysctl kern.ipc.somaxconn`), so I raised it.
+
+### Evidence
+
+Burst test, one-off script in my scratchpad (not kept): one process per server, N client threads, each request a
+fresh HTTP/1.1 connection fetching one 2 KB `.json.gz`, repeated R rounds. Each run started only after
+`netstat -an -p tcp | grep -c TIME_WAIT` dropped below 300. Measured, loopback, dev Mac, Python 3.14.3:
+
+| Server | Parallel x rounds | Requests | Failures |
+|---|---|---|---|
+| stock `ThreadingHTTPServer` (= `python3 -m http.server`, backlog 5) | 24 x 50 | 1,200 | 845 |
+| `serve.py` (backlog 1,024) | 24 x 50 | 1,200 | 0 |
+| stock | 64 x 20 | 1,280 | 1,102 |
+| `serve.py` | 64 x 20 | 1,280 | 0 |
+| stock | 128 x 10 | 1,280 | 1,166 |
+| `serve.py` | 128 x 10 | 1,280 | 0 |
+| `serve.py` | 256 x 5 | 1,280 | 0 |
+| `serve.py` | 512 x 3 | 1,536 | 0 |
+
+Failures were `ConnectionResetError`, `BrokenPipeError` and `OSError`. This is a stress test, harsher than a browser
+(about 6 connections per host on HTTP/1.1), so the stock failure rate here is not 09's browser rate. A caveat on
+method: my first runs back to back exhausted the 16,384 ephemeral ports (16,634 sockets in TIME_WAIT) and then both
+servers failed; those runs are discarded.
+
+Real tree (Measured): `bash infra/pages/assemble.sh web data/site/2026-12-15-fbdc9429-s5000-dirty <tmp> --noindex`
+printed `skip web/test/run.mjs (test or tooling dir)`, `web: 14 files copied, 1 skipped`, 5,136 files. 08's new
+`js/engine/net.js` and `search.js` were copied. `check_site.py --mode test` gave one error only:
+`build_id missing or dirty` (expected; this local build is dirty). `serve.py` on that tree: `/` text/html,
+`/js/app.js` text/javascript, `/data/manifest.json` application/json, `cards.*.json.gz` application/gzip with no
+Content-Encoding and body starting `1f8b`, `/test/run.mjs` 404.
+
+### Tests performed
+
+`python3 -m unittest infra/pages/test_check_site.py infra/pages/test_serve.py` -> `Ran 36 tests ... OK` (25 earlier
+tests unchanged and passing, 5 new N-1 tests, 6 server tests). `bash -n infra/pages/assemble.sh` clean.
+New N-1 tests: junk `web/` (tests, specs, `.mjs`, README, `.md`, dotfiles, `.github/`, map, package.json, `build.sh`,
+Makefile) yields only site files, and the checker passes; symlinked file copied as a real file; real `web/` assembles
+without `test/` and with no non-site path; checker flags 11 planted non-site paths, including `js/Tests/` (case) and
+`.git/config`; site paths such as `js/engine/test_vectors.js`, `js/latest.js`, `LICENSES/fonts/OFL.txt` and data
+shards are not flagged. Server tests: backlog value and HTTP/1.1; `.gz` raw with no Content-Encoding; keep-alive over
+one connection; 640 requests at 64 parallel with 0 failures; no directory listing and no `..` traversal; refuses
+non-loopback bind and an unassembled dir.
+
+Not checked: the workflow draft on a real Ubuntu runner (it calls the same `assemble.sh`; `find -print0` and
+`read -d ''` are standard in bash 5); `serve.py` in a real browser against 08's page (09 can re-run B1 with it).
+
+### Completed
+
+1. N-1 fixed in `assemble.sh` and gated in `check_site.py`, with tests.
+2. Local preview server for B1, documented in deployment.md §12.4a, with tests.
+3. "Films only (no TV)" recorded in deployment.md §6.
+4. This addendum.
+
+### Pending
+
+- 09: re-run the B1 browser check with `serve.py` (and with 08's retries) to confirm 0 resets in the browser.
+- Pages `Content-Encoding` / MIME behaviour for `.gz`: measured on the test deploy (§12.6).
+
+### Blocked
+
+Nothing new.
+
+### Dependencies
+
+- 08: a new file type in `web/` (for example `.woff` or `.avif`) must be added to the include list in
+  `assemble.sh`, or it is skipped (printed to stderr). Site modules must stay `.js`; `.mjs` is treated as tooling.
+  Do not name shipped directories `test`/`tests`.
+- 09: use `python3 infra/pages/serve.py <_site>` instead of `python3 -m http.server` in acceptance runs.

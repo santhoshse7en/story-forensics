@@ -1,9 +1,10 @@
 // Search worker (module worker). All fetching, decoding, scoring and lookups happen here (frontend.md 2.2).
 // Messages in:  {qid, type, ...}. Messages out: {qid, ok, result | error: {code, message}, ms}.
+// A handler may also send interim results first: {qid, progress} (used by bm25: titles, then one per films record).
 
 import { Store, searchTitles, SUPPORTED_SCHEMA } from "./engine/store.js";
 import { srcFlags } from "./engine/binfmt.js";
-import { asciiLetterShare } from "./engine/tokenizer.js";
+import { bm25Progressive, withCards as attachCards } from "./engine/search.js";
 
 let store = null;
 
@@ -28,13 +29,7 @@ function manifestSummary(m) {
   };
 }
 
-async function withCards(list) {
-  const c = await store.cards();
-  return list.map((r) => {
-    const i = c.pos.get(r.id);
-    return { ...r, t: i == null ? null : c.t[i], y: i == null ? null : c.y[i], l: i == null ? null : c.l[i] };
-  });
-}
+const withCards = (list) => attachCards(store, list);
 
 const handlers = {
   async init({ base }) {
@@ -57,27 +52,14 @@ const handlers = {
     const neighbours = nb ? (await withCards(nb)).map((r) => ({ ...r, how: srcFlags(r.src) })) : null;
     return { id, film, card, genres: g, neighbours };
   },
-  async bm25({ q }) {
-    const t0 = performance.now();
-    const r = await store.bm25Search(q, 20);
-    const t1 = performance.now();
-    const rows = await withCards(r.results);
-    // Overview snippets from the films shards of the result rows.
-    const films = await Promise.all(rows.map((row) => store.film(row.id).catch(() => null)));
-    // The same records carry the poster path, so search thumbnails cost no extra data requests.
-    rows.forEach((row, i) => {
-      row.x = films[i] && films[i].x ? films[i].x : null;
-      row.p = films[i] && typeof films[i].p === "string" ? films[i].p : null;
+  // Progressive (F-1): ranked titles go out as soon as scoring and the cards are ready; each overview snippet and
+  // poster path follows as its films shard arrives. The final result repeats them, so nothing depends on order.
+  async bm25({ q }, emit) {
+    return bm25Progressive(store, q, {
+      limit: 20,
+      onTitles: (head) => emit({ stage: "titles", ...head }),
+      onFilm: (i, v) => emit({ stage: "film", i, ...v }),
     });
-    return {
-      queryTerms: r.queryTerms,
-      indexTerms: r.terms.map((t) => t.term),
-      failed: r.failed,
-      scored: r.scored,
-      rows,
-      asciiShare: asciiLetterShare(q),
-      scoreMs: t1 - t0,
-    };
   },
 };
 
@@ -88,7 +70,7 @@ self.onmessage = async (ev) => {
     if (type !== "init" && !store) throw Object.assign(new Error("not initialised"), { code: "state" });
     const h = handlers[type];
     if (!h) throw Object.assign(new Error(`unknown message ${type}`), { code: "state" });
-    const result = await h(ev.data);
+    const result = await h(ev.data, (progress) => self.postMessage({ qid, progress }));
     self.postMessage({ qid, ok: true, result, ms: performance.now() - t0 });
   } catch (e) {
     self.postMessage({ qid, ok: false, error: { code: e.code || "error", message: String(e.message || e), status: e.status || null }, ms: performance.now() - t0 });

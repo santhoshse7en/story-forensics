@@ -91,7 +91,8 @@ test deploy. No full-pool runs, ONNX download, Story DNA batch, push or new repo
 - Scope of the final product: visitors can explore **all films in the snapshot** (1,287,230; owner said "1.4
   million"), lazy-loaded while browsing, not only the 279,624-film comparison pool. Comparison features still need a
   usable overview. Changes ADR 0002/0003 ("V1 publishes the pool only"): needs a new ADR with 02/07/10 sizing in P2.
-  Open: does "all" include TV (239,025)? 02's options (Measured, `P1S-02` addendum): E1 non-adult, non-video,
+  **Films only, no TV; explorable set E1** (owner, 2026-12-22): non-adult, non-video, titled films = 1,219,849
+  (941,782 with poster; 940,225 outside the comparison pool). 02's options (Measured, `P1S-02` addendum): E1 non-adult, non-video,
   titled = 1,219,849 films (941,782 with poster; 940,225 outside the pool); E3 any overview = 1,036,691; E4 poster or
   overview ≥ 40 = 1,136,330. `adult` flags only 1 film, so it is no content filter (06/10 to review). 07 is sizing it.
 - 10 done (posters): `p` allowed in `config/site.toml` (regex `^/[A-Za-z0-9_-]{1,64}\.(jpg|png)$`, matches all 993,147
@@ -111,9 +112,18 @@ test deploy. No full-pool runs, ONNX download, Story DNA batch, push or new repo
 - Posters in the sample: 4,589 of 5,000 (Measured; 00 re-counted); all 993,147 catalogue paths are `/`+base62+`.jpg`.
 
 ## Next
-Owner: approve commit of `p1-proof-slice`; decide test deploy (§12.8 of deployment.md), scope of "all" (films vs
-TV; E1-E6), reference devices. Then 08 fixes B1/F-1/A-1/A-2, 09 re-runs on the poster build, 00 writes the ADR for
-full-catalogue explore + posters, and P2 starts.
+Owner approved the commit (937d5b7 on `p1-proof-slice`, not pushed). Bug fixes done (commit 2; 00 re-ran all suites:
+web 825 passed, checker+server 36 OK, export unit tests OK, sample checks ALL PASS): 08 shard retry (2 retries,
+deduped), titles-first search, "combined ranking only", mode links with aria-current, search headings; 10
+`assemble.sh` include list (no web/test), `infra/pages/serve.py` (backlog 1,024; 0 failures in burst tests where
+`http.server` failed), check_site rejects non-site files; 01 rule 6 (copied overviews excluded from recall: X31
+identical, 11239→4380 near-identical 0.973); 02 tags them in pairs.csv. Next: clean rebuild, 09 re-run. Still open for the owner: test deploy
+(deployment.md §12.8), reference devices.
+Owner asked to adopt the UI session's design (branch `ui-design`, uncommitted: web/ui/, web/styles/, web/fonts/ OFL;
+uses 08's worker unchanged). Plan sent: after 08's fixes, commit; UI session rebases; posters from `p` (drop sidecar);
+no pilot Story DNA on the site without 06 review; then merge, 09 re-run, 06 wording review.
+Then 00 writes the ADR for E1 explore + posters (sized ≈ 413-511 MB, ≈ 10-13k files; needs films key mod 2048,
+schema 2, and a decision on 10's 10,000-file guard), and P2 starts.
 
 Earlier plan (kept for history):
 Owner review of P1, then the P1 proof slice (5,000-film export + minimal page + private test deploy), then P2.

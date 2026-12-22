@@ -47,3 +47,9 @@ file_suffixes = [".sqlite", ".sqlite3", ".db", ".parquet", ".npy", ".npz", ".jso
 file_names = [".env", ".DS_Store"]
 # Image types are allowed in the web shell (icons) but never under data/.
 data_image_suffixes = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".svg"]
+# Non-site files that must never be published (deployment.md 12.5; P1S-09 N-1). Matched case-insensitively.
+# A path fails if any directory in it is in dir_names, or its file name matches a glob in file_globs.
+# Any path component starting with "." (dotfile or dot-directory) also fails (check_site.py, no config needed).
+dir_names = ["test", "tests", "__tests__", "node_modules", "coverage"]
+file_globs = ["*.test.*", "*.spec.*", "*.mjs", "readme*", "*.md", "changelog*", "package.json", "package-lock.json",
+              "*.map"]

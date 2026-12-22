@@ -136,7 +136,7 @@ fill with estimates without labelling them.
 | Credits, licences (incl. OFL texts for self-hosted fonts) | 10 | | | no |
 | Self-hosted OFL fonts | 08 | | | yes (keep small; subset) |
 | Poster images | TMDB CDN | 0 on Pages | By design: hot-linked from `image.tmdb.org` | lazy, per visible card |
-| Full-catalogue explore (all 1,287,230 films, lazy-loaded; owner decision 2026-12-22) | 07 (P2) | to be sized by 07 (P2) | | lazy |
+| Full-catalogue explore (all 1,287,230 films, lazy-loaded; **films only, no TV**; owner decisions 2026-12-22) | 07 (P2) | to be sized by 07 (P2) | | lazy |
 | **Total published** | | | | |
 
 **Posters and the budget.** Poster bytes come from TMDB's CDN, not from Pages, so they count against neither the
@@ -147,7 +147,8 @@ the images: a page of 20 thumbnails at `w185` is perhaps 0.2-0.4 MB (Estimate, n
 visitor's data use, not ours, but 08 should load posters lazily (`loading="lazy"`) and use small sizes.
 
 **"Explore all films" changes this budget.** The owner decided on 2026-12-22 that the final product lets visitors
-explore every film in the snapshot, lazy-loaded, not only the 279,624-film pool. The 700 MB ceiling and the per-film
+explore every film in the snapshot, lazy-loaded, not only the 279,624-film pool. It is **films only**: the 239,025
+TV shows are not published (owner, 2026-12-22), so no TV row belongs in this budget. The 700 MB ceiling and the per-film
 shard plan above were sized for the pool. Metadata, cards and title search for ~1.29 M films may not fit beside the
 pool's neighbour lists and Story DNA. 07 sizes it in P2 (placeholder row above); 10 then re-checks the ceilings. If
 it does not fit, options are fewer fields for non-pool films, or a second Pages site, decided by the owner.
@@ -304,6 +305,32 @@ tag; 09's local acceptance tests pass.
    R1). Jobs: `build` (fetch, verify sha256, assemble, check, upload) -> `deploy` -> `measure`.
 8. Record the run URL, job durations and the `measure-<build_id>` artifact. 10 updates section 1 and the budget.
 
+### 12.4a Local preview (before any deploy)
+
+Do not use `python3 -m http.server` for the page. It listens with a backlog of 5 and speaks HTTP/1.0, and 09 saw
+`ERR_CONNECTION_RESET` on parallel term-shard fetches (P1S-09, bug B1). Use the stdlib preview server instead, on an
+assembled tree, never on `web/` directly:
+
+```
+bash infra/pages/assemble.sh web data/site/<build_id> /tmp/sf_site --noindex
+python3 infra/pages/check_site.py /tmp/sf_site --config config/site.toml --mode test
+python3 infra/pages/serve.py /tmp/sf_site          # http://127.0.0.1:8000/  (--port N, --quiet)
+```
+
+`serve.py`: `ThreadingHTTPServer`, listen backlog 1,024, HTTP/1.1 keep-alive, loopback only (refuses other bind
+addresses, because the tree holds TMDB-derived data), no directory listings. It serves files byte-for-byte: `.gz` as
+`application/gzip` and `.bin` as `application/octet-stream`, both **without** `Content-Encoding`, so the page's own
+`DecompressionStream` does the inflating. This is what we assume Pages does for `.gz` files (Unverified; 12.6 measures
+it). It sends `Cache-Control: no-cache` (Pages: max-age 600, Unverified) and does not compress, so its byte counts and
+caching are not Pages' and must not be reported as Pages measurements.
+
+Burst test (Measured, loopback on the dev Mac, Python 3.14.3; N parallel fresh connections each fetching one 2 KB
+`.json.gz`, repeated, after TIME_WAIT drained; one-off script, method and table in the P1S-10 addendum 2; the kept
+regression test is `infra/pages/test_serve.py` `test_parallel_burst_has_no_failures`, 640 requests at 64 parallel). In short: the stock
+server (backlog 5) failed most requests at 24 and 64 parallel; `serve.py` failed none. Real browsers open about 6
+connections per host over HTTP/1.1, so this is a stress test, not a browser measurement. 08 adds client retries
+separately; whether Pages over HTTP/2 shows resets at all is Unverified.
+
 ### 12.5 Pre-deploy checks (`infra/pages/check_site.py`, run in step 1 and again in CI)
 
 | Check | Rule |
@@ -315,6 +342,7 @@ tag; 09's local acceptance tests pass.
 | Licence flag | Test mode: `public` must be `false`. Public mode: `public: true` and `licence_review.accepted_by_owner` set, and no `-s<N>` sample build |
 | Sizes | Every file ≤ 25 MB; total ≤ 50 MB for the proof slice (`max_total_bytes_test`, Estimate) and ≤ 700 MB / 1 GB otherwise; file count reported, guard 10,000 |
 | Denied files | No `*.sqlite`, `*.parquet`, `*.npy`, `*.jsonl`, `*.csv`, tarballs, model weights, `.env*`, keys, `.DS_Store`, `._*`, symlinks; no images under `data/` |
+| Non-site files (since 2026-12-22, P1S-09 N-1) | No path under a `test/`, `tests/`, `__tests__/`, `node_modules/` or `coverage/` directory; no `*.test.*`, `*.spec.*`, `*.mjs`, `README*`, `*.md`, `CHANGELOG*`, `package*.json`, `*.map`; no dotfile or dot-directory at any depth (`config/site.toml [deny]`). `assemble.sh` copies `web/` by an include list of browser file types minus the same excludes, and prints every skipped file |
 | Noindex (test) | `index.html` has `<meta name="robots" content="noindex">` (08 to add); `robots.txt` is `Disallow: /` (written by `assemble.sh`; see 12.1 on why it is not enough) |
 
 | Poster path | Optional film key `p`; if present and not null, must fully match `^/[A-Za-z0-9_-]{1,64}\.(jpg|png)$` (`config/site.toml [validate]`) and be in `fields_published` |

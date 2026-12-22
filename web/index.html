@@ -16,9 +16,9 @@
   <h1>Story Forensics</h1>
   <p class="tagline">Find films whose TMDB overviews describe similar stories. Test build.</p>
   <p id="sample-banner" class="banner" role="note" hidden></p>
-  <nav role="tablist" aria-label="Investigation mode">
-    <button id="tab-film" role="tab" aria-selected="true" aria-controls="view-film">Films like this film</button>
-    <button id="tab-search" role="tab" aria-selected="false" aria-controls="view-search">Synopsis keyword search</button>
+  <nav aria-label="Investigation mode">
+    <a id="tab-film" class="mode" href="#/" aria-current="page">Films like this film</a>
+    <a id="tab-search" class="mode" href="#/search">Synopsis keyword search</a>
   </nav>
 </header>
 
@@ -26,7 +26,7 @@
   <p id="status" class="status" role="status" aria-live="polite" hidden></p>
   <noscript><p class="status status-error">This page needs JavaScript to search the data.</p></noscript>
 
-  <section id="view-film" role="tabpanel" aria-labelledby="tab-film">
+  <section id="view-film" aria-label="Films like this film">
     <label for="title-q">Film title</label>
     <input id="title-q" type="search" autocomplete="off" spellcheck="false" placeholder="Type a film title, e.g. Jaws" disabled>
     <p class="muted">Pick a film to see the films whose overviews are closest to it.</p>
@@ -34,7 +34,8 @@
     <article id="film-detail" aria-live="polite"></article>
   </section>
 
-  <section id="view-search" role="tabpanel" aria-labelledby="tab-search" hidden>
+  <section id="view-search" aria-labelledby="search-heading" hidden>
+    <h2 id="search-heading">Synopsis keyword search</h2>
     <form id="search-form">
       <label for="search-q">Describe a story in English</label>
       <textarea id="search-q" rows="4" placeholder="e.g. a great white shark terrorises a small beach town" disabled></textarea>

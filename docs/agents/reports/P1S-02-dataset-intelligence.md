@@ -306,3 +306,26 @@ SELECT count(*), sum(poster_path<>''), sum(length(trim(coalesce(overview,'')))>=
   full-catalogue counts above.
 - **Pending:** owner/00 choice of explorable set; 07 allow-list must add `poster_path`; 08 placeholder on 404.
 - **Blocked:** nothing.
+
+## P1S addendum 2: copied-overview tags (EVAL §1 rule 6)
+
+Owner decision relayed by 00: films only, explorable set E1. Task: tag copied-overview pairs per 01's rule 6.
+
+`select_sample.py` (which writes `pairs.csv`) gains `lnorm()` (= `norm()`, NFKC, casefold, `[^\w\s]` -> space,
+whitespace collapsed) and `overview_copy()`. It runs on the raw TMDB overviews of both members of all 179 pairs,
+including members outside the pool. New `pairs.csv` columns: `overview_copy` (`identical` / `near_identical` / empty)
+and `overview_ratio` (4 decimals; `1.0000` for identical; empty only if a member is missing from the snapshot, which
+happens for 0 pairs). `same_overview` is **kept** for compatibility; it always equals `overview_copy == identical`
+(checked). New checks in `check_sample.py`: the columns are recomputed from the source and must match, and the two
+known pairs must be tagged. This uses the same function, so it guards the file, not the formula. ALL PASS.
+**Measured.**
+
+| Result (179 pairs) | Count |
+|---|---|
+| identical | 1: X31 369865 -> 496635 (remake_candidate), both in sample |
+| near_identical (>= 0.90) | 1: 11239 -> 4380 Shall We Dance? (remake), ratio 0.9729, both in sample |
+| untagged | 177; highest ratios: 0.7146 (848451 -> 320262 Devdas, same_source), 0.5924, 0.5903 |
+
+These match 01's figures (1.000, 0.973, 0.715). Selection unchanged: same ids, order and `text_md5` as before. The
+build id changed again, to `2026-12-15-79ae37ac-s5000-dirty`, because the script hash changed. `corpus.parquet`
+sha256 is `5d532f564fb5e6e0...` and `pairs.csv` sha256 is `9e94a67bfb359e28...`.
