@@ -95,4 +95,4 @@ commit ... replaced on each release" in Decision 1.
   repo guidance still holds with the squash rule. Pushes from a CI runner (option b in `P2A-00` §7.2) remain a
   fallback if the proxy limit changes.
 - Verified locally only (89 checks, bare remote); first real push pending (`deployment.md` §12.11).
-- 00 re-check (2026-12-23): test_publish_branch 89/89; check_site+serve+synth 62 OK; scratch repo: incremental re-publish of the 50K synthetic site = 222 B pack, parent = previous tip. Status stays Proposed until the first real push (deployment.md §12.11) succeeds from this network.
+- 00 re-check (2026-12-23): test_publish_branch 89/89; check_site+serve+synth 62 OK; scratch repo: incremental re-publish of the 50K synthetic site = 222 B pack, parent = previous tip. First real push test on `pages-test` succeeded from this network (2026-12-23; see PROJECT_STATUS.md P2A): stones 19-21 s each, no retries, no Pages builds from the upload branch; no-op 248 B, 5 % change 20.4 MB / 10 s, rollback and roll forward < 300 B. Ready for owner acceptance.

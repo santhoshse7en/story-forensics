@@ -58,8 +58,12 @@ Last updated: 2026-12-22 by 00. Phase: **P2A 50K engineering proof done; gate re
 - Push fix prototype (10, 2026-12-23): `publish_branch.sh` incremental by default (parent = current tip), upload
   stones ≤ 60 MB to `<branch>-upload`, rollback as forward commit, `squash_branch.sh`; `synth_site.py --faithful`
   fixes F6 (reader checks 8/8). Measured pack: unchanged E1-shape re-publish 223 B, 5 % shards 20.4 MB (parentless
-  374.7 MB). 00 re-ran: publish 89/89, infra 62 OK, own scratch check 222 B. ADR 0005 Amendment 1 Proposed; first
-  real push (deployment.md §12.11) pending owner OK.
+  374.7 MB). 00 re-ran: publish 89/89, infra 62 OK, own scratch check 222 B. ADR 0005 Amendment 1 Proposed; real
+  push test done (owner-approved, 2026-12-23, Measured, synthetic only): full E1 shape on top of the 50K shape in
+  6 stone pushes of 19-21 s + release push 9 s + cleanup 1 s, 0 retries; live 70 s after the release push. Stone
+  pushes to `pages-test-upload` started no Pages build. Unchanged re-publish: 248 B, push 1 s (its build was
+  cancelled by the next push). 5 % shards changed: 20.4 MB pack, push 10 s, live 62 s after. Rollback: 263 B, push
+  1 s, live 75 s after; roll forward: 267 B, push 2 s, live 79 s after. Remote: pages-test 703327f, previous c684764.
 - Gate report: `P2A-00` "Gate report". Full export not started; waiting for the owner.
 - Poster URL loading: Unverified here (Zscaler blocks image.tmdb.org).
 
