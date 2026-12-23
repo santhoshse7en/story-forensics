@@ -219,7 +219,7 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
         html = index.read_text(encoding="utf-8", errors="replace").lower()
         if not re.search(r'<meta[^>]+name=["\']robots["\'][^>]+noindex', html):
             errors.append("test deploy: index.html lacks <meta name=\"robots\" content=\"noindex\">")
-    # --- CSP: img-src 'self' + https://image.tmdb.org only (posters hot-linked, owner 2026-12-22) ---------
+    # --- CSP: img-src 'self' + image.tmdb.org (primary) + wsrv.nl (fallback, owner 2026-12-23) + data: ---
     for page in sorted(site.glob("*.html")):
         e, w = check_csp(page.read_text(encoding="utf-8", errors="replace"), cfg["csp"], page.name,
                          required=page.name == "index.html")

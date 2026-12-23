@@ -303,3 +303,39 @@ at 50K with 08's engine; docs updated; ADR amendment text above.
   `eval` all lines at once would push stones and release together, which defeats the chunking.
 - `touch_shards.py` is a test/measurement helper; it never runs in a real release.
 - `check_synth_reader.mjs` imports `web/js/engine/*` unchanged; if 08 changes the Store API it must follow.
+
+## Addendum 2026-12-23: wsrv.nl poster fallback (owner decision)
+
+**Objective.** Posters stay on `image.tmdb.org`; `https://wsrv.nl` is a fallback used only after a TMDB image load
+fails. Allow it in the CSP check, document privacy and the licensing question. web/ not edited (08's).
+
+**Files inspected.** `config/site.toml`, `infra/pages/check_site.py`, `infra/pages/test_check_site.py`,
+`infra/pages/synth_site.py` (its CSP is `img-src 'self'`, no images; unchanged), `web/index.html` line 7 (read
+only), `deployment.md` §6/§9/§9a/§12 check table, `licensing.md` §3a/§8. Read-only precedent:
+`../cinematic-universe/README.md` 484-486, `../cinematic-universe/docs/architecture/SECURITY_CSP_ASSESSMENT.md` 19, 47.
+
+**Files modified.**
+- `config/site.toml [csp]`: `img_src_allowed = ["'self'", "https://image.tmdb.org", "https://wsrv.nl", "data:"]`;
+  `third_party_origins = { img-src = ["https://image.tmdb.org", "https://wsrv.nl"] }`. The checker logic was already
+  config-driven; only its comment changed in `check_site.py`.
+- `infra/pages/test_check_site.py`: 3 new tests: owner policy passes with no warnings; look-alikes fail
+  (`http://wsrv.nl`, bare `wsrv.nl`, `https://*.wsrv.nl`, `https://images.weserv.nl`, `https://wsrv.nl.evil.example`,
+  `https://evil.wsrv.nl`, `https://wsrv.nl:8443`); `wsrv.nl` in `connect-src`, `script-src` or `default-src` fails.
+- `deployment.md`: §6 poster row, §9 CSP bullet, §9a fallback privacy table and notice text, §12 check table row.
+- `licensing.md`: §3a amendment note and rule row; §8.1 row; §8.3 new item 9 (wsrv.nl vs TMDB image terms,
+  Unverified; precedent; reliability).
+
+**Tests (Measured, run after 08's stash/pop; edits re-confirmed present).**
+- `python3 -m unittest test_check_site`: Ran 45, OK. `test_serve`: Ran 6, OK. `test_synth_site`: Ran 14, OK.
+- `bash infra/pages/test_publish_branch.sh web data/site/2026-12-15-8150f71e-s5000 config/site.toml`: passed 89,
+  failed 0.
+- `check_csp` on `web/index.html` with line 7's `img-src` replaced by `'self' https://image.tmdb.org https://wsrv.nl
+  data:`: no errors, no warnings. The current line 7 (without wsrv.nl) also still passes.
+
+**Needed in web/ (08 / 00).** `web/index.html` line 7: change `img-src 'self' https://image.tmdb.org;` to
+`img-src 'self' https://image.tmdb.org https://wsrv.nl data:;`. Without it the browser blocks the fallback.
+The "hide posters" toggle, if built, must also stop wsrv.nl requests; the site notice should name both hosts.
+
+**Completed.** CSP check, tests, deployment.md privacy, licensing.md question.
+**Pending.** 08's CSP line change; 06 review of the notice wording.
+**Blocked.** TMDB image terms and wsrv.nl logging policy: Unverified (Zscaler).

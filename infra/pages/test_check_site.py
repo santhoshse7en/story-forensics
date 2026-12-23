@@ -428,6 +428,31 @@ class PosterAndCspTest(unittest.TestCase):
                 errors, _ = self.site(csp=GOOD_CSP.replace("https://image.tmdb.org", f"https://image.tmdb.org {src}"))
                 self.assertTrue(errors, src)
 
+    def test_csp_owner_policy_with_wsrv_fallback_passes(self):
+        # Owner decision 2026-12-23: exactly 'self' https://image.tmdb.org https://wsrv.nl data:
+        errors, stats = self.site(csp=GOOD_CSP.replace("https://image.tmdb.org",
+                                                       "https://image.tmdb.org https://wsrv.nl data:"))
+        self.assertEqual(errors, [])
+        self.assertEqual(stats["warnings"], [])
+
+    def test_csp_wsrv_lookalikes_fail(self):
+        for src in ["http://wsrv.nl", "wsrv.nl", "https://*.wsrv.nl", "https://images.weserv.nl",
+                    "https://wsrv.nl.evil.example", "https://evil.wsrv.nl", "https://wsrv.nl:8443"]:
+            with self.subTest(src=src):
+                shutil.rmtree(self.tmp)
+                self.tmp.mkdir()
+                errors, _ = self.site(csp=GOOD_CSP.replace("https://image.tmdb.org",
+                                                           f"https://image.tmdb.org https://wsrv.nl {src}"))
+                self.assertTrue(errors, src)
+
+    def test_csp_wsrv_outside_img_src_fails(self):
+        for d in ["connect-src 'self'", "script-src 'self'", "default-src 'self'"]:
+            with self.subTest(d=d):
+                shutil.rmtree(self.tmp)
+                self.tmp.mkdir()
+                errors, _ = self.site(csp=GOOD_CSP.replace(d, d + " https://wsrv.nl"))
+                self.assertTrue(any("allows third-party origin 'https://wsrv.nl'" in e for e in errors), errors)
+
     def test_csp_tmdb_outside_img_src_fails(self):
         errors, _ = self.site(csp=GOOD_CSP.replace("connect-src 'self'", "connect-src 'self' https://image.tmdb.org"))
         self.assertTrue(any("connect-src allows third-party origin" in e for e in errors))

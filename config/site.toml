@@ -33,12 +33,13 @@ film_p_pattern = '^/[A-Za-z0-9_-]{1,64}\.(jpg|png)$'
 
 # Page CSP (meta tag in index.html; Pages cannot set headers). licensing.md section 3a, deployment.md section 9.
 [csp]
-# img-src must contain 'self' and may contain only these sources. image.tmdb.org is the one third-party origin
-# allowed anywhere in the CSP (third_party_origins, per directive). data: is tolerated in img-src for inline icons
-# (no network request, no third party). "*", "http:", "https:" and wildcard hosts fail in every directive.
+# img-src must contain 'self' and may contain only these sources. image.tmdb.org (primary poster host) and wsrv.nl
+# (fallback image cache, used only after a TMDB image load fails; owner 2026-12-23) are the only third-party origins
+# allowed anywhere in the CSP (third_party_origins, per directive), and only in img-src. data: is tolerated in img-src
+# for inline icons (no network request, no third party). "*", "http:", "https:" and wildcard hosts fail everywhere.
 img_src_required = ["'self'"]
-img_src_allowed = ["'self'", "https://image.tmdb.org", "data:"]
-third_party_origins = { img-src = ["https://image.tmdb.org"] }
+img_src_allowed = ["'self'", "https://image.tmdb.org", "https://wsrv.nl", "data:"]
+third_party_origins = { img-src = ["https://image.tmdb.org", "https://wsrv.nl"] }
 
 # Keys never allowed anywhere in published JSON (licensing.md section 3; backend.md E2-E3).
 [deny]

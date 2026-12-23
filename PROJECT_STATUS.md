@@ -64,6 +64,12 @@ Last updated: 2026-12-22 by 00. Phase: **P2A 50K engineering proof done; gate re
   pushes to `pages-test-upload` started no Pages build. Unchanged re-publish: 248 B, push 1 s (its build was
   cancelled by the next push). 5 % shards changed: 20.4 MB pack, push 10 s, live 62 s after. Rollback: 263 B, push
   1 s, live 75 s after; roll forward: 267 B, push 2 s, live 79 s after. Remote: pages-test 703327f, previous c684764.
+- wsrv.nl poster fallback (owner, 2026-12-23; ADR 0004 Amendment 1): TMDB first, wsrv.nl after a failed load
+  (session-sticky), title card if both fail. 08 web/ (web 1036 passed), 10 CSP allow-list + checker (45 tests),
+  privacy (deployment.md §9a) and licensing §8.3 item 9. 00 set index.html `img-src 'self' https://image.tmdb.org
+  https://wsrv.nl` (no `data:`; 08's test rejects it and the site uses none). 00 saw **real posters for the first
+  time** in the built-in browser via wsrv.nl (compare 10775/1422). The first fallback waited 6-14 s for the TMDB
+  load to fail on this network (Zscaler), so the first poster is slow here. New notice strings need 06 review.
 - Gate report: `P2A-00` "Gate report". Full export not started; waiting for the owner.
 - Poster URL loading: Unverified here (Zscaler blocks image.tmdb.org).
 

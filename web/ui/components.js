@@ -2,8 +2,8 @@
 
 import { h, icon } from "./dom.js";
 import { C } from "./copy.js";
-import { posterUrl, langName, yearText } from "./data.js";
-import { foundByLabels } from "../js/util.js";
+import { posterPathFor, langName, yearText } from "./data.js";
+import { foundByLabels, posterSource } from "../js/util.js";
 import { S } from "../js/strings.js";
 
 // Poster with a typographic title card underneath; the image fades in only when it has loaded.
@@ -14,11 +14,18 @@ export function poster({ id, t, y, p }, size = "md", imgSize) {
     h("span", { class: "title-card-y" }, y ? String(y) : ""));
   const box = h("div", { class: `poster poster-${size}` }, card);
   const want = imgSize || ({ xs: "w92", sm: "w185", md: "w342", lg: "w500" }[size] || "w342");
-  const show = () => posterUrl(id, want, p).then((url) => {
+  const show = () => posterPathFor(id, p).then((path) => {
+    const src = posterSource();
+    const url = path && src.src(path, want);
     if (!url) return;
     const img = h("img", { src: url, alt: `Poster for ${t || "this film"}`, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: 342, height: 513 });
     img.addEventListener("load", () => { img.classList.add("ready"); box.classList.add("has-img"); });
-    img.addEventListener("error", () => img.remove());
+    // TMDB failed: retry once through wsrv.nl (and switch the session to it); wsrv.nl failed too: keep the title card.
+    img.addEventListener("error", () => {
+      const next = src.next(path, want, img.getAttribute("src"));
+      if (next) img.setAttribute("src", next);
+      else img.remove();
+    });
     box.prepend(img);
   });
   // Without a known path the poster needs the film's record (one films shard, ~100 KB): fetch it only once the

@@ -74,7 +74,7 @@ export const S = {
   rank: "Rank",
 
   footerAttribution: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-  posterNotice: "Posters load from TMDB's image server, which sees your IP address.",
+  posterNotice: "Posters load from TMDB's image server, or from the wsrv.nl image cache if TMDB fails; either sees your IP address.",
   posterAlt: (title, year) => `Poster for ${title} (${year})`,
   posterNone: "No poster",
   posterNoneLabel: (title, year) => `No poster available for ${title} (${year})`,

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org https://wsrv.nl; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#141517">
@@ -43,7 +43,7 @@
     <div><h2>Data</h2>
       <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       <p id="foot-snapshot">Data: TMDB snapshot (loading).</p>
-      <p>Posters load from TMDB's image server, which sees your IP address. Posters remain © their rights holders.</p></div>
+      <p>Posters load from TMDB's image server, or from the wsrv.nl image cache if TMDB fails; either sees your IP address. Posters remain © their rights holders.</p></div>
     <p class="billing-agate" id="foot-agate"></p>
   </div>
 </footer>

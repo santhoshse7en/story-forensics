@@ -37,7 +37,7 @@ export default function read({ path }) {
         p(C.footFonts, " The fonts are served from this site; no font service is contacted.")],
       ["privacy", "Privacy",
         p("There are no accounts, cookies, analytics or trackers. Your text is kept in the page address after the # sign, which browsers do not send to servers. Saved investigations are stored in your browser only, and you can clear them at any time."),
-        p("Posters are loaded from TMDB's image servers, which therefore see your IP address when a poster loads.")],
+        p("Posters are loaded from TMDB's image servers, which therefore see your IP address when a poster loads. If a poster fails to load from TMDB, it and later posters in the same visit load through the wsrv.nl image cache instead, which then sees your IP address and the poster address.")],
     ]) };
   }
   return { title: C.nav.method, el: article("Methodology", "How Story Forensics finds similar stories, what counts as evidence, and where the data stops.", [

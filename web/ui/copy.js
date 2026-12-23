@@ -161,7 +161,7 @@ export const C = {
   footAttribution: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
   footSnapshot: (date, build) => `Data: TMDB snapshot ${date}. Build ${build}.`,
   footFonts: "Type: Bodoni Moda, Schibsted Grotesk and Courier Prime, under the SIL Open Font License.",
-  footPosters: "Posters load from TMDB's image server, which sees your IP address. Posters remain © their rights holders.",
+  footPosters: "Posters load from TMDB's image server, or from the wsrv.nl image cache if TMDB fails; either sees your IP address. Posters remain © their rights holders.",
 };
 
 // The seven classification labels (AGENTS.md), with plain meanings for the Methodology page.

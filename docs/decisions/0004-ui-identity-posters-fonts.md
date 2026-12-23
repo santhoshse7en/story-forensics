@@ -40,3 +40,14 @@ only (frontend.md §5), and no third-party requests (deployment.md).
 
 - 06 reviews every string in `web/ui/copy.js`.
 - 09 adds the UI tests (`web/ui/test/ui.test.mjs`) to the suite and measures shell size.
+
+## Amendment 1 (2026-12-23, owner decision, recorded by 00): wsrv.nl poster fallback
+Changes decision 2. `image.tmdb.org` stays the primary poster source. When a TMDB image fails to load, the page
+retries the same image through `https://wsrv.nl/?url=image.tmdb.org/t/p/<size><path>` (URL-encoded), a free
+open-source image cache, and uses wsrv.nl for the rest of the session. If both fail, the title card stays.
+- Why (owner): some networks block `image.tmdb.org` (Zscaler here returns 403); the owner's other project uses the
+  same fallback (precedent). Static site, free services only; no self-hosted posters or proxy.
+- CSP `img-src 'self' https://image.tmdb.org https://wsrv.nl data:`; `check_site.py` allows no other image host.
+- Privacy: on fallback, wsrv.nl also receives the visitor's IP, user agent and the poster URLs; no referrer.
+- Open: TMDB image terms vs a third-party cache (Unverified; `licensing.md`); wsrv.nl has no SLA.
+- Implementation: 08 (`web/`), 10 (CSP, checker, privacy and licensing notes).

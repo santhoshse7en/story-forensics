@@ -128,12 +128,58 @@ async function gzip(u8) {
     ok(posterUrl(b) === null && posterSrcset(b) === null && posterPath(b) === null, `poster rejects ${JSON.stringify(b)}`);
   }
   for (const [f, src] of Object.entries(uiFiles)) ok(!/image\.tmdb\.org|\/t\/p\//.test(src), `web/ui/${f} builds no image URL itself (only util.js does)`);
-  ok(/import \{ posterUrl as tmdbPosterUrl \} from "\.\.\/js\/util\.js";/.test(uiFiles["data.js"]) && /return tmdbPosterUrl\(p, size\);/.test(uiFiles["data.js"]),
-    "data.js posterUrl delegates to util.js posterUrl");
+  ok(/import \{ posterPath \} from "\.\.\/js\/util\.js";/.test(uiFiles["data.js"]) && /return posterPath\(p\);/.test(uiFiles["data.js"]),
+    "data.js posterPathFor validates with util.js posterPath");
+  for (const [f, src] of Object.entries(uiFiles)) ok(!/wsrv\.nl\/|url=image/.test(src), `web/ui/${f} builds no wsrv.nl URL itself (only util.js does)`);
+  ok(/import \{ foundByLabels, posterSource \} from "\.\.\/js\/util\.js";/.test(uiFiles["components.js"]) &&
+    /const next = src\.next\(path, want, img\.getAttribute\("src"\)\);\s*if \(next\) img\.setAttribute\("src", next\);\s*else img\.remove\(\);/.test(uiFiles["components.js"]),
+    "components.js poster(): error retries via posterSource().next, else removes the img (title card stays)");
   const imgs = uiAll.match(/h\("img", \{.*$/gm) || [];
   ok(imgs.length >= 1 && imgs.every((a) => /loading: "lazy"/.test(a) && /referrerpolicy: "no-referrer"/.test(a)),
     "every img the views create is lazy and no-referrer", `${imgs.length} img calls`);
   ok(!/createElement\("img"\)|new Image\(|innerHTML|insertAdjacentHTML|outerHTML/.test(uiCode), "no img or HTML built outside h()");
+}
+
+// ---------- 3c2. wsrv.nl poster fallback (owner decision 2026-12-23): TMDB first, wsrv.nl after a TMDB failure ----------
+{
+  const { posterUrl, posterFallbackUrl, createPosterSource, posterSource, POSTER_FALLBACK_BASE } = await import("../js/util.js");
+  const P = "/gix9thDBXfjJ8M7rYbihqbQGBcP.jpg";
+  const tm = "https://image.tmdb.org/t/p/w342" + P;
+  const fb = "https://wsrv.nl/?url=image.tmdb.org%2Ft%2Fp%2Fw342%2Fgix9thDBXfjJ8M7rYbihqbQGBcP.jpg";
+  ok(POSTER_FALLBACK_BASE === "https://wsrv.nl/?url=", "fallback base");
+  ok(posterFallbackUrl(P, "w342") === fb, "fallback url: no scheme in url=, slashes encoded", posterFallbackUrl(P, "w342"));
+  ok(posterFallbackUrl(P) === fb, "fallback url default w342");
+  ok(posterFallbackUrl("/a_b-C9.png", "w92") === "https://wsrv.nl/?url=image.tmdb.org%2Ft%2Fp%2Fw92%2Fa_b-C9.png", "fallback url png w92");
+  ok(decodeURIComponent(fb.slice(POSTER_FALLBACK_BASE.length)) === tm.replace("https://", ""), "fallback decodes to the TMDB url without scheme");
+  ok(posterFallbackUrl(P, "original") === null, "fallback rejects unknown size");
+  for (const b of [undefined, null, "", 42, "abc.jpg", "/abc.gif", "//evil.example/a.jpg", "/../a.jpg", "/a/b.jpg", "/a.jpg?x=1",
+    "/a.jpg&url=evil.example", "/a.jpg#f", "/a b.jpg", "/a%2F.jpg", "https://image.tmdb.org/t/p/w342/a.jpg", "javascript:alert(1)//.jpg"]) {
+    ok(posterFallbackUrl(b) === null, `fallback rejects ${JSON.stringify(b)}`);
+  }
+  // A fake sessionStorage.
+  const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; };
+  {
+    const st = mem(), s1 = createPosterSource(st);
+    ok(s1.viaFallback === false && s1.src(P, "w342") === tm, "source: TMDB first");
+    ok(s1.next(P, "w342", tm) === fb, "source: TMDB error -> same image via wsrv.nl");
+    ok(s1.viaFallback === true && st.getItem("sf-poster-fallback") === "1", "source: first failure sets the session flag");
+    ok(s1.src("/other.jpg", "w185") === posterFallbackUrl("/other.jpg", "w185"), "source: later posters go straight to wsrv.nl");
+    ok(s1.next(P, "w342", fb) === null, "source: wsrv.nl error -> nothing left (img removed, title card stays)");
+    ok(s1.next("/other.jpg", "w185", posterFallbackUrl("/other.jpg", "w185")) === null, "source: straight-to-wsrv poster that fails -> nothing left");
+    ok(s1.next(P, "w342", "https://elsewhere.example/x.jpg") === null, "source: unknown failed url -> no retry");
+    ok(s1.src("/a.jpg?x", "w342") === null && s1.next("/a.jpg?x", "w342", tm) === null, "source: invalid path never builds a url");
+    const s2 = createPosterSource(st);
+    ok(s2.viaFallback === true && s2.src(P, "w342") === fb, "source: flag read back from sessionStorage (same tab, reload)");
+  }
+  {
+    const throwing = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
+    const s3 = createPosterSource(throwing);
+    ok(s3.src(P) === tm && s3.next(P, "w342", tm) === fb && s3.src(P) === fb, "source: works in memory when storage throws");
+    const s4 = createPosterSource(null);
+    ok(s4.src(P) === tm && s4.next(P, "w342", tm) === fb && s4.viaFallback, "source: works with no storage");
+  }
+  ok(posterSource() === posterSource() && posterSource().src(P) === tm, "posterSource() is one session-wide instance, TMDB first");
+  ok(posterUrl(P) === tm, "primary url unchanged");
 }
 
 // ---------- 3d. B1: retry transient network errors, never HTTP statuses; share in-flight requests (net.js) ----------
@@ -260,7 +306,7 @@ async function gzip(u8) {
   for (const t of [S.howLexical, S.howDense, S.howFusedOnly, S.howReverse]) ok(legendTerms.includes(t), `legend explains "${t}"`);
   ok(!Object.values(S).some((v) => typeof v === "string" && /not recorded/.test(v)), "no \"not recorded\" Found-by wording in strings.js");
   const comp = uiFiles["components.js"];
-  ok(/import \{ foundByLabels \} from "\.\.\/js\/util\.js";/.test(comp) && /const labels = foundByLabels\(how\);/.test(comp),
+  ok(/import \{ foundByLabels(, posterSource)? \} from "\.\.\/js\/util\.js";/.test(comp) && /const labels = foundByLabels\(how\);/.test(comp),
     "UI Found-by chips come from util.js foundByLabels (keeps \"combined ranking only\")");
   ok(/S\.howLegend\.map\(/.test(comp) && /howLegend\(\)/.test(uiFiles["views/film.js"]), "film page shows the Found-by legend");
   ok(/"Found by"/.test(uiFiles["views/film.js"]) && /howChips\(n\.how\)/.test(uiFiles["views/film.js"]), "neighbour rows carry Found by chips");
@@ -347,9 +393,11 @@ const html = await readFile(path.join(repo, "web/index.html"), "utf8");
 {
   const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || "";
   const dir = Object.fromEntries(csp.split(";").map((d) => d.trim().split(/\s+/)).filter((d) => d[0]).map((d) => [d[0], d.slice(1).join(" ")]));
-  ok(dir["img-src"] === "'self' https://image.tmdb.org", "CSP img-src is exactly 'self' https://image.tmdb.org", dir["img-src"]);
+  // 10 owns the CSP; it is adding https://wsrv.nl for the poster fallback (2026-12-23). Either form passes here.
+  ok(["'self' https://image.tmdb.org", "'self' https://image.tmdb.org https://wsrv.nl"].includes(dir["img-src"]),
+    "CSP img-src is 'self' https://image.tmdb.org [https://wsrv.nl]", dir["img-src"]);
   for (const k of ["default-src", "script-src", "worker-src", "connect-src", "style-src"]) ok(dir[k] === "'self'", `CSP ${k} 'self'`);
-  ok(/Posters load from TMDB's image server, which sees your IP address\./.test(html), "poster IP notice in footer");
+  ok(/Posters load from TMDB's image server, or from the wsrv\.nl image cache if TMDB fails; either sees your IP address\./.test(html), "poster IP notice (TMDB and wsrv.nl) in footer");
   ok(/not endorsed or certified by TMDB/.test(html), "TMDB attribution in footer");
   ok(!/href="data:/.test(html), "no data: URLs (img-src no longer allows data:)");
 }

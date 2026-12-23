@@ -106,3 +106,43 @@ Schema 1 regression (s5000 clean build `8150f71e`, same script, port 8743): Jaws
 
 07 (schema 2 contract, golden file), 10 (`supported_schema = [1, 2]` and `[fields] titles` in `config/site.toml`),
 00 (decision B), 06 (wording).
+
+## wsrv.nl fallback (2026-12-23)
+
+**Objective.** Owner decision 2026-12-23: posters stay on image.tmdb.org; wsrv.nl is a fallback used only after a TMDB
+load fails, as in the owner's cinematic-universe site.
+
+**Files inspected (read-only).** `../cinematic-universe/site/assets/js/data.js` (`posterURL`, `posterProxyURL`,
+`posterFallbackAttr`), `../cinematic-universe/site/assets/js/main.js` (`_bindPosters` error handler); `web/js/util.js`,
+`web/ui/components.js`, `web/ui/data.js`, `web/test/run.mjs`, `web/ui/test/ui.test.mjs`.
+
+**Findings.** The precedent builds `https://wsrv.nl/?url=` + `encodeURIComponent("image.tmdb.org/t/p/<size><path>")`,
+with no scheme inside `url=`, and keeps a session flag (`sessionStorage`) after the first failure. Copied that form.
+
+**Files modified.** `web/js/util.js` (`POSTER_FALLBACK_BASE`, `posterFallbackUrl`, `createPosterSource`,
+`posterSource`); `web/ui/data.js` (`posterUrl` replaced by `posterPathFor`, returns the validated path);
+`web/ui/components.js` (`poster()`: TMDB first, on error one retry via wsrv.nl, then remove the img and keep the title
+card); privacy notice text in `web/index.html`, `web/ui/copy.js`, `web/js/strings.js`, `web/ui/views/read.js` (now
+names wsrv.nl, which sees the IP when used); `web/test/run.mjs`; `docs/architecture/frontend.md` §4.5.
+
+**Example (Measured by the test).** `/gix9thDBXfjJ8M7rYbihqbQGBcP.jpg` at w342 ->
+`https://wsrv.nl/?url=image.tmdb.org%2Ft%2Fp%2Fw342%2Fgix9thDBXfjJ8M7rYbihqbQGBcP.jpg`.
+
+**Tests.** New block 3c2 in `web/test/run.mjs`: URL form and encoding, decode round-trip, 17 invalid paths/sizes
+rejected, TMDB first, switch on first TMDB error, session flag set and read back, later posters straight to wsrv.nl,
+double failure returns nothing (img removed), unknown failed URL not retried, storage that throws or is missing,
+one shared instance; source checks that `poster()` uses `posterSource().next` and only util.js builds the URL. The CSP
+test now accepts `img-src` with or without `https://wsrv.nl` (10 owns the change). The footer notice test checks
+the new text.
+- `node web/test/run.mjs`: 1036 passed, 0 failed (was 986 before this change).
+- `node --test web/ui/test/ui.test.mjs`: 14 pass, 0 fail.
+
+**Outstanding.** No DOM test of `poster()` itself (Node has no DOM here); behaviour is covered by the pure
+`createPosterSource` tests plus source checks. Not checked in a browser: until 10 adds `https://wsrv.nl` to
+`img-src`, the fallback is blocked by CSP and the title card shows. Zscaler blocks image.tmdb.org on this network, so
+a browser check here would exercise the fallback path; whether wsrv.nl is reachable here is Unverified.
+
+- **Completed:** fallback URL builder, session switch, component wiring, notices, tests, frontend.md §4.5.
+- **Pending:** browser check after 10's CSP change; 06 review of the three notice strings; 10 to add wsrv.nl to
+  `licensing.md` / `deployment.md` privacy notes.
+- **Blocked:** none.

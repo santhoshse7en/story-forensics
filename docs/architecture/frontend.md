@@ -398,6 +398,28 @@ whether anonymous CORS fetches succeed. Results go into this file as Measured or
 - "How it works" page: what each mode does, the data limits (premise-level synopses, endings rarely present,
   English-only keyword search, 22% of films comparable at most, 04 §5), and the privacy notes.
 
+### 4.5 Poster sources: TMDB first, wsrv.nl fallback (owner decision 2026-12-23; Implemented in `web/`, not committed)
+
+- Primary: `https://image.tmdb.org/t/p/<size><path>` (`util.js posterUrl`). Fallback only after a TMDB load fails:
+  `https://wsrv.nl/?url=` + `encodeURIComponent("image.tmdb.org/t/p/<size><path>")`, no scheme inside `url=`
+  (`util.js posterFallbackUrl`; same form as the owner's cinematic-universe site, `data.js posterProxyURL`).
+  Example: `/gix9thDBXfjJ8M7rYbihqbQGBcP.jpg` at w342 gives
+  `https://wsrv.nl/?url=image.tmdb.org%2Ft%2Fp%2Fw342%2Fgix9thDBXfjJ8M7rYbihqbQGBcP.jpg`.
+- Both URLs are built only from a path that passes `POSTER_PATH_RE` and a size in `POSTER_SIZES`; anything else
+  gives no image.
+- `util.js posterSource()` is one session-wide state. The first failed TMDB load retries that image via wsrv.nl and
+  sets a flag (memory, and `sessionStorage["sf-poster-fallback"] = "1"` when storage works), so later posters go
+  straight to wsrv.nl with no failed TMDB request each. If the wsrv.nl copy fails too, the `<img>` is removed and the
+  title card stays. The flag lasts for the tab session; it is never cleared mid-session (TMDB is not retried).
+- `components.js poster()` is the only place posters are rendered; it keeps `loading="lazy"`,
+  `referrerpolicy="no-referrer"`, `decoding="async"` and the 2:3 box. `posterSrcset` is unused by the UI and still
+  TMDB-only.
+- Needs `https://wsrv.nl` in CSP `img-src` (10, in parallel); until then the fallback request is blocked by CSP and
+  the title card shows, as before.
+- Privacy: wsrv.nl sees the visitor's IP and the poster path when the fallback is used. The footer, `strings.js`
+  `posterNotice` and the "How it works" privacy note now say so (06 to review the wording; 10 for `deployment.md`
+  and `licensing.md`).
+
 ## 5. Asset budget, frontend share
 
 | Item | Size | Label | Loaded |

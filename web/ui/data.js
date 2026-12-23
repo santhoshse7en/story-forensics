@@ -2,7 +2,7 @@
 // engine does not expose: the title cards list (for Explore) and the UI preview sidecar (posters, pilot Story DNA).
 
 import { Store } from "../js/engine/store.js";
-import { posterUrl as tmdbPosterUrl } from "../js/util.js";
+import { posterPath } from "../js/util.js";
 
 let worker = null;
 let seq = 0;
@@ -196,14 +196,15 @@ export function sidecar() {
   return sidecarP;
 }
 
-// Posters are hot-linked from TMDB, never rehosted (ADR 0004). The path is the export's optional films key `p`
-// (backend.md, films format 2). URL building and path validation are the engine's (web/js/util.js).
-export async function posterUrl(id, size = "w342", known) {
+// Posters are hot-linked from TMDB, never rehosted (ADR 0004); wsrv.nl is a fallback after a TMDB failure. The path
+// is the export's optional films key `p` (backend.md, films format 2). Path validation and URL building are the
+// engine's (web/js/util.js posterPath / posterSource). Returns the validated path or null.
+export async function posterPathFor(id, known) {
   let p = known;
   if (p === undefined) {
     try { const r = await filmRecord(id); p = r ? r.p : undefined; } catch { p = undefined; }
   }
-  return tmdbPosterUrl(p, size);
+  return posterPath(p);
 }
 
 export async function storyDna(id) {
