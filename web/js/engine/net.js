@@ -6,7 +6,8 @@
 //   the caller's 404 path (refetch the manifest once) stays in charge. Decode/format errors happen after the fetch,
 //   so they are never retried either.
 // - AbortError is not retried.
-// - Two calls for the same path while the first is in flight share one request.
+// - Two calls for the same path while the first is in flight share one request. The first call's opts are the ones used.
+// - opts.signal (AbortSignal): on abort the path is free again at once, so a later call starts a new request.
 
 export const RETRY_DELAYS_MS = [100, 300];
 
@@ -38,6 +39,7 @@ export function resilientFetcher(fetchBytes, { delays = RETRY_DELAYS_MS, sleep =
     inflight.set(key, p);
     const clear = () => { if (inflight.get(key) === p) inflight.delete(key); };
     p.then(clear, clear);
+    if (opts.signal) opts.signal.addEventListener("abort", clear, { once: true });
     return p;
   };
 }

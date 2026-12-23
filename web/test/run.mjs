@@ -176,6 +176,78 @@ async function gzip(u8) {
   }
 }
 
+// ---------- 3a3. film page: the neighbours shard is requested when the films shard's answer begins ----------
+{
+  const { filmPage } = await import("../js/engine/pages.js");
+  const NB = "nb/0.h.bin.gz", FILMS = "films/0.h.json.gz";
+  // Films 1, 2 (pool) and 3 (outside). Films 1 and 2 have the list [2] / [1].
+  const nbShard = new Uint8Array([...header(1, 1, 1, 2, 0), ...u32(1), ...u32(32), ...u32(2), ...u32(39), 1, ...u32(2), 200, 1, 1, ...u32(1), 200, 1]);
+  const ix = (o) => ({ format_version: 1, shards: 1, hashes: ["h"], ...o });
+  const J = { "manifest.json": { schema_version: 2, build_id: "e", kinds: { films: { format_version: 3, index: "films/i.json" }, neighbours: { format_version: 1, index: "nb/i.json" }, bm25: { format_version: 2 }, titles: { format_version: 1 }, labels: { format_version: 1, index: "lb/i.json" }, poollabels: { format_version: 1, index: "pl/i.json" } } },
+    "films/i.json": ix({ format_version: 3, shards: 2, hashes: ["h", "h"], pool_tiers: ["dense"] }), "nb/i.json": ix(), "pl/i.json": ix(), "pl/0.h.json.gz": { id: [1, 2], t: ["One", "Two"], y: [2001, 2002], l: ["en", "en"] },
+    [FILMS]: [{ id: 2, t: "Two", tr: "dense" }], "films/1.h.json.gz": [{ id: 1, t: "One", tr: "dense" }, { id: 3, t: "Three", tr: "none" }] };
+  // nb(n, signal): behaviour of the n-th neighbours request; undefined = a normal answer. body: waits before a films body.
+  const mk = async ({ nb = () => {}, body = () => {}, headers = true } = {}) => {
+    const log = [], aborted = [];
+    const store = new Store(async (rel, { onHeaders, signal } = {}) => {
+      log.push(rel);
+      if (rel.startsWith("films/") && rel !== "films/i.json") { if (headers && onHeaders) onHeaders(); await tick(); log.push(`body ${rel}`); await body(rel); }
+      if (rel === NB) {
+        if (signal) signal.addEventListener("abort", () => aborted.push(rel));
+        const r = await nb(log.filter((x) => x === NB).length, signal);
+        if (r) return r;
+        return { status: 200, bytes: nbShard };
+      }
+      return { status: 200, bytes: new TextEncoder().encode(JSON.stringify(J[rel])) };
+    }, { sleep: async () => {} });
+    await store.loadManifest();
+    return { store, log, aborted, n: () => log.filter((x) => x === NB).length };
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+  const untilAbort = (signal) => new Promise((_, no) => { if (signal) signal.addEventListener("abort", () => no(new DOMException("stopped", "AbortError"))); });
+  const isGood = (r) => r && r.pool === true && r.neighbours.length === 1 && typeof r.neighbours[0].t === "string";
+  const unhandled = []; const onU = (e) => unhandled.push(e); process.on("unhandledRejection", onU);
+  {
+    const { store, log, n } = await mk();
+    const r = await filmPage(store, 1);
+    ok(isGood(r) && n() === 1 && log.indexOf(NB) > log.indexOf("films/1.h.json.gz") && log.indexOf(NB) < log.indexOf("body films/1.h.json.gz"), "pool page: neighbours requested once, after the films answer begins and before its body is in", log.join());
+  }
+  {
+    const { store, n } = await mk({ headers: false });
+    ok(isGood(await filmPage(store, 1)) && n() === 1, "a fetcher without onHeaders: neighbours read after the record, as before");
+  }
+  for (const [name, nb] of [["never answers", (_n, s) => untilAbort(s)], ["network error", () => { throw new TypeError("reset"); }], ["HTTP 404", () => ({ status: 404, bytes: null })], ["bad bytes", () => ({ status: 200, bytes: new Uint8Array([1, 2]) })]]) {
+    const { store, log } = await mk({ nb });
+    const r = await Promise.race([filmPage(store, 3), new Promise((ok2) => setTimeout(() => ok2(null), 500))]);
+    await tick();
+    ok(r && r.pool === false && r.film.t === "Three" && r.neighbours === null && log.filter((x) => x === "manifest.json").length === 1, `page outside the pool, early neighbours request ${name}: page complete, no manifest refetch`);
+  }
+  {
+    const { store, aborted, n } = await mk({ nb: (_n, s) => untilAbort(s) });
+    await filmPage(store, 3); await tick();
+    ok(aborted.length === 1 && n() === 1 && store.early.size === 0 && !store.files.has(NB), "page outside the pool: the early request is stopped, nothing is left behind");
+  }
+  {
+    // Early request fails (3 attempts) while the films body is still loading: the page then asks again.
+    const { store, n } = await mk({ nb: (k) => { if (k <= 3) throw new TypeError("reset"); }, body: () => new Promise((r) => setTimeout(r, 30)) });
+    ok(isGood(await filmPage(store, 1)) && n() === 4, "pool page: a failed early request is dropped and the shard is read again", `${n()}`);
+  }
+  {
+    const { store, log } = await mk({ nb: () => ({ status: 404, bytes: null }) });
+    const e = await filmPage(store, 1).catch((x) => x);
+    ok(e && e.status === 404 && log.filter((x) => x === "manifest.json").length === 2, "pool page: a neighbours 404 still refetches the manifest once, then fails the page");
+  }
+  for (const [name, order] of [["pool film asks first", [2, 3]], ["film outside the pool is known first", [3, 2]]]) {
+    // Compare page: films 2 (pool) and 3 (outside) share one neighbours shard; the first record known differs.
+    const slow = order[0] === 2 ? "films/1.h.json.gz" : FILMS;
+    const { store } = await mk({ nb: (_n, s) => Promise.race([untilAbort(s), new Promise((r) => setTimeout(r, 60))]), body: (rel) => (rel === slow ? new Promise((r) => setTimeout(r, 25)) : null) });
+    const [a, b] = await Promise.all(order.map((id) => filmPage(store, id))).then((r) => (order[0] === 2 ? r : r.reverse())).catch((e) => [e, e]);
+    ok(isGood(a) && b.pool === false, `two pages sharing one neighbours shard, ${name}: stopping one request does not break the other`, String(a && a.message));
+  }
+  await tick(); process.off("unhandledRejection", onU);
+  ok(unhandled.length === 0, "early neighbours: no unhandled rejection", String(unhandled[0]));
+}
+
 // ---------- 3b. render-list compaction (bug: a null in renderFilm output showed as the text "null") ----------
 {
   const { compact } = await import("../js/util.js");

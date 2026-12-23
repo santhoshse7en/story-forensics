@@ -126,3 +126,16 @@ Details: `P2B_UI_WORDING_REVIEW.md` §8. Inspected: 08's addendum, `copy.js`, `v
 - Tests: none run by 06; 08 reports web 1236 and UI 21 passed. Files modified: §8 of the review and this report.
 
 Completed: re-check. Pending: R1-R3 (08). Blocked: none. Unverified: browser rendering; R1 not reproduced.
+
+## Addendum 3: re-check of R1, R2 and the early neighbours request (2026-12-23)
+
+Details: `P2B_UI_WORDING_REVIEW.md` §9. Inspected: `git diff 29f7fe5 -- web`, `views/investigate.js`,
+`ui/test/views.mjs`, `engine/{pages,store,net}.js`, `ui/data.js`, 08's addendum 2.
+
+- **Pass:** R1, R2. No failure or cancellation of the early neighbours request leads to a false statement (from code).
+- **Must-fix: none. Nothing blocks a commit.**
+- **New:** R4 (minor should-fix): a word typed during a search is plain but sits under "What the engine read"; add a
+  "Not in this search" line. R3 stays open and optional.
+- Tests: none run by 06. Files modified: §9 of the review and this report.
+
+Completed: re-check. Pending: R4 (08), R3 optional. Blocked: none. Unverified: browser rendering.

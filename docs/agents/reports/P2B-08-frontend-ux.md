@@ -219,3 +219,38 @@ Strings that now appear in new places, with unchanged wording: "Outside the anal
 - Seen, not changed: "1 words could not be searched (network)." has a wrong plural. Words typed while a search is running are struck when it finishes, although they were not in that search (from code, not reproduced). The title card on a search row still loading says "Untitled" for a moment.
 
 **Completed:** U1, U2, U3, Explore race. **Pending:** 06 re-check of the strings. **Blocked:** none.
+
+# Addendum 2026-12-23 (2): R1, R2 and an earlier neighbours request
+
+**Objective.** Owner-approved: R1 and R2 from 06's review §8, and a faster film page. R3 is not approved and not done.
+
+- **R1.** Only words that were in the search can be struck. Words typed while it runs stay plain.
+- **R2.** "1 word could not be searched (network). Results may be incomplete." (plural unchanged for 2 or more).
+- **Film page.** The neighbours shard is requested when the films shard's answer *begins*, not after it is read. If the record says the film is outside the pool, the request is cancelled.
+
+**Can index data tell pool from non-pool?** No. The indexes hold only counts and tier names (`pool_records`, `pool_tiers`), no ids. The record decides.
+
+**Before / after (Measured, `tests/e2e/p2a_50k.mjs film`, n=5 each, emulated, headless Chrome, local HTTP/1.1).** Data `2026-12-22-119f20bf-s50000-dirty`; before = web/ at 29f7fe5. Median (min-max) ms. Jaws 578 = 10th neighbour row; 2856 = "Outside the analysed pool" shown.
+
+| Profile, film | Before | After (chosen) | Tried: request at once |
+|---|---:|---:|---:|
+| slow4g, 578 (pool) | 9,147 (9,146-9,170) | **8,590** (8,548-8,607) | 8,573 (8,536-8,580) |
+| slow4g, 2856 (non-pool) | 6,245 (6,222-6,247) | **6,241** (6,213-6,249) | 6,773 (6,764-6,782) |
+| lan4g, 578 (pool) | 1,428 (1,419-1,443) | **1,328** (1,317-1,329) | 1,327 (1,317-1,332) |
+| lan4g, 2856 (non-pool) | 967 (946-981) | **965** (947-979) | 1,034 (1,005-1,039) |
+
+**Trade-off.** Requesting at once is no faster for pool films (17 ms and 2 ms, within noise) and slows non-pool films by about 530 ms and 70 ms, because the two shards share the connection. Waiting for the answer to begin saves about 560 ms and 100 ms on pool films with no measurable cost to non-pool films. The 1.2 s estimate was not reached by either. **Jaws still misses both targets** (2,000 ms phone, 1,000 ms laptop).
+
+Costs: 2.7 KB more JavaScript (raw, about 15 ms on slow4g), and one more request per non-pool page, normally cancelled. On a fast connection the whole shard (~137 KB) can arrive before it is cancelled. The harness does not count bytes of cancelled requests, so that waste is not in its byte totals.
+
+Machine load (1 min) at the start of each run: slow4g 2.7, 10.8, 5.4; lan4g 2.1, 1.9, 1.6 (before, after, at once). Runs were sequential, no tests alongside. The slow4g "after" run started under the highest load.
+
+**Failure behaviour.** A failed, slow or 404 early request on a non-pool page is ignored: no error, no wait, no manifest refetch. On a pool page a failed early request is dropped and the shard is read again with the usual retries, 404 rule and error state. Two pages sharing one shard (compare) cannot cancel each other's request. The real-build test that a non-pool page reads at most 5 files and no neighbours shard is unchanged and passes, but its fetcher does not signal the start of an answer, so it covers the old path only. In a browser a non-pool page can now start one neighbours request; the new tests cover that.
+
+**Tests (Measured).** Web 1248 passed, 0 failed (12 new). UI 22 pass, 0 fail (1 new, covers R1 and R2; each part failed before its fix).
+
+**Browser (Measured, headless, port 8774).** Film 2856 with the neighbours shard normal, dropped, and 4 s slow; film 578 with it dropped, then "Try again"; compare 578/2856. No page exceptions.
+
+**Not checked.** HTTP/2 or real GitHub Pages, real phones, Safari or Firefox, full-scale shard sizes, R1 and R2 in a real browser (Node view tests only).
+
+**Completed:** R1, R2, earlier neighbours request. **Pending:** 06 re-check of R1/R2; 09 re-measure. **Blocked:** film page targets need a data-shape or target decision (00/07).

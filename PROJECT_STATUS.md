@@ -158,6 +158,12 @@ work. No commit or push until the visible-Chrome timer check (owner's Chrome, Cl
   pass, nothing blocks the commit. Before any deploy: R1 words typed during a running search are struck as "in no
   indexed synopsis" (from code, not reproduced), R2 "1 words" plural; R3 optional.
 - Owner (2026-12-23) approved the P2B commit and push of `main` with the repeat-search slowdown as a known issue.
+- **P2B committed and pushed: 29f7fe5** (with 69a63b7), `origin/main` = `main` (Verified). SNAP may now commit its files.
+- Follow-up commit after 29f7fe5 (owner approved commit and push, 2026-12-23): 08 fixed R1 and R2 and requests the neighbours shard when the films answer begins,
+  cancelled for non-pool films. 00 re-ran web 1248, UI 22 and timed before/after (emulated, n=3, median): Jaws 9,209 →
+  8,625 ms phone, 1,410 → 1,331 ms laptop; non-pool 2856 unchanged (6,249 → 6,248; 962 → 974). Targets still missed;
+  09's 1.2 s estimate not reached. 06: R1, R2 pass; new minor R4 (say which words were not in the search). Open: R3,
+  R4, film page target or data-shape decision.
 - Pre-commit checks by 00 (2026-12-23, Measured): web 1236, UI 21, check_site 76, serve 6, synth 19, publish 89/89,
   export 27 (none skipped), s5_blocked and s3_cache OK. Fresh local builds `2026-12-15-f8782704-s5000-dirty` (46/46)
   and `2026-12-22-119f20bf-s50000-dirty` (57/57); the latter's data files equal the build 09 measured, except the

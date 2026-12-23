@@ -227,3 +227,39 @@ without an announcement.
 
 Not checked: browser rendering, screen reader, 08's test and browser results (reported by 08, not re-run). R1 is from
 code, not reproduced.
+
+## 9. Re-check of R1 and R2, and the earlier neighbours request (06, 2026-12-23)
+
+`git diff 29f7fe5 -- web` in the working tree. Source reading only: no browser, no tests run (08 reports web 1248, UI 22).
+
+**Overall: R1 and R2 pass. No must-fix; nothing blocks a commit.** One new minor should-fix (R4).
+
+| Item | Verdict | Evidence |
+|---|---|---|
+| R1 words typed during a search | **Pass** | `investigate.js:52-54`: only words in `res.queryTerms` can be struck, and the "Struck words" line uses the same test. `views.mjs:176-204` covers a late word (plain) and a searched, absent word (still struck). |
+| R2 plural | **Pass** | `investigate.js:213`: "1 word" / "2 words"; both tested. |
+| Neighbours shard requested early | **Pass** | No false statement found; paths below. |
+| Other visible text in the diff | **None** | Only the R2 string changed. |
+
+**Early request, paths read** (`pages.js`, `store.js`, `net.js`, `data.js`):
+- Pool film, early request fails: `neighbours(id)` joins it or reads the shard again. A final failure rejects and gives
+  the error state. It never becomes "No similar-films list is published for this film", which needs a null list from a
+  shard that loaded or an empty hash in the index.
+- Non-pool film: the request is cancelled and any failure is swallowed. "Outside the analysed pool" still comes from the
+  record's tier, not from whether the shard loaded.
+- Two films sharing a shard: once `neighbours()` asks for it, `early.delete(path)` stops the other page from cancelling
+  it. If the cancel comes first, the path is freed in both caches and the shard is requested again.
+- A record that fails to load cancels the early request and still gives the error state.
+
+**R4 (should-fix, minor; does not block). Can a late word read as searched and found? Yes, mildly.** It sits under
+"What the engine read" and "Keyword search sees only these words", and is counted in "N index words". When another word
+is struck, "Struck words appear in no indexed synopsis" suggests the rest do appear. Found words carry a number and the
+late word does not, but the number is `aria-hidden`, so a screen reader gets no difference. My R1 fix left this gap. It
+lasts until the next edit or search. Fix in `renderRead`, after the `failed` line:
+
+    const late = res ? words.filter((w) => !searched.has(w)) : [];
+    if (late.length) read.append(h("p", { class: "tiny faint" }, `Not in this search: ${late.join(", ")}. Search again to include ${late.length === 1 ? "it" : "them"}.`));
+
+R3 ("Untitled" on a card still loading) stays open and optional.
+
+Not checked: browser rendering, screen reader, performance (00), 08's test results. The cancellation paths are from code.

@@ -1,5 +1,7 @@
 // Data access for the static data contract (backend.md 2.2-2.6). Runs in the search worker and in Node tests.
-// fetchBytes(relPath, {noCache}) -> Promise<{status: number, bytes: Uint8Array|null}>; relPath is relative to data/.
+// fetchBytes(relPath, {noCache, onHeaders, signal}) -> Promise<{status: number, bytes: Uint8Array|null}>; relPath is
+// relative to data/. Optional: a fetcher may call onHeaders() when a 200 answer has begun, before its body is read, and
+// may stop on signal (AbortSignal). A fetcher that ignores both still works (see earlyNeighbours).
 
 import { maybeGunzip, decodeJson, parseNeighbourShard, neighboursOf, parseDocs, parseTermShard } from "./binfmt.js";
 import { termShard } from "./crc32.js";
@@ -53,6 +55,7 @@ export class Store {
   reset() {
     this.indexes = new Map(); // kind -> Promise<index json>
     this.files = new Map(); // path -> Promise<decoded> (LRU by insertion)
+    this.early = new Map(); // neighbours path -> AbortController, for early requests nobody has asked for yet
     this.cardsP = null;
     this.docsP = null;
     this.genresP = null;
@@ -98,7 +101,7 @@ export class Store {
     }
   }
 
-  async getFile(path, decode) {
+  async getFile(path, decode, opts = {}) {
     if (this.files.has(path)) {
       const p = this.files.get(path);
       this.files.delete(path);
@@ -106,13 +109,13 @@ export class Store {
       return p;
     }
     const p = (async () => {
-      const r = await this.fetchBytes(path, {});
+      const r = await this.fetchBytes(path, opts);
       if (r.status !== 200 || !r.bytes) throw new DataError("fetch", `${path}: HTTP ${r.status}`, { status: r.status, path });
       const raw = await maybeGunzip(r.bytes);
       try { return decode(raw); } catch (e) { throw new DataError("format", `${path}: ${e.message}`, { path }); }
     })();
     this.files.set(path, p);
-    p.catch(() => this.files.delete(path));
+    p.catch(() => { if (this.files.get(path) === p) this.files.delete(path); });
     while (this.files.size > LRU_MAX) this.files.delete(this.files.keys().next().value);
     return p;
   }
@@ -238,13 +241,14 @@ export class Store {
   }
 
   // ---------- films ----------
-  async film(id) {
+  // onHeaders: called when the films shard's answer begins (only if this call is the one that requests the shard).
+  async film(id, { onHeaders } = {}) {
     return this.withRetry(async () => {
       const ix = await this.kindIndex("films");
       const n = id % ix.shards;
       const path = this.shardPath("films", ix, n, ".json.gz");
       if (!path) return null;
-      const arr = await this.getFile(path, decodeJson);
+      const arr = await this.getFile(path, decodeJson, onHeaders ? { onHeaders } : {});
       return findById(arr, id);
     });
   }
@@ -301,9 +305,34 @@ export class Store {
       const n = id % ix.shards;
       const path = this.shardPath("neighbours", ix, n, ".bin.gz");
       if (!path) return null;
-      const shard = await this.getFile(path, (u8) => parseNeighbourShard(u8, MAX_FORMAT.neighbours));
+      this.early.delete(path); // wanted now: cancelling an early request must not stop it any more
+      const shard = await this.getFile(path, readNeighbours);
       return neighboursOf(shard, id);
     });
+  }
+
+  // Request film id's neighbours shard before its films record has said whether it is a pool film. neighbours(id) then
+  // picks the request up. Never throws; a failure is dropped and neighbours(id) reads the shard as if nothing had
+  // happened. Returns cancel(): stops the request, unless neighbours() of any film has asked for the same shard.
+  earlyNeighbours(id) {
+    const ctl = new AbortController();
+    let path = null;
+    (async () => {
+      const ix = await this.kindIndex("neighbours");
+      const p = this.shardPath("neighbours", ix, id % ix.shards, ".bin.gz");
+      if (!p || ctl.signal.aborted || this.files.has(p)) return;
+      path = p;
+      this.early.set(p, ctl);
+      try { await this.getFile(p, readNeighbours, { signal: ctl.signal }); } finally { if (this.early.get(p) === ctl) this.early.delete(p); }
+    })().catch(() => {});
+    return () => {
+      if (path !== null) {
+        if (this.early.get(path) !== ctl) return; // asked for, or finished: keep it
+        this.early.delete(path);
+        this.files.delete(path);
+      }
+      ctl.abort();
+    };
   }
 
   // ---------- bm25 ----------
@@ -371,6 +400,8 @@ export class Store {
 }
 
 // ---------- helpers ----------
+
+const readNeighbours = (u8) => parseNeighbourShard(u8, MAX_FORMAT.neighbours);
 
 export function checkManifest(m) {
   if (!m || typeof m !== "object") throw new DataError("format", "manifest is not an object");

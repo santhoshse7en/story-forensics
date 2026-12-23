@@ -9,6 +9,9 @@ import { withCards, withLabels } from "./search.js";
 // labels, else the 2.8 pool cards); a film outside the analysed pool gets its record only. No list for it is
 // expected, not an error, and no neighbour or label shard is fetched. The two small kind indexes a pool film needs
 // next (neighbours, title kind; ~1 KB each) are requested with the record, so a pool page does not wait for them.
+// Whether the film is in the pool is known only from its record (no index lists the pool ids). So the neighbours shard is
+// requested when the films shard's answer begins, one round trip early, and stopped if the record says "not in the pool".
+// Not earlier: the shard would then share the connection with the record and slow every page outside the pool.
 // titleLimit: title only the first n neighbour rows (label kinds; rows after it have no t key until
 // titleNeighbourRows fills them). Cards (schema 1, 2.8) are one file, so every row is titled there.
 // Returns {id, film, card, genres, neighbours, pool}; pool is true / false, or null when the film is not published.
@@ -21,7 +24,11 @@ export async function filmPage(store, id, { titleLimit = Infinity } = {}) {
     store.kindIndex("neighbours").catch(() => {});
     if (kind !== "cards") store.kindIndex(kind).catch(() => {});
   }
-  const [film, genres, fix] = await Promise.all([store.film(id), store.genres(), store.kindIndex("films")]);
+  let cancelEarly = null;
+  const filmP = store.film(id, all ? {} : { onHeaders: () => { cancelEarly ||= store.earlyNeighbours(id); } });
+  const cancel = () => { if (cancelEarly) cancelEarly(); };
+  filmP.then((f) => store.inPool(f)).then((yes) => { if (!yes) cancel(); }).catch(cancel);
+  const [film, genres, fix] = await Promise.all([filmP, store.genres(), store.kindIndex("films")]);
   const pool = film ? isPoolRecord(film, fix) : null;
   let nb = null;
   if (nbEarly) nb = await nbEarly;

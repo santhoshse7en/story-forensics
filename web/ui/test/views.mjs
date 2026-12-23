@@ -173,3 +173,32 @@ test("U2 investigate: words whose shard failed are 'not searched', never 'in no 
   assert.ok(!panel().includes("Not searched"));
 });
 
+
+test("R1/R2 investigate: words typed while a search runs are not struck; one failed word reads '1 word'", async () => {
+  const shard = (w) => `bm25/${String(termShard(w, TERM_SHARDS)).padStart(2, "0")}.h`;
+  const count = (w) => net.log.filter((p) => p.includes(shard(w))).length;
+  const investigate = await view("investigate");
+  const open = (q) => mount(investigate({ params: new URLSearchParams({ q }) }));
+  const release = net.hold(new RegExp(shard("submarine")));
+  const seen = count("submarine");
+  let el = open("shark submarine");
+  await until(() => count("submarine") > seen, "held term shard");
+  const box = el.querySelector("textarea");
+  box.value = "shark submarine volcano"; fire(box, "input");
+  release();
+  await until(() => rowOf(el, 1006) && el.querySelector(".results").getAttribute("aria-busy") === "false", "results");
+  const word = (w) => el.querySelectorAll(".read-words li").find((li) => text(li).includes(w));
+  assert.equal(word("volcano").textContent, "volcano", "never searched, so nothing is said about it");
+  assert.ok(!word("volcano").classList.contains("miss"));
+  assert.ok(word("submarine").classList.contains("miss"), "searched and absent: still struck");
+
+  const failing = async (words, want) => {
+    const undo = words.map((w) => net.block(new RegExp(shard(w))));
+    el = open(`shark ${words.join(" ")}`);
+    await until(() => /could not be searched \(network\)/.test(text(el.querySelector(".results"))), "failed words note");
+    assert.ok(text(el.querySelector(".results")).includes(want), text(el.querySelector(".results")).slice(0, 300));
+    undo.forEach((f) => f());
+  };
+  await failing(["violin"], "1 word could not be searched (network). Results may be incomplete.");
+  await failing(["violin", "orchard"], "2 words could not be searched (network). Results may be incomplete.");
+});

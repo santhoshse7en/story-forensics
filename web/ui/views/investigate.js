@@ -49,7 +49,9 @@ export default function investigate({ params }) {
     // Words whose index file did not load were never looked up: they are not struck and nothing is said about them.
     // res.failed holds query terms, i.e. the same tokenizer output as `words`.
     const failed = res ? words.filter((w) => (res.failed || []).includes(w)) : [];
-    const isMiss = (w) => used && !used.has(w) && !failed.includes(w);
+    // Words typed while the search was running were not in it (06 R1): only searched words can be struck.
+    const searched = new Set(res ? res.queryTerms : []);
+    const isMiss = (w) => used && searched.has(w) && !used.has(w) && !failed.includes(w);
     const list = h("ul", { class: "ev-list read-words" });
     for (const w of words) {
       const n = state.terms.get(w);
@@ -208,7 +210,7 @@ export default function investigate({ params }) {
           h("p", { class: "small muted" }, C.resultsSummary(res.rows.length, res.scored, res.indexTerms.length)),
           h("p", { class: "tiny faint" }, C.rankExplain)),
         saveBtn),
-      ...(res.failed && res.failed.length ? [note(`${res.failed.length} words could not be searched (network). Results may be incomplete.`, { kind: "error" })] : []),
+      ...(res.failed && res.failed.length ? [note(`${res.failed.length} ${res.failed.length === 1 ? "word" : "words"} could not be searched (network). Results may be incomplete.`, { kind: "error" })] : []),
       filterBar);
 
     if (!rows.length) {

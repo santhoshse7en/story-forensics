@@ -111,8 +111,9 @@ let mainStoreP = null;
 function mainStore() {
   if (!mainStoreP) {
     const base = dataBase();
-    const s = new Store(async (rel, { noCache } = {}) => {
-      const res = await fetch(new URL(rel, base), { cache: noCache ? "no-cache" : "default", credentials: "same-origin" });
+    const s = new Store(async (rel, { noCache, onHeaders, signal } = {}) => {
+      const res = await fetch(new URL(rel, base), { cache: noCache ? "no-cache" : "default", credentials: "same-origin", signal });
+      if (res.ok && onHeaders) onHeaders();
       return { status: res.status, bytes: res.ok ? new Uint8Array(await res.arrayBuffer()) : null };
     });
     mainStoreP = s.loadManifest().then(() => s);
