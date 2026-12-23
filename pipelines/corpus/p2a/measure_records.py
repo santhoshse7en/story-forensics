@@ -45,6 +45,7 @@ def main():
     ap.add_argument("--corpus", default=str(ROOT / "data/corpus/proof-s50000"))
     ap.add_argument("--chunk", type=int, default=596)
     ap.add_argument("--no-calibration", action="store_true")
+    ap.add_argument("--db", default=None, help="source for the calibration sample (default: the default source)")
     a = ap.parse_args()
     import pyarrow.parquet as pq
     p_re = poster_re(ROOT)
@@ -55,9 +56,12 @@ def main():
     res["proof_s50000_nonpool_only"] = measure([film_record(r, p_re)[0] for r in rows if not r["in_pool"]], a.chunk)
 
     if not a.no_calibration:
-        from select_e1_sample import DEFAULT_DB, E1_WHERE, fetch_records, ro_uri
-        W = sqlite3.connect(ro_uri(ROOT / "data/work/pool_flags.db"), uri=True)
-        W.execute(f"ATTACH '{ro_uri(DEFAULT_DB)}' AS src")
+        from select_e1_sample import DEFAULT_DB, E1_WHERE, build_flags, default_work, fetch_records, ro_uri
+        db = Path(a.db or DEFAULT_DB).resolve()
+        work = default_work(db)
+        build_flags(db, work, False)  # reuses the snapshot-keyed flag db if its fingerprint matches
+        W = sqlite3.connect(ro_uri(work), uri=True)
+        W.execute(f"ATTACH '{ro_uri(db)}' AS src")
         meta = {t: {"in_pool": pr == "in_pool", "primary_reason": pr} for t, pr in W.execute(
             f"select m.tmdb_id, f.primary_reason from src.movies m join fr f using(tmdb_id) "
             f"where {E1_WHERE} and m.tmdb_id % 61 = 7")}

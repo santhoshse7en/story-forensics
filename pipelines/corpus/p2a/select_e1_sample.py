@@ -11,9 +11,13 @@ fingerprint). Record columns = the proof-s5000 columns (same names and types) pl
 
 Usage (repo root; Python with pyarrow):
   PYTHONDONTWRITEBYTECODE=1 python -I pipelines/corpus/p2a/select_e1_sample.py [--n 50000] [--seed p2a-e1-50000]
-      [--db <cinematic.sqlite>] [--out data/corpus/proof-s50000] [--work data/work/pool_flags.db]
+      [--db <cinematic.sqlite>] [--out data/corpus/proof-s50000] [--work data/work/pool_flags-<snapshot>.db]
       [--base data/corpus/proof-s5000]
-Source DB is only ever attached as file:<path>?mode=ro.
+Source DB is only ever attached as file:<path>?mode=ro. The snapshot date comes from the source's _meta table.
+proof-s50000 (2026-12-15) is reproduced with --db .../cinematic.previous.sqlite; the 2026-12-22 sample is
+  --out data/corpus/proof-s50000-2026-12-22 (default --db).
+If the base corpus is from an older snapshot, base films that left E1 are dropped (listed in the manifest) and the
+pairs.csv source columns (titles, in_pool, overview_copy, ...) are recomputed from the current source.
 """
 import argparse, csv, hashlib, io, json, sqlite3, sys
 from pathlib import Path
@@ -21,8 +25,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent / "p1s"))
-from select_sample import (DEFAULT_DB, INDIAN7, build_flags, git_info, hkey, norm, poster_ok,  # noqa: E402
-                           POSTER_RE, ro_uri)
+from select_sample import (DEFAULT_DB, INDIAN7, build_flags, default_work, git_info, hkey, norm,  # noqa: E402
+                           overview_copy, poster_ok, POSTER_RE, ro_uri)
 
 TOP_LANGS = 10
 OV_BANDS = ["none", "lt40", "40_149", "150_299", "300p"]
@@ -135,10 +139,11 @@ def main():
     ap.add_argument("--seed", default="p2a-e1-50000")
     ap.add_argument("--db", default=DEFAULT_DB)
     ap.add_argument("--out", default=str(ROOT / "data/corpus/proof-s50000"))
-    ap.add_argument("--work", default=str(ROOT / "data/work/pool_flags.db"))
+    ap.add_argument("--work", default=None, help="default data/work/pool_flags-<source snapshot>.db")
     ap.add_argument("--base", default=str(ROOT / "data/corpus/proof-s5000"))
     a = ap.parse_args()
-    db, out, work, base = (Path(x).resolve() for x in (a.db, a.out, a.work, a.base))
+    db, out, base = (Path(x).resolve() for x in (a.db, a.out, a.base))
+    work = Path(a.work).resolve() if a.work else default_work(db)
     for p in (out, work):
         if "cinematic-universe" in str(p):
             raise SystemExit("refusing to write under cinematic-universe")
@@ -149,8 +154,13 @@ def main():
     for f, v in bman["files"].items():  # base corpus must be the one its manifest describes
         if hashlib.sha256((base / f).read_bytes()).hexdigest() != v["sha256"]:
             raise SystemExit(f"base {f} sha256 differs from its manifest")
-    bt = pq.read_table(base / "corpus.parquet", columns=["id", "sample_reason"]).to_pylist()
+    bt = pq.read_table(base / "corpus.parquet", columns=["id", "sample_reason", "text_md5"]).to_pylist()
     base_reason = {r["id"]: r["sample_reason"] for r in bt}
+    base_md5 = {r["id"]: r["text_md5"] for r in bt}
+    with open(base / "pairs.csv", encoding="utf-8", newline="") as fh:
+        rd = csv.DictReader(fh)
+        cols, prs = rd.fieldnames, list(rd)
+    members = sorted({int(p[x]) for p in prs for x in ("a", "b")})
 
     W = sqlite3.connect(work, uri=True)
     W.execute(f"ATTACH '{ro_uri(db)}' AS src")
@@ -172,14 +182,16 @@ def main():
                      m["ov_band"], m["decade"], m["lang_group"])
     N = len(meta)
 
-    # --- forced: all proof-s5000 films + out-of-pool eval-pair members that are in E1 ---
-    missing = sorted(set(base_reason) - set(meta))
-    if missing:
-        raise SystemExit(f"{len(missing)} proof-s5000 films not in E1: {missing[:5]}")
-    forced = {t: ("s5000_fill" if r == "fill" else r) for t, r in base_reason.items()}
-    pair_nonpool = sorted(e["tmdb_id"] for e in bman["pair_members_not_in_pool"] if e["tmdb_id"] in meta)
+    # --- forced: all proof-s5000 films still in E1 + every other eval-pair member that is in E1 ---
+    # Same snapshot as the base: no base film may leave E1. Newer snapshot: films that left E1 are dropped and listed.
+    base_dropped = sorted(set(base_reason) - set(meta))
+    if base_dropped and bman["source"]["snapshot"] == fp["snapshot"]:
+        raise SystemExit(f"{len(base_dropped)} proof-s5000 films not in E1: {base_dropped[:5]}")
+    forced = {t: ("s5000_fill" if r == "fill" else r) for t, r in base_reason.items() if t in meta}
+    # pair_nonpool: pair member outside the pool; pair_member: in the pool now but not in the base sample
+    pair_nonpool = sorted(t for t in members if t in meta and t not in forced)
     for t in pair_nonpool:
-        forced[t] = "pair_nonpool"
+        forced[t] = "pair_nonpool" if not meta[t]["in_pool"] else "pair_member"
     cells, fcells = {}, {}
     for t, m in meta.items():
         cells[m["cell"]] = cells.get(m["cell"], 0) + 1
@@ -214,17 +226,31 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     pq.write_table(pa.Table.from_pylist(recs, schema=schema()), out / "corpus.parquet")
 
-    # pairs.csv: proof-s5000 pairs (01's relations, rule-6 tags) with the *_in_sample columns recomputed for 50K
+    # pairs.csv: proof-s5000 pairs (01's relations, tags, remake_group kept); every source-derived column (titles,
+    # language, year, in_pool, same_overview, rule-6 overview_copy/ratio) recomputed from this source, and the
+    # *_in_sample columns for this sample. On the base's own snapshot this reproduces the base values.
     ids = set(sample)
-    with open(base / "pairs.csv", encoding="utf-8", newline="") as fh:
-        rd = csv.DictReader(fh)
-        cols, prs = rd.fieldnames, list(rd)
+    q = ",".join(map(str, members))
+    src = {t: (ti, l, y, ov) for t, ti, l, y, ov in W.execute(
+        "select tmdb_id, title, original_language, substr(release_date,1,4), coalesce(overview,'') "
+        f"from src.movies where tmdb_id in ({q})")}
+    inpool = {t for (t,) in W.execute(f"select tmdb_id from fr where primary_reason='in_pool' and tmdb_id in ({q})")}
+    def s3(t):
+        v = src.get(t)
+        return ("", "", "") if v is None else tuple("" if x is None else x for x in v[:3])
     buf = io.StringIO(newline="")
     w = csv.DictWriter(buf, fieldnames=cols, lineterminator="\r\n")
     w.writeheader()
     for p in prs:
         A, B = int(p["a"]), int(p["b"])
-        p.update(a_in_sample=int(A in ids), b_in_sample=int(B in ids), both_in_sample=int(A in ids and B in ids))
+        oa, ob = (src[t][3] if t in src else None for t in (A, B))
+        oc, orat = overview_copy(oa, ob)
+        (p["a_title"], p["a_lang"], p["a_year"]), (p["b_title"], p["b_lang"], p["b_year"]) = s3(A), s3(B)
+        p.update(a_in_pool=int(A in inpool), b_in_pool=int(B in inpool), a_in_sample=int(A in ids),
+                 b_in_sample=int(B in ids), both_in_sample=int(A in ids and B in ids),
+                 same_overview=int(oa is not None and ob is not None and
+                                   hashlib.md5(norm(oa).encode()).digest() == hashlib.md5(norm(ob).encode()).digest()),
+                 overview_copy=oc, overview_ratio="" if orat is None else f"{orat:.4f}")
         w.writerow(p)
     (out / "pairs.csv").write_bytes(buf.getvalue().encode("utf-8"))
     (out / "genres.json").write_bytes((base / "genres.json").read_bytes())
@@ -254,11 +280,15 @@ def main():
         tiers[r["tier"]] = tiers.get(r["tier"], 0) + 1
     manifest = {
         "build_id": build_id, "builder_git_sha": head, "dirty_worktree": dirty, "script_sha256": script_sha,
-        "seed": a.seed, "n": a.n, "source": fp, "e1_size": N, "e1_rule": E1_WHERE,
+        "seed": a.seed, "n": a.n, "source": fp, "source_path": str(db), "work_db": str(work),
+        "e1_size": N, "e1_rule": E1_WHERE,
         "pool_size_in_e1": sum(m["in_pool"] for m in meta.values()),
         "base": {"dir": str(base.relative_to(ROOT)) if base.is_relative_to(ROOT) else str(base),
                  "build_id": bman["build_id"], "n": len(base_reason),
-                 "corpus_sha256": bman["files"]["corpus.parquet"]["sha256"]},
+                 "corpus_sha256": bman["files"]["corpus.parquet"]["sha256"], "snapshot": bman["source"]["snapshot"],
+                 "dropped_not_in_e1": base_dropped,
+                 "text_md5_changed": sorted(r["id"] for r in recs if r["id"] in base_md5
+                                            and r["text_md5"] != base_md5[r["id"]])},
         "hash_order": "sha256(f'{seed}:{tmdb_id}')[:8] big-endian, ascending, within joint cell",
         "strata_dims": ["pool", "poster", "ov_band (normalised overview length)", "decade (release_date year)",
                         f"lang_group (top {TOP_LANGS} original_language in E1 + other)"],

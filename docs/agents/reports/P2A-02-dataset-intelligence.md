@@ -161,3 +161,120 @@ proof-s5000 with correct in-sample flags; every E1 pair member present; source D
 03 reads `corpus.parquet` (`id`, `overview`, `text_md5`, `in_pool`, `tier`); the 5,000 proof-slice films keep their
 `text_md5`, so the Qwen3 cache applies; 6,485 new pool films need vectors. 07 reads `corpus.parquet` + `genres.json`
 (`CORPUS_COLUMNS` all present). 09 reads `pairs.csv` (now 179/179 pairs both in sample).
+
+## Snapshot 2026-12-22 (added 2026-12-23)
+
+### Objective
+The owner pulled a new TMDB snapshot (`cinematic.sqlite` = 2026-12-22; old file kept as `cinematic.previous.sqlite`).
+Make the snapshot explicit in pipelines, report the diff, build a new 50K sample on it, check it.
+
+### Files modified / written
+| Path | Change |
+|---|---|
+| `pipelines/corpus/p1s/select_sample.py` | `source_meta()`, `default_work()` (flag db `data/work/pool_flags-<snapshot>.db`), `check_flags_fp()`; `--work` default keyed by snapshot; manifest adds `source_path`, `work_db`. `source_fp()` keys unchanged (build ids and flag-db reuse stay stable). |
+| `pipelines/corpus/p2a/select_e1_sample.py` | same work default; base films that left E1 are dropped and listed (only allowed when the base is from another snapshot); pair members forced from `pairs.csv`; `pairs.csv` source columns recomputed from the current source; manifest adds `source_path`, `work_db`, `base.snapshot`, `base.dropped_not_in_e1`, `base.text_md5_changed`. |
+| `pipelines/corpus/p1s/check_sample.py`, `pipelines/corpus/p2a/check_e1_sample.py` | no hard-coded 2026-12-15, 279,624, 1,219,849 or source path. `--db`, `--snapshot`; default source = manifest `source_path`; check source `_meta` snapshot and fingerprint = manifest, work db fingerprint = source; stop early if not. E1 checker also checks dropped base films, changed `text_md5` list, and recomputes `in_pool`/rule-6 columns of `pairs.csv`. |
+| `pipelines/corpus/p2a/measure_records.py` | `--db`; uses the snapshot-keyed flag db. |
+| `pipelines/corpus/p2a/test_snapshot.py` | new, 5 unit tests (snapshot from `_meta`, frozen fp keys, work db naming, mixed-snapshot and changed-SQL detection). |
+| `data/work/pool_flags.db` -> `data/work/pool_flags-2026-12-15.db` | renamed (fp checked = 2026-12-15 first); `pool_flags-2026-12-22.db` built. |
+| `data/corpus/proof-s50000-2026-12-22/` | new sample (gitignored). `proof-s5000/` and `proof-s50000/` untouched. |
+| `docs/data/SNAPSHOT_2026-12-22.md` | new: diff report. `docs/data/P2A_CORPUS_S50000.md`: new section. |
+Not changed: `pipelines/corpus/p1/site_sample.py` (P1 measurement script; still has the source path hard-coded and
+uses a scratch work.db; not used by any current pipeline).
+
+### Results (Measured)
+Diff (details in `docs/data/SNAPSHOT_2026-12-22.md`): 00's counts confirmed exactly (4,133 new, 895 removed, 1,483
+overviews / 1,107 now >= 150, 878 titles, 4,604 posters, 738 runtimes, 45,554 vote counts). E1 1,219,849 ->
+1,222,899; E1 with poster 941,782 -> 944,187. Pool 279,624 -> 280,123: 726 enter, 227 leave, 305 stay with a
+changed overview.
+
+Eval pairs: no member removed, no overview changed, no pool change. 1 title change (1699756) and 1 year change
+(411088), both on `remake_candidate` pairs. Rule-6 pairs unchanged (X31 identical; 11239/4380 0.9729).
+
+New sample `proof-s50000-2026-12-22` (build `2026-12-22-1ec7b2b5-s50000-dirty`, `corpus.parquet` sha256
+`982b0bfd...`): s5000_fill 4,789, pilot 53, eval_pair 32, indian_pair 123, pair_nonpool 21, fill 44,982. Tiers dense
+9,892, dense_dna 1,580, lexical 3,804, none 34,724. Posters 38,597 / null 11,403 / invalid 0.
+- Overlap with `proof-s50000`: 49,706 (294 differ each way; 33 of the 294 old-only films were removed from TMDB).
+  52 overlapping films have a new `text_md5`; 17 changed pool membership.
+- Of the 5,000 proof-s5000 films: 3 dropped (removed from TMDB), 4 left the pool (overview now < 150), 9 new
+  `text_md5`. All fill films.
+- Largest marginal gap vs new E1: 0.038 points (pool). Table:
+
+| Dimension | Level | E1 2026-12-15 | E1 2026-12-22 | E1 share | Sample | Sample share |
+|---|---|---|---|---|---|---|
+| pool | pool | 279,624 | 280,123 | 22.91 % | 11,472 | 22.94 % |
+|  | not in pool | 940,225 | 942,776 | 77.09 % | 38,528 | 77.06 % |
+| poster | yes | 941,782 | 944,187 | 77.21 % | 38,597 | 77.19 % |
+|  | no | 278,067 | 278,712 | 22.79 % | 11,403 | 22.81 % |
+| overview | none | 183,175 | 183,700 | 15.02 % | 7,514 | 15.03 % |
+|  | < 40 | 49,128 | 49,306 | 4.03 % | 2,014 | 4.03 % |
+|  | 40-149 | 305,287 | 305,930 | 25.02 % | 12,502 | 25.00 % |
+|  | 150-299 | 344,268 | 345,335 | 28.24 % | 14,126 | 28.25 % |
+|  | 300+ | 337,991 | 338,628 | 27.69 % | 13,844 | 27.69 % |
+| decade | < 1900 | 2,227 | 2,227 | 0.18 % | 89 | 0.18 % |
+|  | 1900s | 4,164 | 4,175 | 0.34 % | 168 | 0.34 % |
+|  | 1910s | 16,231 | 16,242 | 1.33 % | 667 | 1.33 % |
+|  | 1920s | 17,194 | 17,238 | 1.41 % | 709 | 1.42 % |
+|  | 1930s | 20,867 | 20,878 | 1.71 % | 853 | 1.71 % |
+|  | 1940s | 19,029 | 19,038 | 1.56 % | 776 | 1.55 % |
+|  | 1950s | 28,542 | 28,575 | 2.34 % | 1,168 | 2.34 % |
+|  | 1960s | 43,573 | 43,636 | 3.57 % | 1,784 | 3.57 % |
+|  | 1970s | 57,697 | 57,822 | 4.73 % | 2,365 | 4.73 % |
+|  | 1980s | 66,392 | 66,502 | 5.44 % | 2,721 | 5.44 % |
+|  | 1990s | 76,232 | 76,361 | 6.24 % | 3,123 | 6.25 % |
+|  | 2000s | 132,991 | 133,248 | 10.90 % | 5,451 | 10.90 % |
+|  | 2010s | 270,635 | 271,041 | 22.16 % | 11,073 | 22.15 % |
+|  | 2020s+ | 337,088 | 338,656 | 27.69 % | 13,841 | 27.68 % |
+|  | no year | 126,987 | 127,260 | 10.41 % | 5,212 | 10.42 % |
+| language | en | 575,504 | 576,452 | 47.14 % | 23,564 | 47.13 % |
+|  | es | 79,726 | 80,206 | 6.56 % | 3,278 | 6.56 % |
+|  | fr | 79,484 | 79,723 | 6.52 % | 3,258 | 6.52 % |
+|  | ja | 55,659 | 55,931 | 4.57 % | 2,293 | 4.59 % |
+|  | de | 54,793 | 54,905 | 4.49 % | 2,244 | 4.49 % |
+|  | pt | 42,554 | 42,706 | 3.49 % | 1,750 | 3.50 % |
+|  | zh | 33,476 | 33,515 | 2.74 % | 1,373 | 2.75 % |
+|  | ru | 29,836 | 29,863 | 2.44 % | 1,220 | 2.44 % |
+|  | it | 28,645 | 28,712 | 2.35 % | 1,181 | 2.36 % |
+|  | ko | 15,726 | 15,751 | 1.29 % | 634 | 1.27 % |
+|  | other | 224,446 | 225,135 | 18.41 % | 9,205 | 18.41 % |
+
+Qwen3 vectors: cache `data/cache/embed/10eadc5018d5/text_md5.npy` has 11,485 rows / 11,483 distinct md5 (read only).
+Pool films in the new sample: 11,472; **59 need new vectors** (38 new to the sample, 17 in the old sample with a new
+text, 4 in the old sample with the same text but now in the pool). Every pool film of the old sample was in the cache
+(0 missing), which cross-checks the method.
+
+gzip-9 per film record (07's format, `measure_records.py --no-calibration`): 165.9 B (full), 65.1 B (no overview),
+17.7 B (id + title + year): same as the 2026-12-15 sample.
+
+### Tests and evidence
+```sh
+PY=../cinematic-universe/.venv-embed/bin/python; export PYTHONDONTWRITEBYTECODE=1
+PREV=../cinematic-universe/data/tmdb/cinematic.previous.sqlite
+$PY -I pipelines/corpus/p2a/select_e1_sample.py --out data/corpus/proof-s50000-2026-12-22    # 31 s incl. flag db
+$PY -I pipelines/corpus/p2a/check_e1_sample.py data/corpus/proof-s50000-2026-12-22 --snapshot 2026-12-22  # 43 checks, ALL PASS
+$PY -I pipelines/corpus/p2a/check_e1_sample.py --db $PREV                                     # old proof-s50000: ALL PASS
+$PY -I pipelines/corpus/p1s/check_sample.py --db $PREV --snapshot 2026-12-15                  # old proof-s5000: ALL PASS
+$PY -I pipelines/corpus/p1s/check_sample.py      # no --db: stops with "source _meta snapshot ... 2026-12-22 vs manifest 2026-12-15", exit 1
+$PY -I pipelines/corpus/p2a/test_snapshot.py     # Ran 5 tests, OK
+$PY -I pipelines/corpus/p2a/test_allocate.py     # Ran 6 tests, OK
+$PY -I pipelines/corpus/p1s/select_sample.py --db $PREV --out <scratch>/repro-s5000      # = proof-s5000 (content, pairs, genres)
+$PY -I pipelines/corpus/p2a/select_e1_sample.py --db $PREV --out <scratch>/repro-s50000  # = proof-s50000 (same)
+$PY -I pipelines/corpus/p2a/select_e1_sample.py --out <scratch>/rerun-new                # byte-identical to the new sample
+```
+"Content identical" = every column equal except `build_id`/`builder_git_sha` (they depend on git HEAD and the script
+hash); `pairs.csv`, `genres.json` byte-identical.
+
+### Outstanding issues
+1. Old manifests have no `source_path`, so checking `proof-s5000`/`proof-s50000` needs `--db $PREV`; without it the
+   checker fails early with a clear message (by design).
+2. `in_s5000` refers to the 2026-12-15 proof-s5000; 3 of those films are not in the new sample. A 2026-12-22
+   `proof-s5000` was not built (not asked).
+3. No sha256 of the 4 GB source is recorded (size + mtime + `_meta.built_utc` only). A rename keeps mtime, so the
+   fingerprint still matched after `cinematic.sqlite` -> `cinematic.previous.sqlite`; a copy that resets mtime would not.
+4. 03 must embed 59 texts before neighbours on the new sample; 07 must re-export from the new corpus.
+
+### Completed / Pending / Blocked
+- **Completed:** snapshot made explicit (read from `_meta`, recorded, checked); flag db keyed by snapshot; old samples
+  reproducible from `cinematic.previous.sqlite`; diff report; new 50K sample with checks ALL PASS; 11 unit tests OK.
+- **Pending:** 03 vectors (59) and neighbours/BM25 on the new sample; 07 export; owner approval to commit.
+- **Blocked:** nothing.

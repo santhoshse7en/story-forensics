@@ -3,7 +3,9 @@ corpus for 03/07/08/09.
 
 Usage (from the repo root; Python with pandas/pyarrow):
   PYTHONDONTWRITEBYTECODE=1 python -I pipelines/corpus/p1s/select_sample.py [--n 5000] [--seed p1s-5000]
-      [--db <cinematic.sqlite>] [--out data/corpus/proof-s5000] [--work data/work/pool_flags.db] [--rebuild-flags]
+      [--db <cinematic.sqlite>] [--out data/corpus/proof-s5000] [--work data/work/pool_flags-<snapshot>.db] [--rebuild-flags]
+The snapshot date comes from the source's _meta table, never from this code. proof-s5000 was built from the
+2026-12-15 snapshot: reproduce it with --db .../cinematic.previous.sqlite.
 
 Source DB is only ever attached as file:<path>?mode=ro. All writes go under the repo's gitignored data/ dir.
 Pool = pipelines/corpus/p1/pool_flags.sql (primary_reason = 'in_pool'), docs/data/P1_DATA_ARCHITECTURE.md §2.
@@ -62,13 +64,38 @@ def hkey(seed, tmdb_id):
     return int.from_bytes(hashlib.sha256(f"{seed}:{tmdb_id}".encode()).digest()[:8], "big")
 
 
-def source_fp(db):
+def source_meta(db):
+    """The source's own _meta table (snapshot date, built_utc, films, ...). Never hard-code the snapshot."""
     con = sqlite3.connect(ro_uri(db), uri=True)
     meta = dict(con.execute("select key, value from _meta"))
     con.close()
+    return meta
+
+
+def source_fp(db):
+    """Source fingerprint: _meta snapshot/built_utc/films + file size/mtime. The key set is frozen (it feeds build ids
+    and the flag-db reuse check); the file path goes into manifests separately as source_path."""
+    meta = source_meta(db)
     st = os.stat(db)
     return {"snapshot": meta["snapshot"], "built_utc": meta["built_utc"], "films": int(meta["films"]),
             "size": st.st_size, "mtime": int(st.st_mtime)}
+
+
+def default_work(db):
+    """Pool-flag work db keyed by the source snapshot, so two snapshots never share one flag table."""
+    return ROOT / f"data/work/pool_flags-{source_meta(db)['snapshot']}.db"
+
+
+def check_flags_fp(work, db):
+    """Return (ok, detail): the work db's stored fingerprint equals the source's current fingerprint."""
+    con = sqlite3.connect(ro_uri(work), uri=True)
+    try:
+        old = json.loads(con.execute("select v from p1s_meta where k='fp'").fetchone()[0])
+    except (sqlite3.Error, TypeError):
+        old = None
+    con.close()
+    want = dict(source_fp(db), sql_sha256=hashlib.sha256(FLAGS_SQL.read_text().encode()).hexdigest())
+    return old == want, f"work {old and old.get('snapshot')} vs source {want['snapshot']}"
 
 
 def build_flags(db, work, rebuild):
@@ -133,10 +160,11 @@ def main():
     ap.add_argument("--seed", default="p1s-5000")
     ap.add_argument("--db", default=DEFAULT_DB)
     ap.add_argument("--out", default=str(ROOT / "data/corpus/proof-s5000"))
-    ap.add_argument("--work", default=str(ROOT / "data/work/pool_flags.db"))
+    ap.add_argument("--work", default=None, help="default data/work/pool_flags-<source snapshot>.db")
     ap.add_argument("--rebuild-flags", action="store_true")
     a = ap.parse_args()
-    db, out, work = Path(a.db).resolve(), Path(a.out).resolve(), Path(a.work).resolve()
+    db, out = Path(a.db).resolve(), Path(a.out).resolve()
+    work = Path(a.work).resolve() if a.work else default_work(db)
     for p in (out, work):
         if "cinematic-universe" in str(p):
             raise SystemExit("refusing to write under cinematic-universe")
@@ -277,7 +305,7 @@ def main():
     lang_samp = {l: sum(1 for r in recs if r["stratum"].split("/")[0] == l) for l in INDIAN7 + ["other"]}
     manifest = {
         "build_id": build_id, "builder_git_sha": head, "dirty_worktree": dirty, "script_sha256": script_sha,
-        "seed": a.seed, "n": a.n, "source": fp, "pool_size": pool_n,
+        "seed": a.seed, "n": a.n, "source": fp, "source_path": str(db), "work_db": str(work), "pool_size": pool_n,
         "hash_order": "sha256(f'{seed}:{tmdb_id}')[:8] big-endian, ascending",
         "sample_reason_counts": {k: sum(1 for v in sample.values() if v == k)
                                  for k in ("pilot", "eval_pair", "indian_pair", "fill")},

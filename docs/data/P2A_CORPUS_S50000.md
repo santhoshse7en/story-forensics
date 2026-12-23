@@ -27,3 +27,17 @@ Consumers that assumed every row is a pool film (03 dense/neighbour code, 07 exp
 `in_pool` or `tier`. `vote_count` stays internal-only (never export).
 
 E1 rule: `coalesce(adult,0)=0 and coalesce(video,0)=0 and trim(coalesce(title,''))<>''` = 1,219,849 films.
+
+## `proof-s50000-2026-12-22` (snapshot 2026-12-22)
+Builder: same script, seed `p2a-e1-50000`, base `proof-s5000`:
+`select_e1_sample.py --out data/corpus/proof-s50000-2026-12-22` (default `--db` = current `cinematic.sqlite`).
+Build id `2026-12-22-1ec7b2b5-s50000-dirty`. Same columns and types as `proof-s50000`. Differences in method, all
+needed because the base is from an older snapshot (none change the 2026-12-15 output, which re-builds identically):
+- Base films that left E1 are dropped and listed in `manifest.base.dropped_not_in_e1` (3 films removed from TMDB).
+  Base films whose text changed are listed in `manifest.base.text_md5_changed` (9).
+- Forced pair members = every eval-pair member in E1 not already in the base (`pair_nonpool`; `pair_member` if it is
+  now in the pool; none are).
+- `pairs.csv`: relation, tags, source_ref, remake_group kept from the base; titles, language, year, `*_in_pool`,
+  `same_overview`, `overview_copy`, `overview_ratio` recomputed from the current source.
+- Manifest adds `source_path`, `work_db`, `base.snapshot`. `in_s5000` still means "in the 2026-12-15 proof-s5000".
+Overlap with `proof-s50000`: 49,706 films (294 differ each way). Snapshot diff: `docs/data/SNAPSHOT_2026-12-22.md`.

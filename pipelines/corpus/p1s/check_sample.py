@@ -1,30 +1,55 @@
 """Self-check for the proof-slice sample (02). Exits non-zero on any failed check.
 Usage: PYTHONDONTWRITEBYTECODE=1 python -I pipelines/corpus/p1s/check_sample.py [out_dir] [work_db]
+           [--db <cinematic.sqlite>] [--snapshot YYYY-MM-DD]
+The source is --db, else the manifest's source_path, else the default path; its _meta snapshot must equal the
+manifest's (and --snapshot). proof-s5000 is a 2026-12-15 build: --db ../cinematic-universe/data/tmdb/cinematic.previous.sqlite
+The work db defaults to data/work/pool_flags-<snapshot>.db and its fingerprint must match the source.
 """
-import csv, hashlib, json, os, sqlite3, sys
+import argparse, csv, hashlib, json, os, sqlite3, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-out = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "data/corpus/proof-s5000")
-work = Path(sys.argv[2] if len(sys.argv) > 2 else ROOT / "data/work/pool_flags.db")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from select_sample import (DEFAULT_DB, check_flags_fp, default_work, overview_copy, ro_uri, source_fp,  # noqa: E402
+                           source_meta)
+ap = argparse.ArgumentParser()
+ap.add_argument("out", nargs="?", default=str(ROOT / "data/corpus/proof-s5000"))
+ap.add_argument("work", nargs="?", default=None)
+ap.add_argument("--db", default=None)
+ap.add_argument("--snapshot", default=None)
+A = ap.parse_args()
+out = Path(A.out)
 import pyarrow.parquet as pq
 
+man = json.loads((out / "manifest.json").read_text())
+DB = Path(A.db or man.get("source_path") or DEFAULT_DB)
+work = Path(A.work) if A.work else default_work(DB)
+snap = source_meta(DB)["snapshot"]
 fails = []
 def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + (f"  [{detail}]" if detail else ""))
     if not ok:
         fails.append(name)
 
-man = json.loads((out / "manifest.json").read_text())
+check("source _meta snapshot = manifest snapshot (= --snapshot)", snap == man["source"]["snapshot"]
+      and (A.snapshot is None or A.snapshot == snap), f"{DB.name}: {snap} vs manifest {man['source']['snapshot']}")
+check("source fingerprint (_meta, size, mtime) = manifest", {k: v for k, v in man["source"].items()
+      if k != "sql_sha256"} == source_fp(DB), DB.name)
+if fails:
+    sys.exit(f"FAILED: {', '.join(fails)} (wrong source? pass --db <the snapshot this corpus was built from>)")
+check("work db exists", work.exists(), str(work))
+check("work db fingerprint = source (no mixed snapshots)", *(check_flags_fp(work, DB) if work.exists() else (False, "")))
+if fails:
+    sys.exit(f"FAILED: {', '.join(fails)}")
 t = pq.read_table(out / "corpus.parquet").to_pylist()
 ids = [r["id"] for r in t]
 check("row count == n", len(t) == man["n"], f"{len(t)}")
 check("ids unique", len(set(ids)) == len(ids))
 check("sorted by id", ids == sorted(ids))
 
-W = sqlite3.connect(f"file:{work}?mode=ro", uri=True)
+W = sqlite3.connect(ro_uri(work), uri=True)
 pool = {r[0] for r in W.execute("select tmdb_id from fr where primary_reason='in_pool'")}
-check("pool size 279,624 (DA §2)", len(pool) == 279624, f"{len(pool)}")
+check("pool size recomputed = manifest (279,624 on 2026-12-15)", len(pool) == man["pool_size"], f"{len(pool)}")
 check("every sample film in pool", set(ids) <= pool, f"{len(set(ids) - pool)} outside")
 
 reasons = {}
@@ -37,7 +62,7 @@ short = [r["id"] for r in t if r["overview_len"] < 150]
 check("normalised overview >= 150 chars", not short, f"{len(short)} below: {short[:10]}")
 check("overview_len = len(overview)", all(len(r["overview"]) == r["overview_len"] for r in t))
 check("director_names <= 2", all(len(r["director_names"]) <= 2 for r in t))
-check("provenance columns filled", all(r["snapshot_date"] == "2026-12-15" and r["build_id"] == man["build_id"]
+check("provenance columns filled; snapshot_date = source _meta", all(r["snapshot_date"] == snap and r["build_id"] == man["build_id"]
                                        and len(r["builder_git_sha"]) == 40 for r in t))
 check("tier in {dense_dna, dense}", {r["tier"] for r in t} <= {"dense_dna", "dense"})
 
@@ -51,8 +76,7 @@ check("poster_path counts match manifest", (sum(x is not None for x in pp), sum(
       f"{sum(x is not None for x in pp)} with, {sum(x is None for x in pp)} null")
 check("no invalid poster paths dropped", not man["poster_path"]["invalid_dropped"],
       f"{len(man['poster_path']['invalid_dropped'])}")
-src = sqlite3.connect("file:/Users/santhosh.kumar/Documents/GitHub_Personal/cinematic-universe/data/tmdb/cinematic.sqlite"
-                      "?mode=ro", uri=True)
+src = sqlite3.connect(ro_uri(DB), uri=True)
 srcpp = dict(src.execute(f"select tmdb_id, nullif(poster_path,'') from movies where tmdb_id in ({','.join(map(str, ids))})"))
 check("poster_path equals source", all(srcpp.get(r["id"]) == r["poster_path"] for r in t))
 
@@ -64,10 +88,7 @@ missing = [(p["a"], p["b"]) for p in pairs for x in ("a", "b")
 check("every in-pool pair member is in the sample", not missing, f"{missing[:5]}")
 flag_ok = all(int(p["both_in_sample"]) == (int(p["a"]) in sample and int(p["b"]) in sample) for p in pairs)
 check("both_in_sample flag consistent", flag_ok)
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from select_sample import overview_copy  # noqa: E402
-src2 = sqlite3.connect("file:/Users/santhosh.kumar/Documents/GitHub_Personal/cinematic-universe/data/tmdb/cinematic.sqlite"
-                       "?mode=ro", uri=True)
+src2 = src
 pm = sorted({int(p[x]) for p in pairs for x in ("a", "b")})
 rov = dict(src2.execute(f"select tmdb_id, coalesce(overview,'') from movies where tmdb_id in ({','.join(map(str, pm))})"))
 oc_bad = []
@@ -98,7 +119,7 @@ check("19 genres", len(g) == 19, f"{len(g)}")
 check("all sample genre ids in lookup", {x for r in t for x in r["genre_ids"]} <= {int(k) for k in g})
 
 db = man["source"]
-st = os.stat("/Users/santhosh.kumar/Documents/GitHub_Personal/cinematic-universe/data/tmdb/cinematic.sqlite")
+st = os.stat(DB)
 check("source DB size and mtime unchanged", (st.st_size, int(st.st_mtime)) == (db["size"], db["mtime"]))
 for f, v in man["files"].items():
     check(f"{f} sha256 matches manifest", hashlib.sha256((out / f).read_bytes()).hexdigest() == v["sha256"])
