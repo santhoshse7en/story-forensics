@@ -2,9 +2,9 @@
 // Messages in:  {qid, type, ...}. Messages out: {qid, ok, result | error: {code, message}, ms}.
 // A handler may also send interim results first: {qid, progress} (used by bm25: titles, then one per films record).
 
-import { Store, searchTitles, SUPPORTED_SCHEMA } from "./engine/store.js";
-import { srcFlags } from "./engine/binfmt.js";
-import { bm25Progressive, withCards as attachCards } from "./engine/search.js";
+import { Store, SUPPORTED_SCHEMA } from "./engine/store.js";
+import { bm25Progressive } from "./engine/search.js";
+import { filmPage, titleLookup } from "./engine/pages.js";
 
 let store = null;
 
@@ -25,11 +25,10 @@ function manifestSummary(m) {
     counts: m.counts || {},
     public: m.public,
     fusion: m.pipelines && m.pipelines.fusion,
+    scope: m.scope || null,
     supported_schema: SUPPORTED_SCHEMA,
   };
 }
-
-const withCards = (list) => attachCards(store, list);
 
 const handlers = {
   async init({ base }) {
@@ -41,16 +40,10 @@ const handlers = {
     return { n: c.n };
   },
   async titleSearch({ q }) {
-    const c = await store.cards();
-    return searchTitles(c, q, 20);
+    return titleLookup(store, q, 48);
   },
   async film({ id }) {
-    const [film, nb, genres] = await Promise.all([store.film(id), store.neighbours(id), store.genres()]);
-    let card = null;
-    if (!film) card = await store.card(id);
-    const g = film && Array.isArray(film.g) ? film.g.map((x) => genres.names[x] || `genre ${x}`) : [];
-    const neighbours = nb ? (await withCards(nb)).map((r) => ({ ...r, how: srcFlags(r.src) })) : null;
-    return { id, film, card, genres: g, neighbours };
+    return filmPage(store, id);
   },
   // Progressive (F-1): ranked titles go out as soon as scoring and the cards are ready; each overview snippet and
   // poster path follows as its films shard arrives. The final result repeats them, so nothing depends on order.

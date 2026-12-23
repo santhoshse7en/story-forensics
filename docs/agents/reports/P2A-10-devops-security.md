@@ -97,3 +97,80 @@ synthetic is rejected; the real s5000 build relabelled synthetic is rejected (fi
 Limit: binary shards (`.bin.gz`) cannot be checked for ids; a relabelled real build is still caught through its
 films/cards JSON.
 
+
+## Wave 2 (2026-12-22): schema 2 gate, 50K and E1 synthetic sites, local `pages-test`
+
+Task from 00 after `P2A-07` ("What 10 must change"). Nothing committed or pushed; no remote, `main` or `deploy`
+touched.
+
+### Files modified (all owned by 10)
+- `config/site.toml`: `supported_schema = [1, 2]`; `[fields] titles = ["id", "t", "ot", "y"]`.
+- `infra/pages/check_site.py`: new `is_meta_path()`; audit files in any `v<N>/builds/` count as metadata (was
+  `v1/builds/` only). Index files unchanged (`index.*`).
+- `infra/pages/test_check_site.py`: `make_build(schema=, titles=)`; new class `Schema2Test` (6 tests: v2 build with
+  titles passes; config values; schema 3 fails; titles leaf extra key fails; denied key and IMDb-like string in a
+  titles leaf fail; `is_meta_path` positives and negatives).
+- `infra/pages/synth_site.py`: takes schema version and `v<N>/` prefix from the real build; columnar title leaves;
+  `--single KIND/STEM=BYTES` for non-shard files (bm25 docs, cards); `--web DIR` assembles through `assemble.sh
+  --noindex` (temp dir removed); synthetic titles now start with "Synth " (two short generated titles, "Ka Ka" and
+  "Ze Ren", equalled real 50K titles by chance; found by the new test).
+- `infra/pages/test_synth_site.py`: +4 tests (v2 prefix + columnar titles; `--single`; `--web`; real 50K shape
+  without real content, skipped if the build is absent).
+- `docs/architecture/deployment.md` §12.10: rewritten (new generator options, measured rows, local `pages-test`,
+  owner steps to enable Pages from `pages-test` / root, deploy timing method, cleanup).
+
+### Tests (Measured, M4 Pro, 2026-12-22)
+| Command | Result |
+|---|---|
+| `python3 -m unittest infra/pages/test_check_site.py` | Ran 42, OK (36 before + 6) |
+| `python3 -m unittest infra/pages/test_serve.py` | Ran 6, OK |
+| `python3 -m unittest infra/pages/test_synth_site.py` | Ran 13, OK (9 before + 4) |
+| `bash infra/pages/test_publish_branch.sh web data/site/2026-12-15-8150f71e-s5000 config/site.toml` | passed 60, failed 0 |
+| Real 50K build assembled with `web/` (scratch, deleted), `check_site.py --mode test` | 343 files, 15,870,316 B; 1 error only: `build_id missing or dirty` (expected until commit + clean rebuild) |
+
+### Synthetic sites (Measured; scratch `data/synth/`, gitignored: `git check-ignore -v` -> `.gitignore:6:/data/`)
+`B50=data/site/2026-12-15-d19561ee-s50000-dirty`; full commands in `deployment.md` §12.10.
+
+| Site | Build id | Files | Bytes | Generate (`/usr/bin/time -p`) | check_site test |
+|---|---|---|---|---|---|
+| (a) 50K mirror + `web/` | `2026-12-15-synth0001-s49328` | 343 | 15,852,200 | 15.1 s | ok, 0 errors |
+| (b) E1 projection + `web/` | `2026-12-15-synth0002-s1197024` | 7,297 | 375,927,569 | 5 min 16 s | ok, 0 errors |
+
+(a) per family equals the real 50K build in file counts; bytes within 1.1 % (titles 1,512,697 vs 1,529,381; others
+within 0.7 %). The real 50K build assembled with today's `web/` is also 343 files (15,870,316 B).
+(b) per family against 07's table: films 2,049 / 207.8 MB; neighbours 513 / 65.2 MB; bm25 4,098 / 60.4 MB (docs
+3.6 MB); titles 588 / 36.9 MB; cards 4.1 MB; audit 1.0 MB. Target ≈ 376 MB, ≈ 7,300 files.
+
+Content checks on (a) (script against the real 50K films/cards/titles shards): 222,497 real strings (>= 4 chars) vs
+284,908 synthetic: overlap 0; 152,747 synthetic ids, min 1,000,000,000, 0 below 1e9, 0 shared with real; no `p` key;
+no shared shard file name; manifest `synthetic: true`, `public: false`, `test_only: true`, no attribution. (b):
+`synthetic_id_errors` empty on every JSON file, no `p`. Both: `robots.txt` = `User-agent: *` / `Disallow: /`;
+`index.html` has `<meta name="robots" content="noindex">` (08's `web/`). `.bin.gz` shards are random bytes.
+
+### Local branch `pages-test` (not pushed)
+`bash infra/pages/publish_branch.sh data/synth/a-s50000 config/site.toml test pages-test` -> `published
+2026-12-15-synth0001-s49328 -> pages-test 736676e (previous: 0000000)`, 1.9 s. One parentless commit, 344 files
+(incl. `.nojekyll`). `HEAD`/`main` unchanged (checked), no `deploy`/`pages-test-previous` created, no remote touched.
+
+Push command for 00 (test repo only; **not** `origin`, which is `story-forensics`):
+`git push --atomic --force-with-lease=refs/heads/pages-test: https://github.com/OWNER/REPO.git refs/heads/pages-test`
+(The script prints it with `origin`; replace with the test repo URL.)
+
+### Completed
+Config/check_site schema 2 + titles + `v<N>/builds/`; tests; all four infra suites re-run; sites (a) and (b);
+local `pages-test`; `deployment.md` §12.10 owner steps (enable Pages from `pages-test` / root, timing via Actions
+run + `gh api .../pages/builds/latest` + first-200 poll of a content-hashed shard URL, cleanup).
+
+### Pending
+- Owner: create the public test repo and confirm the push; then the timing runs (a), (b), rollback.
+- Local publish time of (b) not measured (would add ~376 MB of blobs to `.git`).
+- Whether the Pages CDN caches a 404 per query string (the poll uses `?n=<time>`): Unverified.
+
+### Blocked
+- `check_site.py` on the real 50K build: only the dirty build id (needs commit + clean rebuild; owner/00).
+- Real-data deploys: unchanged (owner decision 1, `licensing.md` §8).
+
+### Notes for 00
+- `publish_branch.sh` prints `origin` in the push line; for `pages-test` the remote must be the test repo URL.
+- `data/synth/` holds ~388 MB; delete with `rm -rf data/synth/` after the timing test. `pages-test` objects sit in
+  this repo's `.git` (~16 MB) until the branch is deleted and gc runs (§12.10 cleanup).

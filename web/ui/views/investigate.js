@@ -2,8 +2,8 @@
 
 import { h, icon, clear, announce } from "../dom.js";
 import { C } from "../copy.js";
-import { keywordSearch, filmRecord, langName, readHistory, saveHistory, clearHistory, manifest } from "../data.js";
-import { poster, filmMeta, note, stateBlock, errorState, skeletonStrips, statusLine, disclose } from "../components.js";
+import { keywordSearch, filmRecord, filmRow, langName, readHistory, saveHistory, clearHistory, manifest } from "../data.js";
+import { poster, filmMeta, note, stateBlock, errorState, skeletonStrips, statusLine, disclose, whenVisible } from "../components.js";
 import { tokenize, linedText, linkEvidence } from "../lining.js";
 import { modeConsole } from "./home.js";
 import { setQuery } from "../app.js";
@@ -92,9 +92,11 @@ export default function investigate({ params }) {
       // Number the index words in query order, so a word carries the same number everywhere on the page.
       show(res);
       announce(res.rows.length ? `${res.rows.length} films found.` : "No films found.");
-      // Fill in directors once the film shards are cached.
-      Promise.all(res.rows.map((r) => filmRecord(r.id).then((f) => { r.d = f && f.d; }).catch(() => {})))
-        .then(() => { if (token === run.t) renderResults(); });
+      // Fill in directors once the film shards are cached. Lazy rows (schema 2) get them with their record instead.
+      if (!res.lazy) {
+        Promise.all(res.rows.map((r) => filmRecord(r.id).then((f) => { r.d = f && f.d; }).catch(() => {})))
+          .then(() => { if (token === run.t) renderResults(); });
+      }
     } catch (err) {
       if (token !== run.t) return;
       clear(results).append(errorState(err, () => run(lastRun)));
@@ -128,7 +130,10 @@ export default function investigate({ params }) {
       langs.set(r.l, (langs.get(r.l) || 0) + 1);
       if (r.y) decades.add(Math.floor(r.y / 10) * 10);
     }
-    let rows = res.rows.map((r, i) => ({ ...r, rank: i + 1 }));
+    // Lazy rows (schema 2) are filled in place when they scroll into view; filters need every row filled first.
+    const unfilled = res.lazy ? res.rows.filter((r) => !r.filled) : [];
+    const rankOf = new Map(res.rows.map((r, i) => [r.id, i + 1]));
+    let rows = res.rows.slice();
     if (state.lang !== "all") rows = rows.filter((r) => r.l === state.lang);
     if (state.decade !== "all") rows = rows.filter((r) => r.y && Math.floor(r.y / 10) * 10 === Number(state.decade));
     if (state.sort === "newest") rows.sort((a, b) => (b.y || 0) - (a.y || 0));
@@ -150,6 +155,19 @@ export default function investigate({ params }) {
       if (saveHistory(lastRun)) { saveBtn.replaceChildren(icon("save"), C.saved); saveBtn.disabled = true; renderHistory(); }
     });
 
+    const filterBar = unfilled.length
+      ? h("div", { class: "toolbar" },
+        h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: (e) => {
+          e.currentTarget.disabled = true;
+          Promise.all(unfilled.map(fillRow)).then(() => { if (state.res === res) renderResults(); });
+        } }, C.loadDetailsToFilter(res.rows.length)),
+        h("p", { class: "tiny faint" }, C.lazyRowsNote))
+      : h("div", { class: "toolbar" },
+        langChips,
+        h("div", { class: "toolbar-sel" },
+          h("label", { class: "field" }, h("span", { class: "field-label" }, C.filters.decade), decadeSel),
+          h("label", { class: "field" }, h("span", { class: "field-label" }, C.filters.sort), sortSel)));
+
     results.append(
       h("header", { class: "results-head" },
         h("div", {},
@@ -158,11 +176,7 @@ export default function investigate({ params }) {
           h("p", { class: "tiny faint" }, C.rankExplain)),
         saveBtn),
       ...(res.failed && res.failed.length ? [note(`${res.failed.length} words could not be searched (network). Results may be incomplete.`, { kind: "error" })] : []),
-      h("div", { class: "toolbar" },
-        langChips,
-        h("div", { class: "toolbar-sel" },
-          h("label", { class: "field" }, h("span", { class: "field-label" }, C.filters.decade), decadeSel),
-          h("label", { class: "field" }, h("span", { class: "field-label" }, C.filters.sort), sortSel))));
+      filterBar);
 
     if (!rows.length) {
       results.append(stateBlock({ title: C.filteredEmpty, action: h("button", { class: "btn btn-ghost", type: "button",
@@ -170,17 +184,41 @@ export default function investigate({ params }) {
       return;
     }
     const list = h("ol", { class: "strips", "aria-label": "Results" });
-    for (const r of rows) {
-      const mine = new Map(r.matched.map((w) => [w, state.terms.get(w)]).filter(([, n]) => n).sort((a, b) => a[1] - b[1]));
-      const f = { id: r.id, t: r.t, y: r.y, l: r.l, d: r.d, p: r.p === null ? "" : r.p };
-      const li = h("li", { class: "strip" },
-        h("span", { class: "strip-rank num", "aria-label": `Rank ${r.rank}` }, String(r.rank)),
+    for (const r of rows) list.append(strip(r, rankOf.get(r.id)));
+    results.append(list);
+  }
+
+  // Load a lazy row's films record (one films shard per row; shared shards and records are fetched once).
+  function fillRow(r) {
+    if (!r.fillP) {
+      r.fillP = filmRow(r.id).then(({ rec, pool }) => {
+        if (rec) Object.assign(r, { t: rec.t, ot: rec.ot, y: rec.y ?? null, l: rec.l ?? null, d: rec.d, x: rec.x || null, p: typeof rec.p === "string" ? rec.p : null });
+        r.pool = pool;
+        r.filled = true;
+        r.fillError = false;
+      }, () => { r.fillError = true; r.fillP = null; });
+    }
+    return r.fillP;
+  }
+
+  function strip(r, rank) {
+    const lazyRow = state.res && state.res.lazy && !r.filled;
+    const mine = new Map(r.matched.map((w) => [w, state.terms.get(w)]).filter(([, n]) => n).sort((a, b) => a[1] - b[1]));
+    const f = { id: r.id, t: r.t, y: r.y, l: r.l, d: r.d, p: lazyRow || r.p === null ? "" : r.p };
+    const title = lazyRow ? (r.fillError ? `Film ${r.id}` : C.rowLoading) : (r.t || `Film ${r.id}`);
+    const li = h("li", { class: "strip", "data-id": r.id },
+        h("span", { class: "strip-rank num", "aria-label": `Rank ${rank}` }, String(rank)),
         h("a", { href: `#/film/${r.id}`, tabindex: "-1", "aria-hidden": "true" }, poster(f, "sm")),
         h("div", { class: "strip-body" },
           h("div", {},
-            h("h3", { class: "strip-title" }, h("a", { href: `#/film/${r.id}` }, r.t || `Film ${r.id}`)),
-            filmMeta(f)),
+            h("h3", { class: "strip-title" }, h("a", { href: `#/film/${r.id}` }, title)),
+            lazyRow
+              ? (r.fillError
+                ? h("p", { class: "strip-meta" }, h("span", {}, "Details did not load. "), h("button", { class: "btn btn-quiet btn-sm", type: "button", onclick: () => refill(r, li, rank) }, C.retry))
+                : h("div", { class: "skeleton sk-line", style: { width: "25%" }, "aria-hidden": "true" }))
+              : filmMeta(f)),
           h("div", { class: "strip-tags" },
+            r.pool === false ? h("span", { class: "chip chip-status", "data-pool": "outside", title: C.outsidePoolNote }, C.outsidePool) : null,
             h("span", { class: "chip chip-status", title: C.notAssessedNote }, C.notAssessed),
             h("span", { class: "field-label" }, C.matched),
             h("ul", { class: "ev-list" }, [...mine.entries()].map(([w, n]) => h("li", {},
@@ -194,9 +232,13 @@ export default function investigate({ params }) {
           h("div", { class: "strip-actions" },
             h("a", { class: "btn btn-ghost btn-sm", href: `#/compare/text/${r.id}?${new URLSearchParams({ q: lastRun.q, mode: lastRun.mode })}` }, icon("compare"), C.compareText),
             h("a", { class: "btn btn-quiet btn-sm", href: `#/film/${r.id}` }, C.openProfile, icon("arrow")))));
-      list.append(li);
-    }
-    results.append(list);
+    if (lazyRow && !r.fillError) whenVisible(li, () => refill(r, li, rank));
+    return li;
+  }
+
+  function refill(r, li, rank) {
+    const res = state.res;
+    fillRow(r).then(() => { if (state.res === res && li.isConnected) li.replaceWith(strip(r, rank)); });
   }
 
   const sample = h("p", { class: "tiny faint" });

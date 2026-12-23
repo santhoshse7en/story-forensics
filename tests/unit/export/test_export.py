@@ -15,8 +15,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from storyforensics.export import binfmt
-from storyforensics.export.jsonfmt import cut_overview, film_shard, gz, h16, term_shard
+from storyforensics.export import binfmt, titles as tix
+from storyforensics.export.jsonfmt import cut_overview, dumps, film_shard, gz, h16, shard_stem, shard_width, term_shard
 from storyforensics.export.reader import Site, tokenize_v1
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -33,6 +33,21 @@ def _current_site():
 
 
 SITE = _current_site()
+
+
+def _current_site_v2(slice_name="proof-s50000"):
+    try:
+        from storyforensics.export.build import Inputs, build_identity
+        d = ROOT / "data" / "site" / build_identity(Inputs(ROOT, slice_name))["build_id"]
+        return d if d.is_dir() else None
+    except (FileNotFoundError, KeyError):
+        return None
+
+
+SITE50 = _current_site_v2()
+IDX50 = ROOT / "data" / "index" / "proof-s50000"
+GOLDEN50 = ROOT / "experiments" / "retrieval" / "p1s" / "golden" / "bm25_proof_s50000.json"
+TITLE_GOLDEN = Path(__file__).resolve().parent / "golden" / "title_norm_v1.json"
 IDX = ROOT / "data" / "index" / "proof-s5000"
 GOLDEN = ROOT / "experiments" / "retrieval" / "p1s" / "golden" / "bm25_proof_s5000.json"
 
@@ -89,6 +104,54 @@ class Format(unittest.TestCase):
     def test_shard_keys(self):
         self.assertEqual(film_shard(578), 578 % 512)
         self.assertEqual(term_shard("shark"), __import__("zlib").crc32(b"shark") % 4096)
+
+    def test_shard_width_and_params(self):
+        self.assertEqual([shard_width(n) for n in (512, 4096, 84, 21, 160, 2048, 10, 11)], [3, 4, 2, 2, 3, 4, 1, 2])
+        self.assertEqual(shard_stem(7, 84), "07")
+        self.assertEqual(film_shard(578, 84), 578 % 84)
+        self.assertEqual(term_shard("shark", 160), __import__("zlib").crc32(b"shark") % 160)
+        from storyforensics.export.build import FULL_V2, PROFILES, V1
+        self.assertEqual((V1.schema, V1.films_mod, V1.nb_mod, V1.bm25_shards), (1, 512, 512, 4096))
+        self.assertEqual((FULL_V2.films_mod, FULL_V2.nb_mod, FULL_V2.bm25_shards), (2048, 512, 4096))
+        self.assertEqual(PROFILES["proof-s50000"].films_mod, round(2048 * 50000 / 1219849))
+
+    def test_title_norm_golden(self):
+        g = json.loads(TITLE_GOLDEN.read_text())
+        self.assertEqual(g["norm"], tix.NORM_VERSION)
+        self.assertEqual(g["articles"], list(tix.ARTICLES))
+        for c in g["cases"]:
+            self.assertEqual(tix.norm(c["input"]), c["norm"], c["input"])
+            self.assertEqual(tix.keys_of(c["input"], None), c["keys"], c["input"])
+        for c in g["film_keys"]:
+            self.assertEqual(tix.keys_of(c["title"], c["original_title"]), c["keys"])
+        for c in g["find_leaves"]["queries"]:
+            self.assertEqual(tix.find_leaves(c["q"], g["find_leaves"]["los"]), c["leaves"], c["q"])
+
+    def test_title_leaves_synthetic(self):
+        import random
+        rnd = random.Random(7)
+        words = ["the", "a", "love", "night", "dark", "city", "la", "story", "blue", "x", "七人", "die"]
+        films = [{"id": i, "t": " ".join(rnd.choice(words) for _ in range(rnd.randint(1, 4))),
+                  "ot": rnd.choice([None, "Le " + str(i)]), "y": rnd.choice([None, 1990 + i % 30])}
+                 for i in range(1, 3000)]
+        cap = 4000
+        leaves, oversize = tix.build_leaves(films, cap)
+        los = [lo for lo, _ in leaves]
+        self.assertEqual(los[0], "")
+        self.assertEqual(los, sorted(los))
+        self.assertEqual(len(set(los)), len(los))
+        for lo, members in leaves:
+            if lo not in oversize:
+                self.assertLessEqual(len(gz(dumps(tix.leaf_obj(members)))), cap)
+        held = [{f["id"] for f in m} for _, m in leaves]
+        for f in films:
+            for k in tix.keys_of(f["t"], f["ot"]):
+                ks = tix.find_leaves(k, los)
+                self.assertTrue(any(f["id"] in held[j] for j in ks), k)
+                for n in range(1, len(k)):            # every typed prefix reaches the film too
+                    self.assertTrue(any(f["id"] in held[j] for j in tix.find_leaves(k[:n], los)), (k, n))
+        obj = tix.leaf_obj([{"id": 2, "t": "A", "ot": "A", "y": None}, {"id": 1, "t": "B", "ot": "C", "y": 2000}])
+        self.assertEqual(obj, {"id": [1, 2], "t": ["B", "A"], "ot": ["C", None], "y": [2000, None]})
 
     def test_tokenizer_golden(self):
         g = ROOT / "experiments" / "retrieval" / "p1s" / "golden" / "tokenizer_v1.json"
@@ -179,6 +242,84 @@ class ProofSlice(unittest.TestCase):
             self.assertFalse(rep.ok)
             self.assertTrue(any(c.startswith("E7 audit bytes") for c in failed), failed)
             self.assertTrue(any(c.startswith("E1 films keys") for c in failed), failed)
+            self.assertTrue(any(c.startswith("E2/E3 no denied keys") for c in failed), failed)
+
+
+@unittest.skipUnless(SITE50 and IDX50.is_dir(), "proof-s50000 export or 03 index not present")
+class P2A50K(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import pyarrow.parquet as pq
+        cls.site = Site(SITE50)
+        cls.corpus = {r["id"]: r for r in pq.read_table(
+            ROOT / "data/corpus/proof-s50000/corpus.parquet",
+            columns=["id", "title", "original_title", "year", "overview", "poster_path", "in_pool", "tier"]).to_pylist()}
+
+    def test_manifest_schema2_partition(self):
+        m = self.site.manifest
+        self.assertEqual(m["schema_version"], 2)
+        self.assertEqual((m["partition"]["films_mod"], m["partition"]["nb_mod"], m["partition"]["bm25_shards"]),
+                         (84, 21, 160))
+        self.assertEqual(m["partition"]["full_scale"]["films_mod"], 2048)
+        self.assertEqual(self.site.ix["films"]["shards"], 84)
+        self.assertEqual(m["counts"]["published_films"], 50000)
+        self.assertEqual(m["counts"]["pool_films"], 11485)
+        self.assertEqual(self.site.ix["bm25"]["N"], 40478)
+        self.assertTrue(m["kinds"]["films"]["index"].startswith("v2/films/index."))
+        self.assertIs(m["public"], False)
+        self.assertIs(m["test_only"], True)
+
+    def test_pool_and_nonpool_films(self):
+        n_pool = n_non = 0
+        for i, r in list(self.corpus.items())[::997]:
+            rec = self.site.film(i)
+            self.assertEqual(rec["t"], r["title"])
+            self.assertEqual(self.site.in_pool(rec), bool(r["in_pool"]))
+            self.assertTrue((r["overview"] or "").startswith(rec["x"]))
+            self.assertEqual(rec.get("p"), r["poster_path"] or None)
+            nb = self.site.neighbours(i)
+            if r["in_pool"]:
+                n_pool += 1
+                self.assertEqual(len(nb), 50)
+            else:
+                n_non += 1
+                self.assertIsNone(nb)
+        self.assertGreater(n_pool, 0)
+        self.assertGreater(n_non, 0)
+        self.assertEqual(self.site.film(1859725)["x"], "")   # overview quotes an IMDb id: withheld
+
+    def test_title_search(self):
+        for q in ("godfather", "The Godf", "the godfather"):
+            res = self.site.title_search(q)
+            self.assertIn(238, [r["id"] for r in res["results"]], q)
+        for i, r in list(self.corpus.items())[::1999]:
+            res = self.site.title_search(r["title"], limit=10_000, max_leaves=99)
+            self.assertIn(i, [x["id"] for x in res["results"]], r["title"])
+        self.assertEqual(self.site.title_search("")["results"], [])
+
+    def test_golden_bm25_s50000_from_shards_only(self):
+        g = json.loads(GOLDEN50.read_text())
+        for q in g["queries"]:
+            res = self.site.search(q["query"])
+            self.assertEqual([r[0] for r in res[:5]], [e["tmdb_id"] for e in q["top5"]], q["query"])
+            for r, e in zip(res, q["top5"]):
+                self.assertLessEqual(abs(r[1] - e["score"]), g["score_tolerance"])
+            self.assertEqual(len(res), q["n_scored"])
+
+    def test_validator_catches_title_tampering(self):
+        from storyforensics.export.validate import validate
+        with tempfile.TemporaryDirectory() as d:
+            tree = Path(d) / "t"
+            shutil.copytree(self.site.dir, tree)
+            f = sorted((tree / "v2" / "titles").glob("0*.json.gz"))[1]
+            obj = json.loads(gzip.decompress(f.read_bytes()))
+            obj["vote_count"] = [1] * len(obj["id"])
+            f.write_bytes(gz(json.dumps(obj).encode()))
+            rep = validate(ROOT, "proof-s50000", tree, determinism=False)
+            failed = {c["id"] for c in rep.checks if not c["ok"]}
+            self.assertFalse(rep.ok)
+            self.assertTrue(any(c.startswith("E7 audit bytes") for c in failed), failed)
+            self.assertTrue(any(c.startswith("E1 titles keys") for c in failed), failed)
             self.assertTrue(any(c.startswith("E2/E3 no denied keys") for c in failed), failed)
 
 

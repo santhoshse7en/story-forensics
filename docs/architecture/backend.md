@@ -1,7 +1,8 @@
 # Backend: offline build pipeline and static data contract
 
-Owner: 07 backend-architect. Date: 2026-12-22. Status: S8-S10 **In progress** (code written and tested on the proof slice in
-`src/storyforensics/export/`, not committed); the rest **Planned**. Details fixed by the code: section 2.7.
+Owner: 07 backend-architect. Date: 2026-12-22. Status: S8-S10 **In progress** (schema 1 committed with the proof slice;
+schema 2 for ADR 0005 written and tested on the 50,000-film proof in `src/storyforensics/export/`, not committed); the
+rest **Planned**. Details fixed by the code: section 2.7 (schema 1) and section 2.8 (schema 2).
 Basis: ADR 0002 (no server; offline factory + static GitHub Pages site).
 
 Claim labels as in `AGENTS.md`: **Measured** (command shown), **Sourced** (citation), **Estimate**, **Unverified**.
@@ -367,6 +368,93 @@ Precisions the code fixed where 2.3-2.5 were silent. Readers must follow these.
     bumps the kind's format version). Films index adds `p_published`, `p_dropped_invalid`, `p_url`; manifest
     `counts.films_with_p`. Count keys avoid the denied `^poster` key pattern.
 
+### 2.8 Schema 2: ADR 0005 families (P2A 50,000-film proof, 2026-12-22)
+
+Schema 2 implements ADR 0005 (every explorable film gets a record and a title entry; comparison data stays
+pool-only). Schema 1 (2.2-2.7) is unchanged and still built for `proof-s5000` (its 5,119 data files are
+byte-identical to build `2026-12-15-8150f71e-s5000`, Measured in P2A-07). Built by
+`python -m storyforensics.export all --slice proof-s50000 --allow-test`. Everything below is what the code writes.
+
+**Paths.** Root segment `v2/` (2.6: shard count and scope changes are breaking). All other rules of 2.2 hold
+(content-hashed names, pre-gzipped shards, plain manifest and kind indexes, audit at `v2/builds/<build_id>.json`).
+
+```
+data/manifest.json
+data/v2/builds/<build_id>.json
+data/v2/cards/cards.<h16>.json.gz                 pool films only (titles for neighbour lists)
+data/v2/films/index.<h16>.json
+data/v2/films/<s..>.<h16>.json.gz                 every film; s = tmdb_id mod films shards
+data/v2/titles/index.<h16>.json                   title index: leaf ranges + hashes
+data/v2/titles/<n..>.<h16>.json.gz                leaf n
+data/v2/neighbours/index.<h16>.json
+data/v2/neighbours/<s..>.<h16>.bin.gz             pool films only; s = tmdb_id mod neighbours shards
+data/v2/bm25/index.<h16>.json
+data/v2/bm25/docs.<h16>.bin.gz
+data/v2/bm25/<t..>.<h16>.bin.gz                   t = crc32(term) mod bm25 shards
+data/v2/lookup/genres.<h16>.json
+```
+
+**Shard counts are build parameters.** Every kind index carries `shards` and `key` (e.g. `"tmdb_id mod 84"`).
+The shard number in a file name is zero-padded to `len(str(shards - 1))` digits (512 -> 3, 4096 -> 4, 84 -> 2,
+160 -> 3, 2048 -> 4); `pattern` shows it (`{ss}`, `{ttt}`). The manifest records them:
+`"partition": {"schema": 2, "films_mod", "nb_mod", "bm25_shards", "title_cap_bytes", "full_scale": {...},
+"scale_note"}`. Profiles: `proof-s50000` = films 84, neighbours 21, bm25 160 (scaled so per-shard bytes match the
+full build: 2,048 x 50,000 / 1,219,849 = 83.9; 512 x 11,485 / 279,624 = 21.0; 4,096 x 1,006,939 / ~25.8 M postings
+= 159.9); full E1 = films 2,048, neighbours 512, bm25 4,096 (`FULL_V2`). CLI overrides: `--films-mod --nb-mod
+--bm25-shards --title-cap`. The partition and the title rules are part of `export_fp`, so they change the build id.
+
+**Manifest (schema 2 additions).** `schema_version: 2`; `kinds.films.format_version: 3`; new
+`kinds.titles: {"format_version": 1, "index": "v2/titles/index.<h16>.json"}`; `partition` (above);
+`scope: {"films", "titles", "cards", "neighbours", "bm25", "pool_tiers"}` (strings, plus the pool tier list);
+`counts` adds `pool_films`, `bm25_docs`, `title_entries`, `title_leaves`, `cards`.
+
+**films format 3.** Same keys as format 2 (2.7 points 1, 2, 12). Changes: (1) records exist for every film of the
+slice, not only the pool; (2) `tr` can be `lexical` or `none` as well as `dense`/`dense_dna`; (3) **pool flag:**
+a film is in the analysed pool iff `tr` is in the films index `pool_tiers` (`["dense", "dense_dna"]`); no new key,
+so the allow-list is unchanged; (4) `x` is always present but can be `""` (no overview, 7,510 of 50,000; or
+withheld, below); (5) films index adds `pool_tiers`, `pool_records`, `x_empty`, `x_withheld_denied_string`.
+**Withheld overview:** if the cut overview contains a `[deny] string_patterns` match (IMDb-like id), `x` is `""`
+and counted. One film in the 50K sample (1859725) quotes an IMDb id in its overview.
+
+**cards (format 1, scope changed).** Pool films only. A non-pool film is never a neighbour, so neighbour lists stay
+covered; BM25 results and title search are **not** covered by cards in schema 2.
+
+**neighbours, bm25 (format 1, unchanged layout).** Neighbour lists only for pool films (a non-pool film's id is
+absent from its shard's directory: "no list"). BM25 covers published films with `len(overview) >= 40` code points
+(03's scope); its index adds `scope`, `min_overview_chars`, `terms_withheld_denied_string`. `N` is the number of
+BM25 docs (40,478), not the number of films (50,000). A BM25 term matching a denied string pattern is dropped
+(one term, `tt36983916`, in the 50K sample); document lengths are unchanged, so scores of other terms are unchanged.
+
+**titles format 1 (new kind).**
+- Normalisation `title_norm_v1`: lowercase (Unicode default; JS `toLowerCase()`), then U+03C2 -> U+03C3; NFKD;
+  drop every code point of general category `M*`; every code point not `L*`/`N*` becomes a space; collapse runs of
+  spaces; trim. Golden cases: `tests/unit/export/golden/title_norm_v1.json` (35 strings incl. Turkish dotted I,
+  final sigma, full-width, Devanagari, Hangul, astral CJK, emoji, ligatures).
+- Keys of a film: `norm(t)`, `norm(ot)`, and every form left after removing one leading article at a time while
+  an article (index `articles`) is followed by a space and a non-empty rest ("the a team" -> "the a team",
+  "a team", "team"). The query is **not** stripped.
+- Leaves: all (key, film) entries sorted by key in **code-point order**, then id; cut greedily into consecutive
+  leaves of at most `cap_bytes` (65,536) gzip bytes, never between equal keys. Leaf k holds keys in
+  `[lo_k, lo_(k+1))`; `lo_0 = ""`. A leaf is columnar JSON `{"id":[...],"t":[...],"ot":[...],"y":[...]}`, each film
+  once, sorted by id; `ot` null when absent or equal to `t`; `y` null when unknown. Keys are not stored.
+- Index: `{"kind":"titles","format_version":1,"norm":"title_norm_v1","articles":[...],"leaf_rule":"key-range-v1",
+  "order":"code points","cap_bytes":65536,"pattern":"v2/titles/{nn}.{h16}.json.gz","films","entries","keys",
+  "oversize":[lo...],"leaves":[[lo, h16, n_films], ...]}`. Leaf file = `v2/titles/<k zero-padded to
+  len(str(len(leaves) - 1))>.<h16>.json.gz`.
+- Lookup: `q = norm(input)`; if empty, nothing. `k0` = last leaf with `lo <= q` (code-point comparison); then every
+  next leaf while its `lo` starts with `q`. Read the first one or two of these; if there are more, the result is
+  partial ("keep typing"). A film matches if any of its keys (recomputed from `t`, `ot`) starts with `q`.
+- Why not ADR 0005's "2-character prefix buckets": at 50,000 films they gave 5,128 leaves with a median of 1 entry
+  (Measured, P2A-07): titles in many scripts make many distinct 2-character prefixes.
+
+**Validation (S9) for schema 2.** All schema-1 checks, re-scoped: pool flag (`tr` in `pool_tiers` iff `in_pool`);
+cards = pool; I5 lists = pool films exactly; I4 docs = films with overview >= 40 in id order; E2 withheld overviews
+and BM25 terms counted; partition = build parameters and `len(hashes) = shards`; G1 golden file chosen per slice
+(`experiments/retrieval/p1s/golden/bm25_<slice with _>.json`, must exist); T1 leaf <= cap; T2 every leaf holds exactly
+the films with a key in its range, columns equal the corpus; T3 every key of every film is found by the lookup;
+T4 counts and norm version. Title keys are checked against `config/site.toml [fields] titles` when 10 adds it, until
+then against `{id, t, ot, y}` of the films list.
+
 ## 3. Validation (S9, fails the build; runs on `staging/<build_id>/` before promotion)
 
 Stage-level input checks (fail the stage that produced the data):
@@ -449,8 +537,14 @@ tests/storage/, tests/jobs/, tests/export/
 7. Unverified items that a first private test deploy must measure: deploy time with ~6,000 files, Pages
    compression of `.json.gz` served as-is, `DecompressionStream` in target browsers.
 8. Owner decision 2026-12-22: visitors explore all films, lazy-loaded. Sizing proposal in section 6.
+9. P2A (2026-12-22): schema 2 built and measured at 50,000 films (2.8; `docs/agents/reports/P2A-07-backend-architect.md`).
+   Open: BM25 docs file is ~3.6 MB at full scale (Estimate) and is fetched on the first query; result rows fetch
+   one films shard each. Proposals in the P2A-07 report; need 03, 08 and 00.
 
 ## 6. Proposal: explore all films, lazy-loaded (P2 input, design only)
+
+Superseded in part by 2.8 and the P2A-07 measurements (films mod 2,048 built as a parameter; title index uses key
+ranges, not hashed 3-character prefixes; browse pages not built). Kept for history.
 
 Owner decisions 2026-12-22: posters hot-linked; the site lets visitors explore every film in the snapshot, not only
 the pool. Comparison (neighbours, BM25, DNA, pairs) stays pool-only. Explorable set: 02's options E1-E6

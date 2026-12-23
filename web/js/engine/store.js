@@ -6,12 +6,19 @@ import { termShard } from "./crc32.js";
 import { queryTerms, scoreBm25 } from "./bm25.js";
 import { TOKENIZER_VERSION } from "./tokenizer.js";
 import { resilientFetcher } from "./net.js";
+import { TITLE_NORM, titleNorm, minTitleChars, findLeaves, prepareLeaf, matchLeaves, cmpCodePoints } from "./titles.js";
 
-export const SUPPORTED_SCHEMA = [1];
+// Schema 1: v1/ paths, pool films only (proof-s5000). Schema 2 (backend.md 2.8): every film of the slice has a films
+// record and title entries; cards, neighbour lists and the analysed pool stay pool-only; new kind "titles".
+export const SUPPORTED_SCHEMA = [1, 2];
 // Highest format_version this reader understands, per kind. Kinds not listed are ignored.
 // films 2 = films 1 plus the optional poster path key `p` (backend.md 2.6; owner decision 2026-12-22). 1 still reads.
-export const MAX_FORMAT = { cards: 1, films: 2, neighbours: 1, bm25: 1, lookup: 1 };
+// films 3 = same keys, records for non-pool films too; pool flag = films index pool_tiers includes rec.tr (2.8).
+export const MAX_FORMAT = { cards: 1, films: 3, neighbours: 1, bm25: 1, lookup: 1, titles: 1 };
 export const REQUIRED_KINDS = ["cards", "films", "neighbours", "bm25"];
+export const REQUIRED_KINDS_V2 = ["titles"];
+// Title search reads at most this many leaves per lookup; a range spanning more is reported as partial.
+export const TITLE_MAX_LEAVES = 2;
 
 export class DataError extends Error {
   constructor(code, msg, extra = {}) { super(msg); this.name = "DataError"; this.code = code; Object.assign(this, extra); }
@@ -42,6 +49,11 @@ export class Store {
     this.docsP = null;
     this.genresP = null;
   }
+
+  // True when the cards file lists every published film (schema 1). In schema 2 cards hold pool films only, so
+  // search result rows take their titles from films records instead.
+  cardsCoverAll() { return !this.manifest || this.manifest.schema_version < 2; }
+  hasTitleIndex() { return !!(this.manifest && this.manifest.kinds && this.manifest.kinds.titles); }
 
   // ---------- manifest ----------
   async loadManifest() {
@@ -166,6 +178,51 @@ export class Store {
     });
   }
 
+  // Is this films record in the analysed pool? Schema 1 publishes pool films only; schema 2 marks the pool with
+  // films index pool_tiers (a record whose tr is in it). A missing record is not in the pool.
+  async inPool(rec) {
+    if (!rec) return false;
+    return isPoolRecord(rec, await this.kindIndex("films"));
+  }
+
+  // ---------- titles (schema 2) ----------
+  titleLeafPath(ix, k) {
+    const indexPath = this.kindInfo("titles").index;
+    const dir = indexPath.slice(0, indexPath.lastIndexOf("/") + 1);
+    const leaf = ix.leaves[k];
+    if (!leaf) return null;
+    const width = String(ix.leaves.length - 1).length;
+    return `${dir}${String(k).padStart(width, "0")}.${leaf[1]}.json.gz`;
+  }
+
+  async titleParams() {
+    const ix = await this.kindIndex("titles");
+    if (ix.norm !== TITLE_NORM) throw new DataError("unsupported_format", `titles norm ${ix.norm}, this page has ${TITLE_NORM}`);
+    if (ix.order && ix.order !== "code points") throw new DataError("unsupported_format", `titles order ${ix.order}`);
+    return ix;
+  }
+
+  // Title lookup in the title index. Returns {q, minChars, tooShort, rows: [{id, t, ot, y, match}], total,
+  // leaves (leaves in the key range), leavesRead, partial (range had more leaves than were read)}.
+  async titleSearch(input, { limit = 48, maxLeaves = TITLE_MAX_LEAVES } = {}) {
+    const q = titleNorm(input);
+    const minChars = minTitleChars(q);
+    const empty = { q, minChars, rows: [], total: 0, leaves: 0, leavesRead: 0, partial: false };
+    if (!q || [...q].length < minChars) return { ...empty, tooShort: true };
+    return this.withRetry(async () => {
+      const ix = await this.titleParams();
+      const los = ix.leaves.map((l) => l[0]);
+      const ks = findLeaves(q, los);
+      const read = ks.slice(0, maxLeaves);
+      const leaves = await Promise.all(read.map((k) => {
+        const path = this.titleLeafPath(ix, k);
+        return this.getFile(path, (u8) => prepareLeaf(decodeJson(u8), ix.articles));
+      }));
+      const m = matchLeaves(leaves, q, limit);
+      return { ...empty, tooShort: false, rows: m.rows, total: m.total, leaves: ks.length, leavesRead: read.length, partial: ks.length > read.length };
+    });
+  }
+
   // ---------- neighbours ----------
   async neighbours(id) {
     return this.withRetry(async () => {
@@ -244,7 +301,7 @@ export function checkManifest(m) {
     throw new DataError("unsupported_schema", `schema_version ${m.schema_version} is not in [${SUPPORTED_SCHEMA}]`);
   }
   const kinds = m.kinds || {};
-  for (const k of REQUIRED_KINDS) {
+  for (const k of m.schema_version >= 2 ? [...REQUIRED_KINDS, ...REQUIRED_KINDS_V2] : REQUIRED_KINDS) {
     if (!kinds[k]) throw new DataError("unsupported_schema", `manifest has no kind ${k}`);
   }
   for (const [k, v] of Object.entries(kinds)) {
@@ -253,6 +310,14 @@ export function checkManifest(m) {
     }
   }
 }
+
+export function isPoolRecord(rec, filmsIndex) {
+  if (!rec) return false;
+  const tiers = filmsIndex && filmsIndex.pool_tiers;
+  return Array.isArray(tiers) ? tiers.includes(rec.tr) : true;
+}
+
+export { cmpCodePoints };
 
 function buildCards(c) {
   const n = c.id.length;

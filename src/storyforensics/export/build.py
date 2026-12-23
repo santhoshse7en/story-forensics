@@ -1,7 +1,13 @@
-"""S8 export: corpus + BM25 + neighbours -> static data tree (backend.md 2.2-2.6). Owner: 07.
+"""S8 export: corpus + BM25 + neighbours -> static data tree (backend.md 2.2-2.6, 2.8). Owner: 07.
 
 Pure transform. Reads only the declared inputs; never reads vote_count or any column not listed in CORPUS_COLUMNS.
-Writes staging/<build_id>/ (manifest.json + v1/...). Same inputs -> same bytes.
+Writes staging/<build_id>/ (manifest.json + v<schema>/...). Same inputs and parameters -> same bytes.
+
+Two schemas (backend.md 2.8):
+  1  proof slice: pool films only, every per-film kind `tmdb_id mod 512`, bm25 4,096 term shards, paths v1/.
+  2  ADR 0005 families: film records for every film of the slice (non-pool films included), title index for every
+     film, neighbours for pool films, bm25 over films with overview >= min chars; shard counts are build
+     parameters (Params) recorded in the kind indexes and the manifest; paths v2/.
 """
 from __future__ import annotations
 
@@ -12,17 +18,54 @@ import re
 import shutil
 import tomllib
 import subprocess
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import pandas as pd
 import pyarrow.parquet as pq
 
-from . import binfmt
-from .jsonfmt import N_SHARDS, N_TERM_SHARDS, X_MAX, cut_overview, dumps, film_shard, gz, h16, sha256, term_shard
+from . import binfmt, titles as tix
+from .jsonfmt import (N_SHARDS, N_TERM_SHARDS, X_MAX, cut_overview, dumps, film_shard, gz, h16, sha256, shard_stem,
+                      shard_width, term_shard)
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 1  # schema of the default (proof-s5000) profile; Params.schema decides per build
 # films 2: optional key "p" (poster path) added; backend.md 2.6 bumps format_version for a new optional key.
 FORMATS = {"cards": 1, "films": 2, "neighbours": 1, "bm25": 1, "lookup": 1}
+# Schema 2 (backend.md 2.8): films 3 = records for non-pool films too (tr "lexical"/"none", x may be ""), pool flag
+# defined by films index `pool_tiers`; new kind titles 1.
+FORMATS_V2 = {"cards": 1, "films": 3, "neighbours": 1, "bm25": 1, "lookup": 1, "titles": 1}
+POOL_TIERS = ["dense", "dense_dna"]
+E1_FILMS = 1_219_849          # 02, P2A-02 (Measured): full explorable set the schema-2 moduli are scaled against
+
+
+@dataclass(frozen=True)
+class Params:
+    """Partition parameters. Schema 1 fixes them (512 / 512 / 4,096); schema 2 records them in the manifest."""
+    schema: int = 1
+    films_mod: int = N_SHARDS
+    nb_mod: int = N_SHARDS
+    bm25_shards: int = N_TERM_SHARDS
+    title_cap_bytes: int = 65_536
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+V1 = Params()
+FULL_V2 = Params(schema=2, films_mod=2048, nb_mod=512, bm25_shards=4096)
+# proof-s50000: moduli scaled so per-shard bytes match the full E1 build (P2A-07):
+#   films 2048 x 50,000 / 1,219,849 = 83.9 -> 84; neighbours 512 x 11,485 / 279,624 = 21.0 -> 21;
+#   bm25 4,096 x 1,006,939 postings / ~25.8 M (03's Heaps Estimate at 1,036,958 docs) = 159.9 -> 160.
+PROFILES = {"proof-s5000": V1,
+            "proof-s50000": Params(schema=2, films_mod=84, nb_mod=21, bm25_shards=160)}
+
+
+def default_params(slice_name: str) -> Params:
+    return PROFILES.get(slice_name, FULL_V2)
+
+
+def formats(params: Params) -> dict:
+    return FORMATS if params.schema == 1 else FORMATS_V2
 # The only corpus columns the exporter reads (E2/E3: vote_count, imdb ids never enter the export view).
 CORPUS_COLUMNS = ["id", "title", "original_title", "year", "original_language", "genre_ids", "runtime",
                   "director_names", "poster_path", "overview", "text_md5", "tier", "in_pool"]
@@ -51,6 +94,7 @@ class Inputs:
 
     def __init__(self, root: Path, slice_name: str):
         self.root = root
+        self.slice_name = slice_name
         self.corpus_dir = root / "data" / "corpus" / slice_name
         self.index_dir = root / "data" / "index" / slice_name
         self.site_toml = root / "config" / "site.toml"
@@ -63,12 +107,16 @@ class Inputs:
             raise ValueError("embed meta.json fingerprint != neighbours.json embed_fp")
 
 
-def build_identity(inp: Inputs) -> dict:
-    """backend.md 1.3: <snapshot>-<h8>[-s<N>][-dirty]."""
+def build_identity(inp: Inputs, params: Params | None = None) -> dict:
+    """backend.md 1.3: <snapshot>-<h8>[-s<N>][-dirty]. Schema 2 adds the partition parameters to export_fp."""
+    params = params or default_params(inp.slice_name)
     src = inp.corpus_manifest["source"]
     source_fp = canon_fp({k: src[k] for k in ("snapshot", "built_utc", "size", "mtime")})
-    export_fp = canon_fp({"schema_version": SCHEMA_VERSION, "formats": FORMATS,
-                          "site_toml_sha256": file_sha(inp.site_toml)})
+    efp = {"schema_version": params.schema, "formats": formats(params), "site_toml_sha256": file_sha(inp.site_toml)}
+    if params.schema != 1:
+        efp["partition"] = params.as_dict()
+        efp["titles"] = {"norm": tix.NORM_VERSION, "leaves": tix.LEAF_RULE, "articles": list(tix.ARTICLES)}
+    export_fp = canon_fp(efp)
     head, dirty = git_info(inp.root)
     sample = {"seed": inp.corpus_manifest.get("seed"), "n": inp.corpus_manifest.get("n")}
     fps = {"source_fp": source_fp, "code_commit": head, "embed_fp": inp.embed_meta["embed_fp"],
@@ -93,13 +141,14 @@ def created_utc(root: Path, build_id: str) -> str:
 class Tree:
     """Collects files in memory, names them by content hash, tracks per-kind sizes."""
 
-    def __init__(self):
+    def __init__(self, root: str = "v1"):
+        self.root = root
         self.files: dict[str, bytes] = {}
         self.kinds: dict[str, dict] = {}
 
     def add(self, kind: str, stem: str, ext: str, raw: bytes, compress: bool) -> str:
         stored = gz(raw) if compress else raw
-        rel = f"v1/{kind}/{stem}.{h16(stored)}.{ext}" + (".gz" if compress else "")
+        rel = f"{self.root}/{kind}/{stem}.{h16(stored)}.{ext}" + (".gz" if compress else "")
         if rel in self.files:
             raise ValueError(f"duplicate file {rel}")
         self.files[rel] = stored
@@ -110,10 +159,12 @@ class Tree:
         return rel
 
 
-def load_published(inp: Inputs) -> list[dict]:
-    """Published films (in_pool), sorted by id, as plain Python values (None stays None)."""
+def load_published(inp: Inputs, params: Params | None = None) -> list[dict]:
+    """Published films sorted by id, as plain Python values (None stays None).
+    Schema 1: pool films only (ADR 0003). Schema 2: every film of the slice (ADR 0005)."""
+    params = params or default_params(inp.slice_name)
     t = pq.read_table(inp.corpus_dir / "corpus.parquet", columns=CORPUS_COLUMNS)
-    rows = [r for r in t.to_pylist() if r["in_pool"]]
+    rows = [r for r in t.to_pylist() if r["in_pool"] or params.schema != 1]
     rows.sort(key=lambda r: r["id"])
     if len({r["id"] for r in rows}) != len(rows):
         raise ValueError("duplicate tmdb_id in corpus")
@@ -126,8 +177,22 @@ def poster_re(root: Path) -> re.Pattern:
     return re.compile(cfg["validate"]["film_p_pattern"])
 
 
-def film_record(r, p_re: re.Pattern) -> tuple[dict, bool]:
-    x, was_cut = cut_overview(r["overview"])
+def deny_strings(root: Path) -> list[re.Pattern]:
+    """10's [deny] string_patterns (IMDb-like ids); a published overview or BM25 term must not match them."""
+    cfg = tomllib.loads((root / "config" / "site.toml").read_text())
+    return [re.compile(x) for x in cfg["deny"]["string_patterns"]]
+
+
+def x_withheld(r, deny_res) -> bool:
+    """True if the cut overview contains a denied string (P2A: one overview quotes an IMDb id); x is then ""."""
+    x, _ = cut_overview(r["overview"] or "")
+    return any(d.search(x) for d in deny_res)
+
+
+def film_record(r, p_re: re.Pattern, deny_res=()) -> tuple[dict, bool]:
+    x, was_cut = cut_overview(r["overview"] or "")
+    if deny_res and x_withheld(r, deny_res):
+        x, was_cut = "", False
     rec = {"id": int(r["id"]), "t": r["title"]}
     if r["original_title"] and r["original_title"] != r["title"]:
         rec["ot"] = r["original_title"]
@@ -148,45 +213,89 @@ def film_record(r, p_re: re.Pattern) -> tuple[dict, bool]:
     return rec, was_cut
 
 
-def kind_index(tree: Tree, kind: str, params: dict, hashes: list) -> str:
-    obj = {"kind": kind, "format_version": FORMATS[kind], **params, "hashes": hashes}
+def kind_index(tree: Tree, kind: str, params: dict, hashes: list, fmts: dict = FORMATS) -> str:
+    obj = {"kind": kind, "format_version": fmts[kind], **params, "hashes": hashes}
     return tree.add(kind, "index", "json", dumps(obj), compress=False)
 
 
-def export(root: Path, slice_name: str, out_dir: Path, created: str | None = None) -> dict:
+def bm25_doc_ids(films: list[dict], bmeta: dict, params: Params) -> list[int]:
+    """Films the BM25 index must cover: all published films (schema 1); overview >= min chars (schema 2)."""
+    if params.schema == 1:
+        return [r["id"] for r in films]
+    lo = int(bmeta["min_overview_chars"])
+    return [r["id"] for r in films if len(r["overview"] or "") >= lo]
+
+
+def export(root: Path, slice_name: str, out_dir: Path, created: str | None = None,
+           params: Params | None = None) -> dict:
     inp = Inputs(root, slice_name)
-    ident = build_identity(inp)
+    params = params or default_params(slice_name)
+    fmts = formats(params)
+    ident = build_identity(inp, params)
     bid = ident["build_id"]
     created = created or created_utc(root, bid)
-    tree = Tree()
-    films = load_published(inp)
+    v = f"v{params.schema}"
+    tree = Tree(v)
+    films = load_published(inp, params)
     ids = [r["id"] for r in films]
-    id_set = set(ids)
+    pool_ids = [r["id"] for r in films if r["in_pool"]]
+    pool_set = set(pool_ids)
+    bad_tier = [r["id"] for r in films if bool(r["in_pool"]) != (r["tier"] in POOL_TIERS)]
+    if bad_tier:
+        raise ValueError(f"in_pool disagrees with tier for {bad_tier[:5]}")
+    fm, nm, bs = params.films_mod, params.nb_mod, params.bm25_shards
 
     # --- films + cards ----------------------------------------------------------------------------
     shards: dict[int, list] = {}
-    n_cut, written_keys, p_re = 0, set(), poster_re(root)
+    n_cut, written_keys, p_re, deny_res = 0, set(), poster_re(root), deny_strings(root)
+    withheld = [r["id"] for r in films if x_withheld(r, deny_res)]
     n_poster = sum(1 for r in films if r["poster_path"])
     cards = {"id": [], "t": [], "y": [], "l": []}
     for r in films:
-        rec, was_cut = film_record(r, p_re)
+        rec, was_cut = film_record(r, p_re, deny_res)
         n_cut += was_cut
         written_keys |= rec.keys()
-        shards.setdefault(film_shard(rec["id"]), []).append(rec)
-        cards["id"].append(rec["id"]); cards["t"].append(rec["t"])
-        cards["y"].append(rec.get("y")); cards["l"].append(rec["l"])
-    film_hashes = [None] * N_SHARDS
+        shards.setdefault(film_shard(rec["id"], fm), []).append(rec)
+        if r["in_pool"]:  # cards: pool films only (schema 1: all published films are pool films)
+            cards["id"].append(rec["id"]); cards["t"].append(rec["t"])
+            cards["y"].append(rec.get("y")); cards["l"].append(rec["l"])
+    film_hashes = [None] * fm
     for s in sorted(shards):
-        rel = tree.add("films", f"{s:03d}", "json", dumps(shards[s]), compress=True)
+        rel = tree.add("films", shard_stem(s, fm), "json", dumps(shards[s]), compress=True)
         film_hashes[s] = rel.split(".")[1]
-    films_ix = kind_index(tree, "films", {"shards": N_SHARDS, "key": "tmdb_id mod 512",
-                                          "pattern": "v1/films/{sss}.{h16}.json.gz", "x_max_chars": X_MAX,
-                                          "x_cut": n_cut, "records": len(ids),
-                                          "p_published": sum(1 for v in shards.values() for r in v if "p" in r),
-                                          "p_dropped_invalid": n_poster - sum(1 for v in shards.values() for r in v if "p" in r),
-                                          "p_url": "https://image.tmdb.org/t/p/{size}{p}"}, film_hashes)
+    n_p = sum(1 for vv in shards.values() for r in vv if "p" in r)
+    fix = {"shards": fm, "key": f"tmdb_id mod {fm}",
+           "pattern": f"{v}/films/{{{'s' * shard_width(fm)}}}.{{h16}}.json.gz", "x_max_chars": X_MAX,
+           "x_cut": n_cut, "records": len(ids), "p_published": n_p, "p_dropped_invalid": n_poster - n_p,
+           "p_url": "https://image.tmdb.org/t/p/{size}{p}"}
+    if params.schema != 1:
+        fix.update({"pool_tiers": POOL_TIERS, "pool_records": len(pool_ids),
+                    "x_empty": sum(1 for r in films if not r["overview"]), "x_withheld_denied_string": len(withheld)})
+    elif withheld:
+        raise ValueError(f"schema 1 build has overviews with denied strings: {withheld[:5]}")
+    films_ix = kind_index(tree, "films", fix, film_hashes, fmts)
     cards_rel = tree.add("cards", "cards", "json", dumps(cards), compress=True)
     written_keys |= set(cards)
+
+    # --- titles (schema 2) --------------------------------------------------------------------------
+    titles_ix, n_title_entries, title_leaves = None, 0, {}
+    if params.schema != 1:
+        tf = [{"id": r["id"], "t": r["title"], "ot": r["original_title"],
+               "y": int(r["year"]) if r["year"] is not None else None} for r in films]
+        leaves, oversize = tix.build_leaves(tf, params.title_cap_bytes)
+        rows, n_leaves = [], len(leaves)
+        for k, (lo, members) in enumerate(leaves):
+            obj = tix.leaf_obj(members)
+            rel = tree.add("titles", shard_stem(k, n_leaves), "json", dumps(obj), compress=True)
+            rows.append([lo, rel.split(".")[1], len(obj["id"])])
+            n_title_entries += len(obj["id"])
+        title_leaves = leaves
+        tobj = {"kind": "titles", "format_version": fmts["titles"], "norm": tix.NORM_VERSION,
+                "articles": list(tix.ARTICLES), "leaf_rule": tix.LEAF_RULE, "order": "code points", "cap_bytes": params.title_cap_bytes,
+                "pattern": f"{v}/titles/{{{'n' * shard_width(n_leaves)}}}.{{h16}}.json.gz",
+                "films": len(ids), "entries": n_title_entries, "keys": len(tix.entries_of(tf)),
+                "oversize": oversize, "leaves": rows}
+        titles_ix = tree.add("titles", "index", "json", dumps(tobj), compress=False)
 
     # --- neighbours -------------------------------------------------------------------------------
     nb = pd.read_parquet(inp.index_dir / "neighbours.parquet").sort_values(["tmdb_id", "rank"], kind="stable")
@@ -197,30 +306,35 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
         lists.setdefault(int(tid), []).append((int(nid), int(sc), int(src)))
     nb_shards: dict[int, list] = {}
     for tid in sorted(lists):
-        if tid in id_set:
-            nb_shards.setdefault(film_shard(tid), []).append((tid, lists[tid]))
-    nb_hashes = [None] * N_SHARDS
+        if tid in pool_set:
+            nb_shards.setdefault(film_shard(tid, nm), []).append((tid, lists[tid]))
+    nb_hashes = [None] * nm
     for s in sorted(nb_shards):
-        rel = tree.add("neighbours", f"{s:03d}", "bin",
+        rel = tree.add("neighbours", shard_stem(s, nm), "bin",
                        binfmt.write_neighbours(s, nb_shards[s], with_src), compress=True)
         nb_hashes[s] = rel.split(".")[1]
     p = inp.nb_meta["params"]
     nb_ix = kind_index(tree, "neighbours", {
-        "shards": N_SHARDS, "key": "tmdb_id mod 512", "pattern": "v1/neighbours/{sss}.{h16}.bin.gz",
+        "shards": nm, "key": f"tmdb_id mod {nm}",
+        "pattern": f"{v}/neighbours/{{{'s' * shard_width(nm)}}}.{{h16}}.bin.gz",
         "k": p["k"], "src_present": with_src, "fusion": p["fusion"], "nb_fp": inp.nb_meta["nb_fp"],
         "score": "u8 = round(255 * fused / fused of rank 1); orders only, not a measure",
         "src_bits": {"0": "bm25", "1": "dense", "2": "reverse only", "3": "reranked"},
-        "lists": sum(len(v) for v in nb_shards.values())}, nb_hashes)
+        "lists": sum(len(vv) for vv in nb_shards.values())}, nb_hashes, fmts)
 
     # --- bm25 -------------------------------------------------------------------------------------
     bdir = inp.index_dir / "bm25"
     docs = pd.read_parquet(bdir / "docs.parquet").sort_values("doc")
-    if docs["tmdb_id"].tolist() != ids or docs["doc"].tolist() != list(range(len(ids))):
-        raise ValueError("bm25 docs do not match the published films in tmdb_id order")
+    doc_ids = bm25_doc_ids(films, inp.bm25_meta, params)
+    if docs["tmdb_id"].tolist() != doc_ids or docs["doc"].tolist() != list(range(len(doc_ids))):
+        raise ValueError("bm25 docs do not match the published films in its scope, in tmdb_id order")
     docs_rel = tree.add("bm25", "docs", "bin", binfmt.write_bm25_docs(
         list(zip(docs.tmdb_id.astype(int).tolist(), docs.doc_length.astype(int).tolist()))), compress=True)
     post = pd.read_parquet(bdir / "postings.parquet")
     by_term: dict[str, tuple[list, list]] = {}
+    denied_terms = {w for w in set(post.term.tolist()) if any(d.search(w) for d in deny_res)}
+    if denied_terms:
+        post = post[~post.term.isin(denied_terms)]
     for term, d, tf in zip(post.term.tolist(), post.doc.tolist(), post.tf.tolist()):
         e = by_term.setdefault(term, ([], []))
         e[0].append(int(d)); e[1].append(int(tf))
@@ -229,19 +343,27 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
         dl, tl = by_term[term]
         if dl != sorted(dl):
             raise ValueError(f"postings of {term!r} not sorted by doc")
-        term_shards.setdefault(term_shard(term), []).append((term, dl, tl))
-    bm_hashes = [None] * N_TERM_SHARDS
+        term_shards.setdefault(term_shard(term, bs), []).append((term, dl, tl))
+    bm_hashes = [None] * bs
     for s in sorted(term_shards):
-        rel = tree.add("bm25", f"{s:04d}", "bin", binfmt.write_bm25_shard(s, term_shards[s]), compress=True)
+        rel = tree.add("bm25", shard_stem(s, bs), "bin", binfmt.write_bm25_shard(s, term_shards[s]), compress=True)
         bm_hashes[s] = rel.split(".")[1]
     bmeta = inp.bm25_meta
     total_dl = int(docs.doc_length.astype(int).sum())
-    bm_ix = kind_index(tree, "bm25", {
-        "shards": N_TERM_SHARDS, "key": "crc32(term utf-8) mod 4096", "pattern": "v1/bm25/{tttt}.{h16}.bin.gz",
-        "empty_shard": "hash null: no term of the index falls in this shard; do not fetch, treat as no match",
-        "docs": docs_rel, "N": len(ids), "total_dl": total_dl, "avgdl": total_dl / len(ids),
-        "k1": bmeta["k1"], "b": bmeta["b"], "tokenizer": bmeta["tokenizer"], "stopwords": bmeta["stopwords"],
-        "terms": len(by_term), "postings": len(post), "idf": bmeta["idf"], "score": bmeta["score"]}, bm_hashes)
+    nd = len(doc_ids)
+    bix = {"shards": bs, "key": f"crc32(term utf-8) mod {bs}",
+           "pattern": f"{v}/bm25/{{{'t' * shard_width(bs)}}}.{{h16}}.bin.gz",
+           "empty_shard": "hash null: no term of the index falls in this shard; do not fetch, treat as no match",
+           "docs": docs_rel, "N": nd, "total_dl": total_dl, "avgdl": total_dl / nd,
+           "k1": bmeta["k1"], "b": bmeta["b"], "tokenizer": bmeta["tokenizer"], "stopwords": bmeta["stopwords"],
+           "terms": len(by_term), "postings": len(post), "idf": bmeta["idf"], "score": bmeta["score"]}
+    if params.schema != 1:
+        bix.update({"scope": f"published films with overview >= {bmeta['min_overview_chars']} characters",
+                    "min_overview_chars": int(bmeta["min_overview_chars"]),
+                    "terms_withheld_denied_string": len(denied_terms)})
+    elif denied_terms:
+        raise ValueError(f"schema 1 build has denied bm25 terms: {sorted(denied_terms)[:5]}")
+    bm_ix = kind_index(tree, "bm25", bix, bm_hashes, fmts)
 
     # --- lookup -----------------------------------------------------------------------------------
     genres = json.loads((inp.corpus_dir / "genres.json").read_text())
@@ -254,14 +376,35 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
     audit = {"build_id": bid, "files": files, "totals": totals,
              "kinds": {k: tree.kinds[k] for k in sorted(tree.kinds)}}
     audit_raw = dumps(audit)
-    audit_rel = f"v1/builds/{bid}.json"
+    audit_rel = f"{v}/builds/{bid}.json"
     test_reasons = []
     if ident["sample"]["n"]:
         test_reasons.append(f"sample build -s{ident['sample']['n']} (backend.md 1.3: never deployed publicly)")
     if ident["dirty"]:
         test_reasons.append("dirty worktree (backend.md 1.3, E12)")
+    counts = {"published_films": len(ids), "neighbour_lists": sum(len(vv) for vv in nb_shards.values()),
+              "dna_films": 0, "pairs": 0, "overview_cut": n_cut, "films_with_p": n_p}
+    kinds = {
+        "cards": {"format_version": fmts["cards"], "file": cards_rel},
+        "films": {"format_version": fmts["films"], "index": films_ix},
+        "neighbours": {"format_version": fmts["neighbours"], "index": nb_ix},
+        "bm25": {"format_version": fmts["bm25"], "index": bm_ix},
+        "lookup": {"format_version": fmts["lookup"], "genres": genres_rel},
+    }
+    extra = {}
+    if params.schema != 1:
+        counts.update({"pool_films": len(pool_ids), "bm25_docs": nd, "title_entries": n_title_entries,
+                       "title_leaves": len(title_leaves), "cards": len(cards["id"])})
+        kinds["titles"] = {"format_version": fmts["titles"], "index": titles_ix}
+        extra = {"partition": {**params.as_dict(), "full_scale": FULL_V2.as_dict(),
+                               "scale_note": "proof moduli scaled so per-shard bytes match the full E1 build"
+                                             if params != FULL_V2 else "full scale"},
+                 "scope": {"films": "every film of the slice", "titles": "every film of the slice",
+                           "cards": "pool films only", "neighbours": "pool films only",
+                           "bm25": f"films with overview >= {bmeta['min_overview_chars']} characters",
+                           "pool_tiers": POOL_TIERS}}
     manifest = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": params.schema,
         "build_id": bid,
         "snapshot_date": ident["snapshot_date"],
         "source": {"name": "tmdb", "built_utc": ident["built_utc"]},
@@ -278,19 +421,12 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
                       "embed_fp": inp.embed_meta["embed_fp"], "story_dna_prompt": None, "story_dna_schema": None,
                       "concept_vocab": None, "evidence_rules": None, "tropes_sha256": None},
         "inputs": {"corpus_build_id": inp.corpus_manifest["build_id"], "slice": slice_name},
-        "counts": {"published_films": len(ids), "neighbour_lists": sum(len(v) for v in nb_shards.values()),
-                   "dna_films": 0, "pairs": 0, "overview_cut": n_cut,
-                   "films_with_p": sum(1 for v in shards.values() for r in v if "p" in r)},
+        "counts": counts,
+        **extra,
         "licence_review": {"doc": "docs/architecture/licensing.md", "accepted_by_owner": None},
         "fields_published": [k for k in FILM_KEYS if k in written_keys],
         "attribution": ATTRIBUTION,
-        "kinds": {
-            "cards": {"format_version": FORMATS["cards"], "file": cards_rel},
-            "films": {"format_version": FORMATS["films"], "index": films_ix},
-            "neighbours": {"format_version": FORMATS["neighbours"], "index": nb_ix},
-            "bm25": {"format_version": FORMATS["bm25"], "index": bm_ix},
-            "lookup": {"format_version": FORMATS["lookup"], "genres": genres_rel},
-        },
+        "kinds": kinds,
         "audit": {"file": audit_rel, "sha256": sha256(audit_raw)},
         "totals": {"files": totals["files"] + 1, "bytes": totals["bytes"] + len(audit_raw)},
     }

@@ -37,6 +37,8 @@ export default function filmView({ match }) {
 
 function render(f, res, m, dna) {
   const excerpt = f.x || "";
+  // res.pool false: a schema-2 film outside the analysed pool. Its record is all there is; no neighbour list exists.
+  const outside = res.pool === false;
   const flat = dna ? flattenDna(dna, excerpt) : null;
   const fullChars = dna ? dna.source.chars : excerpt.length;
 
@@ -51,8 +53,9 @@ function render(f, res, m, dna) {
 
   const head = h("section", { class: "profile-head" },
     h("div", { class: "wrap profile-head-in" },
-      poster(f, "lg", "w500"),
+      poster(res.film ? { ...f, p: typeof f.p === "string" ? f.p : null } : f, "lg", "w500"),
       h("div", { class: "profile-id" },
+        outside ? h("p", {}, h("span", { class: "chip chip-status", "data-pool": "outside" }, C.outsidePool)) : null,
         h("h1", { class: "h1 profile-title" }, f.t),
         facts,
         h("div", { class: "profile-actions" },
@@ -81,7 +84,7 @@ function render(f, res, m, dna) {
       h("p", { class: "tiny faint" }, C.dnaMapNote),
       disclose(`All ${flat.elements.length} extracted elements, with quotes and review`, elementIndex(flat)));
   } else {
-    dnaSec.append(note(C.dnaNone));
+    dnaSec.append(note(outside ? C.dnaOutside : C.dnaNone));
   }
 
   // Completeness
@@ -92,19 +95,20 @@ function render(f, res, m, dna) {
     h("table", { class: "ledger compact" }, h("tbody", {},
       row("Synopsis", excerpt ? `${excerpt.length} characters published` : "None"),
       dna ? row("Full synopsis", `${fullChars} characters`) : null,
-      row("Search coverage", C.tier[f.tr] || "Not recorded"),
+      row("Search coverage", outside ? C.coverageOutside([...excerpt].length >= 40) : (C.tier[f.tr] || "Not recorded")),
       row("Story DNA", flat ? `${stated} of 11 elements stated` : "Not extracted"),
       flat ? row("Review", `${Object.entries(vcount).map(([k, n]) => `${n} ${REVIEW_WORD[k] || k}`).join(", ")} (pilot, read by its author)`) : null,
       row("Ending described", flat ? (flat.slots.find((s) => s.key === "resolution").status === "stated" ? "Yes" : "No") : "Unknown"),
-      row("Similar-films list", res.neighbours ? `${res.neighbours.length} films` : "None"),
+      row("Similar-films list", outside ? C.noListOutsidePool : (res.neighbours ? `${res.neighbours.length} films` : "None")),
       row("Scene text", "None in the data"))),
     h("p", { class: "tiny faint" }, `TMDB id ${f.id}. Snapshot ${m.snapshot_date}.`));
 
   // Similar films
   const sim = h("section", { class: "profile-sec", "aria-labelledby": "sim-h" },
-    h("h2", { class: "h3", id: "sim-h" }, C.similarHead),
-    h("p", { class: "small muted measure" }, C.similarExplain), howLegend());
-  if (!res.neighbours || !res.neighbours.length) sim.append(note(C.noNeighbours));
+    h("h2", { class: "h3", id: "sim-h" }, C.similarHead));
+  if (outside) sim.append(note(C.outsidePoolNote, { strong: `${C.outsidePool}.` }), h("p", { class: "small muted measure" }, C.poolRule));
+  else sim.append(h("p", { class: "small muted measure" }, C.similarExplain), howLegend());
+  if (outside) { /* no list by design */ } else if (!res.neighbours || !res.neighbours.length) sim.append(note(C.noNeighbours));
   else {
     const list = h("ol", { class: "strips" });
     const add = (from, to) => res.neighbours.slice(from, to).forEach((n) => list.append(neighbourRow(f, n)));

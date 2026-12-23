@@ -22,7 +22,14 @@ import tomllib
 from html.parser import HTMLParser
 from pathlib import Path
 
+BUILDS_DIR = re.compile(r"v\d+/builds/")  # audit files of any schema version (v1/, v2/, ...)
 HASHED_NAME = re.compile(r"\.([0-9a-f]{16})\.(json|json\.gz|bin|bin\.gz)$")
+
+
+def is_meta_path(rel: str) -> bool:
+    """Build metadata under data/: an audit file in v<N>/builds/ or a kind index (index.<h16>.json). Metadata gets the
+    deny checks but not the per-kind record allow-list (it names fields, e.g. fields_published)."""
+    return bool(BUILDS_DIR.match(rel)) or rel.rsplit("/", 1)[-1].startswith("index.")
 
 
 def sha256(path: Path) -> str:
@@ -343,7 +350,7 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
         walk(obj, keys, strings)
         if synthetic:
             errors += synthetic_id_errors(obj, rel)
-        is_meta = rel.startswith("v1/builds/") or "/index." in f"/{p.name}"
+        is_meta = is_meta_path(rel)
         for k in keys:
             if any(r.search(k) for r in key_res) and not (is_meta and k == "fields_published"):
                 errors.append(f"denied key {k!r} in data/{rel}")

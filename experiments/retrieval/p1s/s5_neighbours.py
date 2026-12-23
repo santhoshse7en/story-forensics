@@ -12,8 +12,8 @@ import time
 import numpy as np
 import pandas as pd
 
-from p1s_lib import (BM25, CACHE_EMBED, CORPUS, DEPTH, EMBED_CFG, EMBED_CFG_INST, INDEX, NB_K, RRF_K, TOKENIZER_VERSION,
-                     fp, fuse_bidir, rank_matrix)
+from p1s_lib import (BM25, CACHE_EMBED, DEPTH, EMBED_CFG, EMBED_CFG_INST, INDEX, NB_K, RRF_K, TOKENIZER_VERSION,
+                     fp, fuse_bidir, load_corpus, rank_matrix)
 
 
 def load_vecs(cfg, ids):
@@ -26,21 +26,25 @@ def load_vecs(cfg, ids):
 
 def build(with_inst=False):
     """Score and rank matrices in sorted-tmdb_id order. Returns dict of arrays."""
-    corp = pd.read_parquet(CORPUS / "corpus.parquet", columns=["id", "overview", "text_md5"]).sort_values("id")
+    corp = load_corpus(["id", "overview", "text_md5"], "pool").sort_values("id")  # neighbours among pool films;
+    # BM25 statistics (N, df, avgdl) come from the pool films only, as in P1S
     ids = corp.id.to_numpy()
     out = {"ids": ids, "timing": {}}
     t = time.time()
     ix = BM25(ids.tolist(), corp.overview.tolist())
     assert (ix.ids == ids).all()
     S = np.stack([ix.scores(t_) for t_ in corp.overview])
+    del ix
     np.fill_diagonal(S, -np.inf); S[S == 0] = -np.inf  # docs sharing no term are not BM25 candidates
     out["timing"]["bm25_scores_s"] = round(time.time() - t, 1)
     t = time.time()
     out["R_bm25"] = rank_matrix(S, ids)
+    del S
     E = load_vecs(EMBED_CFG, ids)
     C = E @ E.T
     np.fill_diagonal(C, -np.inf)
     out["R_dense"] = rank_matrix(C, ids)
+    del C
     if with_inst:
         Q = load_vecs(EMBED_CFG_INST, ids)
         CI = Q @ E.T  # instruction query side vs plain document side (P1 "qwen3_inst")

@@ -5,6 +5,8 @@ Proof slice (2026-12-22): a minimal page is **In progress** in `web/` (plain ES 
 only; see `docs/agents/reports/P1S-08-frontend-ux.md`). It departs from §2.1 (TypeScript + esbuild) for the proof
 slice only, as the brief asked for no build step.
 Claim labels: **Measured** (command shown), **Sourced** (citation), **Estimate**, **Unverified**.
+P2A (2026-12-22): the reader reads schema 1 (s5000) and schema 2 (50K proof, backend.md §2.8); see §2.4a and
+`docs/agents/reports/P2A-08-frontend-ux.md`.
 
 Basis: ADR 0002 (static GitHub Pages site, everything runs in the visitor's browser). Inputs, read only:
 `docs/research/retrieval/P1_SEARCH_ARCHITECTURE.md` (03, "SA" below), `docs/research/retrieval/P1_MODEL_EVALUATION.md`
@@ -247,6 +249,30 @@ shows stale results.
    block arrives.
 4. Dense (if on): when the query vector is ready, fuse with RRF and re-render with a short notice "Results updated
    with semantic matches". Rows keep their position where possible and show what found them.
+
+### 2.4a Schema 2 reading rules (P2A, Implemented in `web/`, not committed)
+
+Contract: backend.md §2.8. Code: `web/js/engine/store.js`, `titles.js`, `pages.js`, `search.js`.
+1. `SUPPORTED_SCHEMA = [1, 2]`; `MAX_FORMAT` films 3, titles 1. Schema 2 also requires kind `titles`. Paths come
+   from the kind indexes (`shards`, `hashes`, padding `len(str(shards - 1))`; title leaves padded to
+   `len(str(len(leaves) - 1))`). No modulus or `v1/`/`v2/` prefix is written in the code.
+2. **Pool flag.** A record is in the analysed pool iff films index `pool_tiers` includes `rec.tr`; schema 1 has no
+   `pool_tiers`, so every record is a pool film. A non-pool film page fetches the films index and shard (and the
+   genres lookup) only: no neighbours, no cards. It is labelled "Outside the analysed pool", with the pool rule
+   (`pipelines/corpus/p1/pool_flags.sql`) and "a data rule, not a finding about the film". Empty `x`: "No synopsis
+   is published for this film" (also covers an overview withheld for a denied string; the record cannot tell them
+   apart).
+3. **Title search** (schema 2): `title_norm_v1` in JS, keys recomputed from `t`/`ot` with the index `articles`,
+   leaf lookup by code-point comparison (`cmpCodePoints`), prefix match. Query minimum 3 code points of the
+   normalised text (2 with Han, Hiragana, Katakana or Hangul). At most 2 leaves per lookup; more leaves in range ->
+   "partial, keep typing". Order: exact key, then title/original-title prefix, then article-stripped prefix; newest
+   year first. Schema 1 still searches the cards list.
+4. **BM25 rows** (schema 2): `N` is the index `N` (docs count). The search fetches no cards and no films shard.
+   Rows render as "Loading film details…" and each loads its films record when it comes within 300 px of the
+   viewport (IntersectionObserver); records and shards are cached and shared. Filters and sort need all rows, so
+   they appear behind a "Load details of all 20 films" button. Interim answer to P2A-07 decision B.
+5. Posters without a known `p` (Explore tiles, title results, neighbour rows) load the films record only when the
+   tile is near the screen and still there 400 ms later.
 
 ### 2.5 Dense inference: WebGPU, WASM fallback, memory
 

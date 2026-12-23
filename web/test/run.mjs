@@ -299,11 +299,44 @@ async function gzip(u8) {
 const base = { schema_version: 1, kinds: { cards: { format_version: 1 }, films: { format_version: 1 }, neighbours: { format_version: 1 }, bm25: { format_version: 1 } } };
 const throwsCode = (m) => { try { checkManifest(m); return null; } catch (e) { return e.code; } };
 ok(throwsCode(base) === null, "manifest ok");
-ok(throwsCode({ ...base, schema_version: 2 }) === "unsupported_schema", "manifest schema 2 rejected");
+ok(throwsCode({ ...base, schema_version: 2 }) === "unsupported_schema", "manifest schema 2 without a titles kind rejected");
+ok(throwsCode({ ...base, schema_version: 2, kinds: { ...base.kinds, films: { format_version: 3 }, titles: { format_version: 1 } } }) === null, "manifest schema 2 (films 3, titles 1) accepted");
+ok(throwsCode({ ...base, schema_version: 3, kinds: { ...base.kinds, titles: { format_version: 1 } } }) === "unsupported_schema", "manifest schema 3 rejected");
+ok(throwsCode({ ...base, schema_version: 2, kinds: { ...base.kinds, titles: { format_version: 2 } } }) === "unsupported_format", "titles format 2 rejected");
 ok(throwsCode({ ...base, kinds: { ...base.kinds, bm25: { format_version: 2 } } }) === "unsupported_format", "manifest format 2 rejected");
 ok(throwsCode({ ...base, kinds: { ...base.kinds, dna: { format_version: 9 } } }) === null, "unknown kind ignored");
 ok(throwsCode({ ...base, kinds: { ...base.kinds, films: { format_version: 2 } } }) === null, "films format 2 (poster p) accepted");
-ok(throwsCode({ ...base, kinds: { ...base.kinds, films: { format_version: 3 } } }) === "unsupported_format", "films format 3 rejected");
+ok(throwsCode({ ...base, kinds: { ...base.kinds, films: { format_version: 3 } } }) === null, "films format 3 (schema 2 records) accepted");
+ok(throwsCode({ ...base, kinds: { ...base.kinds, films: { format_version: 4 } } }) === "unsupported_format", "films format 4 rejected");
+
+// ---------- 4b. title index (schema 2): title_norm_v1 golden (07), code-point order, leaf ranges, matching ----------
+{
+  const { titleNorm, titleKeys, cmpCodePoints, findLeaves, minTitleChars, prepareLeaf, matchLeaves } = await import("../js/engine/titles.js");
+  const tg = JSON.parse(await readFile(path.join(repo, "tests/unit/export/golden/title_norm_v1.json"), "utf8"));
+  ok(tg.norm === "title_norm_v1", "title golden: norm version");
+  let nOk = 0;
+  for (const c of tg.cases) {
+    const n = titleNorm(c.input), k = titleKeys(c.input, null, tg.articles);
+    const good = n === c.norm && JSON.stringify(k) === JSON.stringify(c.keys);
+    ok(good, `title_norm_v1 ${JSON.stringify(c.input)}`, `${JSON.stringify(n)} ${JSON.stringify(k)} vs ${JSON.stringify(c.norm)} ${JSON.stringify(c.keys)}`);
+    if (good) nOk++;
+  }
+  console.log(`title_norm_v1 golden: ${nOk}/${tg.cases.length} cases (JS ICU ${process.versions.icu}, unicode ${process.versions.unicode}; golden Python ${tg.python}, unicodedata ${tg.unicodedata})`);
+  for (const c of tg.film_keys) ok(JSON.stringify(titleKeys(c.title, c.original_title, tg.articles)) === JSON.stringify(c.keys), `title keys of ${c.title} / ${c.original_title}`);
+  for (const c of tg.find_leaves.queries) ok(JSON.stringify(findLeaves(titleNorm(c.q), tg.find_leaves.los)) === JSON.stringify(c.leaves), `find_leaves "${c.q}"`, JSON.stringify(findLeaves(c.q, tg.find_leaves.los)));
+  // Code points, not UTF-16 units: U+20000 (astral) sorts after U+FF21; JS < says the opposite.
+  ok(cmpCodePoints("\u{20000}", "\uFF21") > 0 && "\u{20000}" < "\uFF21", "cmpCodePoints: astral after U+FF21 (plain < disagrees)");
+  ok(cmpCodePoints("ab", "abc") < 0 && cmpCodePoints("abc", "ab") > 0 && cmpCodePoints("x", "x") === 0 && cmpCodePoints("", "a") < 0, "cmpCodePoints: prefix and equality");
+  const astralLos = ["", "\uFF21", "\u{20000}"];
+  ok(JSON.stringify(findLeaves("\u{20000}x", astralLos)) === "[2]" && JSON.stringify(findLeaves("\uFF21\uFF21", astralLos)) === "[1]", "findLeaves uses code-point order");
+  ok(minTitleChars("jaw") === 3 && minTitleChars("七人") === 2 && minTitleChars("기생") === 2, "minimum query length: 3, or 2 for CJK/Hangul");
+  // Matching: exact key first, then title prefix, then article-stripped prefix; newest year first; each film once.
+  const leaf = prepareLeaf({ id: [1, 2, 3, 4], t: ["The Godfather", "Godfather", "Godzilla", "The Godfather Part II"], ot: [null, null, "ゴジラ", null], y: [1972, 1991, 1954, 1974] }, tg.articles);
+  const mg = matchLeaves([leaf, leaf], "godf", 10);
+  ok(JSON.stringify(mg.rows.map((r) => r.id)) === "[2,4,1]" && mg.total === 3, "title match order: title prefix, then article-stripped, newest first, once", JSON.stringify(mg.rows));
+  ok(JSON.stringify(matchLeaves([leaf], "the godfather", 10).rows.map((r) => r.id)) === "[1,4]", "title match: exact key before prefix");
+  ok(JSON.stringify(matchLeaves([leaf], titleNorm("ゴジ"), 10).rows.map((r) => r.id)) === "[3]", "title match by original title");
+}
 
 // ---------- 5. banned wording ----------
 for (const [k, v] of Object.entries(S)) {
@@ -324,21 +357,30 @@ for (const re of BANNED) ok(!re.test(html), "banned word in index.html", String(
 ok(/<meta name="robots" content="noindex">/.test(html), "noindex meta present");
 
 // ---------- 6. exported build ----------
-async function findBuild() {
-  if (process.argv[2]) return path.resolve(process.argv[2]);
+// Build dirs from the command line, or else the newest build of each slice under data/site/ (so a schema-1 s5000
+// build and a schema-2 s50000 build are both tested when present).
+async function findBuilds() {
+  if (process.argv.length > 2) return process.argv.slice(2).map((a) => path.resolve(a));
   const site = path.join(repo, "data/site");
-  let best = null, bestT = 0;
+  const best = new Map(); // slice -> [mtime, dir]
   try {
     for (const d of await readdir(site)) {
-      try { const s = await stat(path.join(site, d, "manifest.json")); if (s.mtimeMs > bestT) { best = path.join(site, d); bestT = s.mtimeMs; } } catch { /* none */ }
+      try {
+        const f = path.join(site, d, "manifest.json");
+        const st = await stat(f);
+        const mf = JSON.parse(await readFile(f, "utf8"));
+        const slice = (mf.inputs && mf.inputs.slice) || d;
+        if (!best.has(slice) || st.mtimeMs > best.get(slice)[0]) best.set(slice, [st.mtimeMs, path.join(site, d)]);
+      } catch { /* none */ }
     }
   } catch { /* no data/site */ }
-  return best;
+  return [...best.values()].map((v) => v[1]);
 }
-const build = await findBuild();
-if (!build) {
-  console.log("no exported build found (data/site/*/manifest.json): build tests skipped");
-} else {
+const builds = await findBuilds();
+if (!builds.length) console.log("no exported build found (data/site/*/manifest.json): build tests skipped");
+for (const build of builds) await testBuild(build);
+
+async function testBuild(build) {
   console.log(`build: ${build}`);
   const fetched = [];
   const diskFetch = async (rel) => {
@@ -351,10 +393,14 @@ if (!build) {
   ok(typeof m.attribution === "string" && /not endorsed or certified by TMDB/.test(m.attribution), "manifest attribution");
   ok(/^\d{4}-\d{2}-\d{2}$/.test(m.snapshot_date || ""), "manifest snapshot_date");
 
-  // BM25 golden
-  const bg = JSON.parse(await readFile(path.join(golden, "bm25_proof_s5000.json"), "utf8"));
+  const v2 = m.schema_version >= 2;
+  // BM25 golden: one file per slice (07's validate.py golden_path rule).
+  const slice = (m.inputs && m.inputs.slice) || "proof-s5000";
+  const bg = JSON.parse(await readFile(path.join(golden, `bm25_${slice.replace(/-/g, "_")}.json`), "utf8"));
+  console.log(`bm25 golden: bm25_${slice.replace(/-/g, "_")}.json`);
   const ix = await store.bm25Params();
   ok(ix.N === bg.N, "bm25 N", `${ix.N} vs ${bg.N}`);
+  if (v2) ok(ix.N === m.counts.bm25_docs && ix.N < m.counts.published_films, "schema 2: bm25 N is the docs count, not the film count", `${ix.N}`);
   ok(Math.abs(ix.avgdl - bg.avgdl) < 1e-9, "bm25 avgdl", `${ix.avgdl} vs ${bg.avgdl}`);
   const docs = await store.bm25Docs();
   let dlSum = 0; for (const x of docs.dl) dlSum += x;
@@ -386,11 +432,14 @@ if (!build) {
 
   // cards, films, neighbours
   const cards = await store.cards();
-  ok(cards.n === (m.counts && m.counts.published_films), "cards count = published_films", `${cards.n}`);
+  if (v2) ok(cards.n === m.counts.pool_films && cards.n === m.counts.cards, "schema 2: cards = pool films", `${cards.n}`);
+  else ok(cards.n === (m.counts && m.counts.published_films), "cards count = published_films", `${cards.n}`);
   let sorted = true; for (let i = 1; i < cards.n; i++) if (cards.id[i] <= cards.id[i - 1]) sorted = false;
   ok(sorted, "cards sorted by id");
-  const jaws = searchTitles(cards, "jaws", 5);
+  const { titleLookup, filmPage } = await import("../js/engine/pages.js");
+  const jaws = (await titleLookup(store, "jaws", 5)).rows;
   console.log(`title search "jaws": ${jaws.map((r) => `${r.id} ${r.t} (${r.y})`).join("; ")}`);
+  ok(jaws.some((r) => r.id === 578), "title search \"jaws\" finds 578");
   const sample = [];
   for (let i = 0; i < cards.n; i += Math.max(1, Math.floor(cards.n / 200))) sample.push(cards.id[i]);
   if (!sample.includes(578) && cards.pos.has(578)) sample.push(578);
@@ -417,6 +466,7 @@ if (!build) {
   if (j) console.log(`578 neighbours top 5: ${j.slice(0, 5).map((r) => `${r.id}:${r.score_u8}:src${r.src}`).join(" ")}`);
   const missing = await store.neighbours(1);
   ok(missing === null, "neighbours for a film not in the build is null");
+  if (v2) await testSchema2(m, store, diskFetch, cards, filmPage, titleLookup);
 
   // B1 on the real build: every term shard resets once (or twice) before it loads -> golden results unchanged.
   for (const fails of [1, 2]) {
@@ -472,6 +522,14 @@ if (!build) {
         onFilm: (i) => order.push(i),
       });
       ok(atTitles && !atTitles.some((p) => p.startsWith(filmsDir)), `F-1 "${q.query}": no films file fetched before titles`);
+      if (v2) {
+        // Schema 2: rows carry id + matched words only; no cards and no films file is fetched by the search itself.
+        ok(out.lazy === true && titlesRows.length > 0 && titlesRows.every((r) => !("t" in r) && Array.isArray(r.matched)) &&
+          JSON.stringify(titlesRows.slice(0, 5).map((r) => r.id)) === JSON.stringify(q.top5.map((x) => x.tmdb_id)), `lazy rows "${q.query}": ids in golden order, no titles`);
+        ok(!log.some((p) => p.startsWith(filmsDir) || p === s5.kindInfo("cards").file), `lazy rows "${q.query}": no films or cards file fetched`, log.join(" "));
+        ok(order.length === 1, `lazy rows "${q.query}": no per-row film updates`);
+        continue;
+      }
       ok(titlesRows.length > 0 && titlesRows.every((r) => typeof r.t === "string" && !("x" in r)) &&
         JSON.stringify(titlesRows.slice(0, 5).map((r) => r.id)) === JSON.stringify(q.top5.map((x) => x.tmdb_id)), `F-1 "${q.query}": titles carry card fields and the golden order`);
       ok(order[0] === "titles" && new Set(order.slice(1)).size === titlesRows.length && order.length === titlesRows.length + 1, `F-1 "${q.query}": one film update per row, after titles`);
@@ -495,6 +553,87 @@ if (!build) {
       ok(got.size === expected.size && [...got].every((p) => expected.has(p)), `F-1 "${q.query}": fetched set equals the pre-F-1 set`,
         `${[...got].filter((p) => !expected.has(p))} / ${[...expected].filter((p) => !got.has(p))}`);
     }
+  }
+}
+
+// Schema 2 (backend.md 2.8): pool flag, non-pool film pages, empty overviews, title index on the real build.
+async function testSchema2(m, store, diskFetch, cards, filmPage, titleLookup) {
+  const { isPoolRecord } = await import("../js/engine/store.js");
+  const { titleNorm } = await import("../js/engine/titles.js");
+  const fix = await store.kindIndex("films");
+  ok(Array.isArray(fix.pool_tiers) && fix.pool_tiers.length > 0, "schema 2: films index has pool_tiers", JSON.stringify(fix.pool_tiers));
+  // Records of 4 whole films shards (paths from the kind index; the modulus is read, never assumed).
+  const recs = [];
+  for (let n = 0; n < Math.min(4, fix.shards); n++) {
+    const pth = store.shardPath("films", fix, n, ".json.gz");
+    if (pth) recs.push(...(await store.getFile(pth, (u8) => JSON.parse(new TextDecoder().decode(u8)))));
+  }
+  const pool = recs.filter((r) => isPoolRecord(r, fix)), outside = recs.filter((r) => !isPoolRecord(r, fix));
+  ok(recs.every((r) => isPoolRecord(r, fix) === cards.pos.has(r.id)), "schema 2: pool flag (tr in pool_tiers) = in cards", `${pool.length} pool, ${outside.length} outside`);
+  const empty = recs.filter((r) => r.x === "");
+  ok(recs.every((r) => typeof r.x === "string") && empty.length > 0, "schema 2: x always a string; some empty", `${empty.length} empty of ${recs.length}`);
+  console.log(`schema 2 records checked: ${recs.length} (${pool.length} pool, ${outside.length} outside, ${empty.length} empty x)`);
+
+  // Film pages: what each fetches.
+  const page = async (id) => {
+    const log = [];
+    const s = new Store(async (rel, o) => { log.push(rel); return diskFetch(rel, o); });
+    await s.loadManifest();
+    log.length = 0;
+    return { r: await filmPage(s, id), log, s };
+  };
+  const nbDir = (s) => s.kindInfo("neighbours").index.replace(/[^/]*$/, "");
+  let outsideOk = 0;
+  for (const rec of outside.slice(0, 25)) {
+    const { r, log, s } = await page(rec.id);
+    const good = r.pool === false && r.neighbours === null && r.film && r.film.id === rec.id &&
+      !log.some((p) => p.startsWith(nbDir(s)) || p === s.kindInfo("cards").file) && log.length <= 3;
+    if (good) outsideOk++; else console.log(`outside page ${rec.id}: ${JSON.stringify({ pool: r.pool, nb: r.neighbours && r.neighbours.length, log })}`);
+  }
+  ok(outsideOk === Math.min(25, outside.length) && outsideOk > 0, "schema 2: non-pool page = record only (no neighbours or cards file, <= 3 files after the manifest)", `${outsideOk}`);
+  {
+    const { r, log } = await page(578);
+    ok(r.pool === true && r.neighbours && r.neighbours.length === 50 && r.neighbours.every((n) => typeof n.t === "string"), "schema 2: Jaws (578) page has its 50 neighbours with titles", `${r.pool} ${r.neighbours && r.neighbours.length}`);
+    console.log(`page 578 fetched: ${log.join(", ")}`);
+  }
+  {
+    const e = empty.find((x) => !isPoolRecord(x, fix)) || empty[0];
+    const { r } = await page(e.id);
+    ok(r.film && r.film.x === "" && r.pool === isPoolRecord(e, fix), "schema 2: empty-overview film page loads (x empty, no error)", `${e.id}`);
+  }
+  const none = await page(1);
+  ok(none.r.film === null && none.r.pool === null && none.r.neighbours === null, "schema 2: film not in the build: no record, no pool flag");
+
+  // Title index on the real build. Every sampled film is found by its full normalised title (all leaves allowed),
+  // and with the 2-leaf limit it is found or the result says partial. Rows match the films records.
+  const tix = await store.titleParams();
+  ok(tix.films === m.counts.published_films && tix.leaves.length === m.counts.title_leaves, "titles index: films and leaves counts", `${tix.films} ${tix.leaves.length}`);
+  let found = 0, foundOr = 0, sameRow = 0, maxRead = 0;
+  const sampleT = recs.filter((_, i) => i % 7 === 0).slice(0, 300);
+  for (const rec of sampleT) {
+    const q = titleNorm(rec.t);
+    if ([...q].length < 3) { found++; foundOr++; sameRow++; continue; }
+    const all = await store.titleSearch(rec.t, { limit: 100000, maxLeaves: Infinity });
+    const row = all.rows.find((x) => x.id === rec.id);
+    if (row) found++;
+    if (row && row.t === rec.t && (row.y ?? null) === (rec.y ?? null)) sameRow++;
+    const lim = await store.titleSearch(rec.t, { limit: 100000 });
+    maxRead = Math.max(maxRead, lim.leavesRead);
+    if (lim.rows.some((x) => x.id === rec.id) || lim.partial) foundOr++;
+  }
+  ok(found === sampleT.length, "titles: every sampled film found by its normalised title", `${found}/${sampleT.length}`);
+  ok(sameRow === sampleT.length, "titles: leaf t / y equal the films record", `${sameRow}/${sampleT.length}`);
+  ok(foundOr === sampleT.length && maxRead <= 2, "titles: with the 2-leaf limit, found or reported partial; never more than 2 leaves read", `${foundOr}/${sampleT.length}, max ${maxRead}`);
+  // Keystrokes: files fetched per keystroke (fresh store each time = cold cache).
+  for (const q of ["ja", "jaw", "jaws", "the", "the godf", "七人"]) {
+    const log = [];
+    const s = new Store(async (rel, o) => { log.push(rel); return diskFetch(rel, o); });
+    await s.loadManifest();
+    log.length = 0;
+    const r = await titleLookup(s, q, 48);
+    const leaves = log.filter((p) => /\/titles\/\d+\./.test(p)).length;
+    ok(leaves <= 2, `title keystroke "${q}": <= 2 leaves`, `${leaves}`);
+    console.log(`title "${q}": tooShort ${r.tooShort}, leaves in range ${r.leaves}, read ${r.leavesRead}, partial ${r.partial}, rows ${r.rows.length}/${r.total}; files ${log.length}`);
   }
 }
 

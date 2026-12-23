@@ -18,7 +18,7 @@ import time
 import numpy as np
 import pandas as pd
 
-from p1s_lib import CACHE_EMBED, CORPUS, EMBED_CFG, EMBED_CFG_INST, HERE, P1_DATA, fp, gpu_lock, md5
+from p1s_lib import CACHE_EMBED, EMBED_CFG, EMBED_CFG_INST, HERE, P1_DATA, SLICE, fp, gpu_lock, load_corpus, md5
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--side", default="doc", choices=["doc", "inst"])
@@ -30,7 +30,7 @@ cfg = EMBED_CFG if a.side == "doc" else EMBED_CFG_INST
 efp = fp(cfg)
 D = CACHE_EMBED / efp[:12]
 D.mkdir(parents=True, exist_ok=True)
-corp = pd.read_parquet(CORPUS / "corpus.parquet", columns=["id", "overview", "text_md5"])
+corp = load_corpus(["id", "overview", "text_md5"], "pool")  # pool films only (in_pool)
 assert all(md5(t) == m for t, m in zip(corp.overview, corp.text_md5)), "text_md5 does not match overview"
 
 
@@ -59,7 +59,7 @@ def save_chunk(ids, ms, V):
 (D / "meta.json").write_text(json.dumps(dict(cfg, embed_fp=efp), indent=1, sort_keys=True) + "\n")
 have, _ = load_cache()
 need = corp[[(int(i), m) not in have for i, m in zip(corp.id, corp.text_md5)]]
-rec = dict(side=a.side, embed_fp=efp[:12], corpus=len(corp), already_cached=len(corp) - len(need))
+rec = dict(slice=SLICE, side=a.side, embed_fp=efp[:12], corpus=len(corp), already_cached=len(corp) - len(need))
 
 reused = pd.DataFrame()
 if a.side == "doc" and len(need):

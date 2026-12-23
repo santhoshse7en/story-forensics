@@ -82,6 +82,14 @@ export function filmRecord(id) {
   return recordCache.get(id);
 }
 
+// Film record plus its pool flag (schema 2: films index pool_tiers; schema 1: always in the pool). Used for search
+// result rows that are filled in lazily. Shard fetches are shared: one request per films shard, however many rows.
+export function filmRow(id) {
+  return filmRecord(id).then(async (rec) => ({ rec, pool: rec ? await recordStore.inPool(rec) : null }));
+}
+
+// Title search: {rows: [{id, t, y, ot?, l?}], total, tooShort, minChars, partial, source} (engine/pages.js).
+// Schema 2 reads the title index (at most 2 leaves per lookup); schema 1 the cards list.
 export async function titleSearch(q) {
   await manifest();
   return call("titleSearch", { q });

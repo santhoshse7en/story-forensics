@@ -20,8 +20,14 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-CORPUS = REPO / "data" / "corpus" / "proof-s5000"
-INDEX = REPO / "data" / "index" / "proof-s5000"
+# Slice selection (P2A): SF_SLICE=proof-s50000 runs the same stages on 02's 50,000-film sample.
+# proof-s5000 keeps its P1S output path (data/index/); later slices write to data/retrieval/<slice>/ and 07's exporter
+# reaches them through the symlink data/index/<slice> -> ../retrieval/<slice>.
+SLICE = os.environ.get("SF_SLICE", "proof-s5000")
+CORPUS = REPO / "data" / "corpus" / SLICE
+INDEX = REPO / "data" / ("index" if SLICE == "proof-s5000" else "retrieval") / SLICE
+GOLDEN_BM25 = HERE / "golden" / f"bm25_{SLICE.replace('-', '_')}.json"
+LEX_MIN_CHARS = 40  # BM25 docs: overview_len >= 40 (ADR 0005); every proof-s5000 film passes (>= 150)
 CACHE_EMBED = REPO / "data" / "cache" / "embed"
 GPU_LOCK = REPO / "data" / "runs" / "gpu.lock"
 # P1 cache (main checkout, read only): candidates.parquet + emb_qwen3.npy, same row order.
@@ -41,6 +47,18 @@ EMBED_CFG_INST = dict(EMBED_CFG, input_template="overview-inst-v1", prompt=f"Ins
 def fp(cfg):
     """sha256 of canonical JSON; directory names use the first 12 hex (backend.md 1.1)."""
     return hashlib.sha256(json.dumps(cfg, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
+
+def load_corpus(cols, subset):
+    """Corpus rows for one stage. subset: "pool" = in_pool films (embeddings, neighbours);
+    "lexical" = overview_len >= LEX_MIN_CHARS, pool and non-pool (BM25 over the whole sample, ADR 0005 scope).
+    proof-s5000 has in_pool always true and overviews >= 150 chars, so both subsets are the whole slice there."""
+    import pandas as pd
+    c = pd.read_parquet(CORPUS / "corpus.parquet", columns=sorted(set(cols) | {"in_pool", "overview"}))
+    if subset == "pool": c = c[c.in_pool]
+    elif subset == "lexical": c = c[c.overview.str.len() >= LEX_MIN_CHARS]
+    else: raise ValueError(subset)
+    return c[list(cols)].reset_index(drop=True)
 
 
 def md5(text):

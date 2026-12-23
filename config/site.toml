@@ -5,7 +5,7 @@
 
 [deploy]
 # A test deploy must keep public = false in the manifest (backend.md 2.5, E11).
-supported_schema = [1]
+supported_schema = [1, 2]            # 2 = ADR 0005 families under v2/ (backend.md 2.8; P2A-07)
 max_file_bytes = 25_000_000          # 25 MB per file (ADR 0003 C9)
 max_total_bytes = 700_000_000        # 700 MB site ceiling (deployment.md section 6)
 max_total_bytes_test = 50_000_000    # proof slice (~5,000 films) ceiling; Estimate, generous
@@ -18,6 +18,8 @@ max_overview_chars = 600             # licensing.md section 3
 # "p" = TMDB poster path (e.g. "/abc.jpg"), optional; hot-linked from image.tmdb.org, never rehosted (owner 2026-12-22).
 films = ["id", "t", "ot", "y", "l", "g", "rt", "d", "x", "m", "tr", "p"]
 cards = ["id", "t", "y", "l"]
+# Title index leaves (schema 2, backend.md 2.8): columnar {id, t, ot, y}. Index files keep deny checks only.
+titles = ["id", "t", "ot", "y"]
 # Other kinds (lookup, bm25/neighbour indexes) get the deny checks only until 07 ships their exact keys.
 # dna and pairs are not in the proof slice; their keys are added when 04/06 freeze the schemas.
 

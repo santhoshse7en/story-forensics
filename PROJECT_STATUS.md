@@ -1,6 +1,62 @@
 # Project status
 
-Last updated: 2026-12-22 by 00. Phase: **P1 proof slice done locally** (branch `p1-proof-slice`, uncommitted). Report: `docs/agents/reports/P1S-00-chief-orchestrator.md`. P0 approved by the owner.
+Last updated: 2026-12-22 by 00. Phase: **P2A 50K engineering proof done; gate report waiting for the owner** (plan and owner decisions:
+`docs/agents/reports/P2A-00-chief-orchestrator.md`). P1 proof slice is on `main`.
+
+## P2A (owner approval 2026-12-22)
+- Decision 1: no TMDB-derived bulk data in the public repo; `deploy` = approved deployable data only; no public
+  full-data deploy before the licensing assessment is approved. Recorded in ADR 0005 (now Accepted with conditions).
+- Decision 2: the three deploy files were already on `main` and `origin/main` (6307589). 00 re-ran tests: publish
+  17/17, checker+server 41 OK. 10 fixed 4 defects, added `rollback_branch.sh`, `synth_site.py`; check_site verifies synthetic content
+  (00 must-fix). 00 re-ran: publish 60/60, check_site+serve+synth 51 OK. Committed f2d58ba on `main` (not pushed). No `deploy`
+  branch exists. E1 count corrected in ADR 0005 to 1,219,849 (7 films have `video IS NULL`).
+- Decision 3: 50K proof, local only. Wave 1 running: 02 sample (`data/corpus/proof-s50000/`), 10 infra review,
+  licensing update, synthetic-site generator. The public deploy-time test runs on a throwaway `pages-test` branch of this
+  repo (owner chose this over a new repo), synthetic data only; the owner confirms the push and the Pages switch. 03 embeds the pool films in the sample (no full-pool run).
+- 02 done: `data/corpus/proof-s50000/` (build `2026-12-15-009635ca-s50000-dirty`): 50,000 films, all 5,000
+  proof-slice films, all 179 eval pairs, 11,485 pool, 38,603 with poster; every stratum within 0.05 points of E1.
+  00 re-checked counts with pyarrow and re-ran `check_e1_sample.py` (ALL PASS). Records are 165.9 B gzip (07 shape),
+  not ADR 0005's 145.8 B: E1 film records ≈ 205 MB (Estimate). 03 done
+  (`P2A-03`): 6,063 new Qwen3 vectors (51.5 films/s; 422 reused), k=50 lists for 11,485 pool films (00 re-checked:
+  50 each, no self, all in pool), BM25 over 40,478 films (73,240 terms, 4.37 MB parquet). Sample-only remake recall
+  fwd k=50 20/27 (not sfb-v1). S5 is O(N²): needs blocked top-k before any full-pool run. 07 done (`P2A-07`): build
+  `2026-12-15-d19561ee-s50000-dirty`, schema 2, 298 files, 15,411,475 B (00 re-counted), validation 49/49, s5000
+  byte-identical. Film record 170.2 B gzip. E1 projection ≈ 376 MB, ≈ 7,300 files (Estimate). Title index uses key
+  ranges, not 2-char prefixes (ADR 0005 table to update). Open (00 with 03/08): A BM25 docs file 3.6 MB at full scale
+  per first query; B result-row titles; C cards file 4.2 MB (C12). 08 done (`P2A-08`): reader
+  schema 1+2, title index search, non-pool pages labelled, lazy row titles; web 986 passed, UI 14 pass (re-run by
+  00). 00 checked in the built-in browser (`p2a-s50000` launch config, port 8742): non-pool film 2856 labelled
+  "Outside the analysed pool", Jaws shows ranked list, console empty. Open: posters cost a films shard each (~100 KB;
+  first Explore screen 1.93 MB, Measured headless by 08), new strings need 06 review. 10 done: schema 2 in config/check_site
+  (42+6+13 OK, publish 60/60); synthetic sites (a) 50K shape 343 files 15.85 MB, (b) E1 shape 7,297 files 375.9 MB,
+  both 0 check errors. 00 verified `pages-test` (736676e, parentless, 344 files, ids ≥ 1e9, no `p`) and pushed it to
+  origin 2026-12-22T16:27Z (14 s, owner-approved, option 1). Pages deploy of the 50K-shape
+  synthetic site (Measured, public Actions API + curl): first run built `main` by mistake (setting not saved; 67 s,
+  deploy only, no data in `main`). `pages-test` run 51112472522: created 16:40:23Z, build 11 s (no Jekyll, upload
+  3 s), deploy 5 s, run done 16:41:17Z, first 200 on a films shard 16:41:16Z: **53 s save-to-live** for 344 files /
+  15.9 MB; git push 14 s. All 343 files fetched back with HTTP 200 (00); live site loads, console empty. Note: the
+  synthetic mirror shows 14,746 pool / 49,328 films, not 11,485 / 50,000 (synth_site count fidelity; 10 to fix).
+- Full E1-shape synthetic deploy (Measured, owner-approved push): 7,298 files / 375.9 MB, commit e2d0928. First
+  push failed after 61 s ("remote end hung up"); retry with `http.postBuffer=1 GB` took 82 s (done 17:17:53Z). Run
+  51120894830: created 17:17:54Z, build 22 s (upload 13 s), deploy 26 s, manifest live 17:18:59Z: **~66 s
+  push-to-live**, far under the 10-minute limit. Fetch-back of all 7,297 files at 16 parallel: 7,294 HTTP 200, 3
+  transient 503 (second pass: 6 different 503/connection errors, all 200 on retry). Readers need retries (08 has 2).
+  The repo now holds ~376 MB of synthetic objects until `pages-test` is deleted and GitHub GCs.
+- Rollback timing (Measured, 2026-12-22): `rollback_branch.sh pages-test` local swap, push 20 s (objects already
+  on remote), done 17:52:18Z, rolled-back site live 17:53:03Z: **~45 s push-to-live**.
+- Roll-forward FAILED. **Finding (blocks production deploys from this network):** a parentless deploy commit makes
+  git re-send every blob, because push only treats a parent commit's tree as known to the remote
+  (`git pack-objects --revs --thin --sparse` for e2d0928 ^<commit with the identical tree> = 374.7 MB, Measured).
+  So every release re-uploads the whole site (~376 MB), even an unchanged one. Uploads here die at ~58 s ("curl 56
+  Connection died"); 80 MB chunks passed at 28-36 s, then all failed for ~10 min. The live site stays on the 50K
+  shape (736676e); local refs re-aligned. Temp branch `sf-upload-tmp` created and deleted. Needs an ADR 0005
+  change (10/00): e.g. deploy commit with the previous deploy as parent (dedup; periodic squash), or an upload path
+  that does not go through this proxy.
+- 09 done (`P2A-09`, `docs/qa/P2A_50K_RESULTS.md`; emulated): laptop passes except cold pool film page 1.77 s
+  (target 1 s); phone profile fails landing 5.5 s, neighbours 11.8 s, titled synopsis rows 7.6 s; golden 30/30.
+  Synthetic site does not match the reader (F6), so live flows were timed at network level only.
+- Gate report: `P2A-00` "Gate report". Full export not started; waiting for the owner.
+- Poster URL loading: Unverified here (Zscaler blocks image.tmdb.org).
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.

@@ -1,0 +1,108 @@
+# P2A-08 frontend-ux: reader and UI for the 50K schema-2 build
+
+Owner: 08. Date: 2026-12-22. Branch `main`, working tree. Nothing committed or pushed.
+Labels: **Measured** (command shown), **Sourced**, **Estimate**, **Unverified**.
+
+## Objective
+
+Make `web/` read the local 50K build `data/site/2026-12-15-d19561ee-s50000-dirty/` (schema 2, backend.md §2.8) and
+keep schema 1 (s5000) working. The four points come from P2A-07 "What 08 must change".
+
+## Files inspected
+
+`.agents/roles/08-frontend-ux.md`, `AGENTS.md`, `PROJECT_STATUS.md`, `docs/agents/reports/P2A-00-*.md`,
+`P2A-07-*.md`, `docs/architecture/backend.md` §2.8, `src/storyforensics/export/titles.py` (read only),
+`tests/unit/export/golden/title_norm_v1.json`, `pipelines/corpus/p1/pool_flags.sql` (pool rule wording),
+`docs/data/P2A_CORPUS_S50000.md` (tiers), `infra/pages/assemble.sh` and `serve.py` (run only), `tests/e2e/cdp.mjs`
+(09's CDP client, imported, not edited), the 50K manifest and kind indexes, and `web/`.
+
+## Files modified
+
+| Path | Change |
+|---|---|
+| `web/js/engine/titles.js` (new) | `titleNorm` (title_norm_v1), `titleKeys`, `cmpCodePoints`, `findLeaves`, `minTitleChars`, `prepareLeaf`, `matchLeaves` |
+| `web/js/engine/pages.js` (new) | `filmPage(store, id)` (pool-aware film page reads), `titleLookup(store, q)` (titles index or cards) |
+| `web/js/engine/store.js` | `SUPPORTED_SCHEMA [1, 2]`; `MAX_FORMAT` films 3, titles 1; schema 2 requires `titles`; `cardsCoverAll`, `hasTitleIndex`, `inPool`, `isPoolRecord`, `titleParams`, `titleLeafPath`, `titleSearch` (≤ 2 leaves) |
+| `web/js/engine/search.js` | schema 2: BM25 returns lazy rows (id + matched words), fetches no cards and no films shard |
+| `web/js/worker.js` | `film` and `titleSearch` call `pages.js`; summary adds `scope` |
+| `web/ui/data.js` | `filmRow(id)` (record + pool flag); `titleSearch` returns an object |
+| `web/ui/components.js` | `whenVisible` (IntersectionObserver); record-backed posters load near the screen, 400 ms settle; `filmMeta` hides language when not loaded |
+| `web/ui/copy.js` | pool, title-search and lazy-row strings |
+| `web/ui/views/film.js` | "Outside the analysed pool" chip, note and pool rule; no list section; completeness rows; DNA note |
+| `web/ui/views/investigate.js` | lazy rows filled on scroll; "Load details of all 20 films to filter and sort" |
+| `web/ui/views/explore.js` | title-index results, 3-char minimum message, partial hint, pool-only wall lede |
+| `web/ui/views/compare.js` | new title-search shape; non-pool film has no list (pick view and "in data" card) |
+| `web/test/run.mjs` | manifest schema 2 tests; title golden; code-point order; per-slice BM25 golden; schema-2 build tests; tests the newest build of each slice |
+| `docs/architecture/frontend.md` | §2.4a schema-2 reading rules |
+
+## Results
+
+### Tests (Measured)
+
+- `node web/test/run.mjs` -> **986 passed, 0 failed** (was 862). It now tests the newest build of each slice:
+  `2026-12-15-cc8b7733-s5000-dirty` (schema 1) and `2026-12-15-d19561ee-s50000-dirty` (schema 2). Same result with
+  `node web/test/run.mjs data/site/2026-12-15-8150f71e-s5000 data/site/2026-12-15-d19561ee-s50000-dirty`.
+- `node --test web/ui/test/ui.test.mjs` -> **14 pass, 0 fail**.
+- title_norm_v1 golden: **35/35** cases, 3/3 film-key cases, 8/8 `find_leaves` cases (JS ICU 78.2, Unicode 17.0 in
+  Node 24.13.1; golden from Python 3.14.3, unicodedata 16.0.0). Browser ICU not checked against the golden file.
+- BM25 golden from the exported shards: s5000 10/10, s50000 10/10 (`bm25_proof_s50000.json`); `N` 40,478 = docs.
+- Schema-2 build checks: 2,334 records from 4 films shards (558 pool, 1,776 outside, 336 empty `x`); pool flag =
+  membership in cards for all; 25 non-pool pages fetch no neighbours or cards file; Jaws page has 50 titled
+  neighbours; empty-`x` page loads; 300 sampled films found by their normalised title (all leaves allowed), and with
+  the 2-leaf limit each is found or reported partial; never more than 2 leaves read.
+
+### Browser (headless Chrome via `tests/e2e/cdp.mjs`, cold cache per action, 1280x900; Measured)
+
+Site: `infra/pages/assemble.sh web data/site/2026-12-15-d19561ee-s50000-dirty <scratch>/site50 --noindex`, served by
+`python3 infra/pages/serve.py <scratch>/site50 --port 8742`. I did not use `.claude/launch.json` (it serves
+`data/_site_local`, which I did not overwrite) and I had no built-in browser tool in this session, so this is
+headless Chrome, not the built-in browser. Bytes = `encodedDataLength` of same-origin `data/` requests.
+
+| Action | Data files | Data bytes | Notes |
+|---|---|---|---|
+| Pool film page, Jaws 578 | 7 | 422,941 | manifest, films index + shard, genres, neighbours index + shard, cards (173,864) |
+| Non-pool film page, 2856 | 4 | 101,519 | manifest, films index, genres, films shard. "Outside the analysed pool" shown |
+| Empty-overview non-pool film, 183960 | 4 | 101,519 | "No synopsis is published for this film."; no "Investigate this synopsis" button |
+| Explore page load (pool wall) | 22 | 1,925,281 | cards 173,864 + 18 films shards for poster paths of visible tiles |
+| Title keystrokes "j", "ja" | 0 | 0 | "ja": "Type at least 3 letters or digits" |
+| Title keystroke "jaw" | 2 + 5 | 67,494 + 499,870 | titles index 1,738 + 1 leaf 65,756; then 5 films shards for posters of the visible results |
+| Title keystroke "jaws" | 0 | 0 | leaf cached; Jaws ranked first |
+| Synopsis search "shark beach town" | 12 | 625,672 | bm25 index, docs 148,367, 3 term shards; films index + 4 films shards for the 4 rows on screen |
+| ... then scroll to the bottom | +4 | +394,532 | rows passed over by the jump stay "Loading film details…" (12) until seen |
+
+Console and exceptions: empty in every action (also on `#/compare/2856`, `#/compare/578/2856`,
+`#/compare/text/2856?...`). No request failed. Poster requests to image.tmdb.org: no console entries here (posters
+are still Unverified on this network).
+
+Schema 1 regression (s5000 clean build `8150f71e`, same script, port 8743): Jaws 7 files / 107,187 B; synopsis search
+50 files / 269,692 B (unchanged path: cards + all row shards); title search from cards; console empty.
+
+## Outstanding issues
+
+1. **Posters need a films shard each.** On schema 2, any tile without a known `p` (Explore wall, title results,
+   neighbour rows) costs one ~100 KB films shard. Measured: Explore first screen 1.93 MB; title keystroke "jaw"
+   0.07 MB for the lookup but 0.57 MB with posters. Lazy + 400 ms settle limits it but does not fix it. This is
+   P2A-07 decision B: a small labels family with `t, y, l, p` would cut it. Not created (out of scope).
+2. **Cards on the pool film page** (173,864 B here, ≈ 4.2 MB at full scale, Estimate by 07) and on the Explore wall:
+   C12, unchanged.
+3. **BM25 docs file** (148,367 B here, ≈ 3.6 MB at full, Estimate by 07): proposal A, unchanged.
+4. Timing mark `sf:bm25-snippets` fires right after the titles on schema 2 (no snippets in the search itself);
+   09 should time row fill separately.
+5. Filters and sort on schema-2 results need a click that loads all 20 records (≤ ~20 shards).
+6. A withheld overview (denied string) shows the same "No synopsis is published" text as a missing one.
+7. Title-search ranking is my choice (exact, title prefix, article-stripped prefix, newest first); not reviewed by
+   06/01. "jaw" lists "Jaws vs. the Meg" (2023) before "Jaws" (1975).
+8. New copy strings (pool note, pool rule, title messages) need 06's wording review before any deploy.
+9. Browser ICU vs the golden file is untested (only Node's ICU). The built-in browser check is still to do.
+
+## Completed / Pending / Blocked
+
+- **Completed:** all four reader points; non-pool and empty-overview pages; title index search with golden tests;
+  lazy BM25 rows; schema 1 unchanged; 986 + 14 tests pass; headless-browser check with bytes per action; §2.4a.
+- **Pending:** 00 or 09 re-check in the built-in browser; 06 wording review; decisions B, A, C12; 09 timings.
+- **Blocked:** none. (`check_site.py` on a schema-2 site still needs 10's config change and a clean build; not mine.)
+
+## Dependencies
+
+07 (schema 2 contract, golden file), 10 (`supported_schema = [1, 2]` and `[fields] titles` in `config/site.toml`),
+00 (decision B), 06 (wording).

@@ -1,0 +1,372 @@
+{
+ "norm": "title_norm_v1",
+ "articles": [
+  "the",
+  "a",
+  "an",
+  "le",
+  "la",
+  "les",
+  "l",
+  "el",
+  "los",
+  "las",
+  "der",
+  "die",
+  "das",
+  "il",
+  "lo",
+  "gli",
+  "un",
+  "una",
+  "une",
+  "o",
+  "os",
+  "as"
+ ],
+ "python": "3.14.3",
+ "unicodedata": "16.0.0",
+ "rules": "lower -> U+03C2 to U+03C3 -> NFKD -> drop M* -> non L*/N* to space -> collapse spaces, trim",
+ "cases": [
+  {
+   "input": "The Godfather",
+   "norm": "the godfather",
+   "keys": [
+    "godfather",
+    "the godfather"
+   ]
+  },
+  {
+   "input": "Amélie",
+   "norm": "amelie",
+   "keys": [
+    "amelie"
+   ]
+  },
+  {
+   "input": "Léon: The Professional",
+   "norm": "leon the professional",
+   "keys": [
+    "leon the professional"
+   ]
+  },
+  {
+   "input": "İstanbul Hatırası",
+   "norm": "istanbul hatırası",
+   "keys": [
+    "istanbul hatırası"
+   ]
+  },
+  {
+   "input": "ΟΔΥΣΣΕΑΣ ΚΑΙ ΚΥΚΛΩΨ",
+   "norm": "οδυσσεασ και κυκλωψ",
+   "keys": [
+    "οδυσσεασ και κυκλωψ"
+   ]
+  },
+  {
+   "input": "Straße",
+   "norm": "straße",
+   "keys": [
+    "straße"
+   ]
+  },
+  {
+   "input": "Ｆｕｌｌ－ｗｉｄｔｈ",
+   "norm": "full width",
+   "keys": [
+    "full width"
+   ]
+  },
+  {
+   "input": "七人の侍",
+   "norm": "七人の侍",
+   "keys": [
+    "七人の侍"
+   ]
+  },
+  {
+   "input": "बाहुबली",
+   "norm": "बहबल",
+   "keys": [
+    "बहबल"
+   ]
+  },
+  {
+   "input": "기생충",
+   "norm": "기생충",
+   "keys": [
+    "기생충"
+   ]
+  },
+  {
+   "input": "Mr. & Mrs. Smith",
+   "norm": "mr mrs smith",
+   "keys": [
+    "mr mrs smith"
+   ]
+  },
+  {
+   "input": "L'Avventura",
+   "norm": "l avventura",
+   "keys": [
+    "avventura",
+    "l avventura"
+   ]
+  },
+  {
+   "input": "Se7en",
+   "norm": "se7en",
+   "keys": [
+    "se7en"
+   ]
+  },
+  {
+   "input": "WALL·E",
+   "norm": "wall e",
+   "keys": [
+    "wall e"
+   ]
+  },
+  {
+   "input": "M",
+   "norm": "m",
+   "keys": [
+    "m"
+   ]
+  },
+  {
+   "input": "",
+   "norm": "",
+   "keys": []
+  },
+  {
+   "input": "   ",
+   "norm": "",
+   "keys": []
+  },
+  {
+   "input": "Ⅻ Monkeys",
+   "norm": "xii monkeys",
+   "keys": [
+    "xii monkeys"
+   ]
+  },
+  {
+   "input": "ﬁlm noir",
+   "norm": "film noir",
+   "keys": [
+    "film noir"
+   ]
+  },
+  {
+   "input": "😀 Movie",
+   "norm": "movie",
+   "keys": [
+    "movie"
+   ]
+  },
+  {
+   "input": "𠀋 astral",
+   "norm": "𠀋 astral",
+   "keys": [
+    "𠀋 astral"
+   ]
+  },
+  {
+   "input": "The A-Team",
+   "norm": "the a team",
+   "keys": [
+    "a team",
+    "team",
+    "the a team"
+   ]
+  },
+  {
+   "input": "La La Land",
+   "norm": "la la land",
+   "keys": [
+    "la la land",
+    "la land",
+    "land"
+   ]
+  },
+  {
+   "input": "Die Hard",
+   "norm": "die hard",
+   "keys": [
+    "die hard",
+    "hard"
+   ]
+  },
+  {
+   "input": "Les Misérables",
+   "norm": "les miserables",
+   "keys": [
+    "les miserables",
+    "miserables"
+   ]
+  },
+  {
+   "input": "A",
+   "norm": "a",
+   "keys": [
+    "a"
+   ]
+  },
+  {
+   "input": "the",
+   "norm": "the",
+   "keys": [
+    "the"
+   ]
+  },
+  {
+   "input": "Ça ira",
+   "norm": "ca ira",
+   "keys": [
+    "ca ira"
+   ]
+  },
+  {
+   "input": "Ångström",
+   "norm": "angstrom",
+   "keys": [
+    "angstrom"
+   ]
+  },
+  {
+   "input": "Ø",
+   "norm": "ø",
+   "keys": [
+    "ø"
+   ]
+  },
+  {
+   "input": "ǅungla",
+   "norm": "dzungla",
+   "keys": [
+    "dzungla"
+   ]
+  },
+  {
+   "input": "Tom & Jerry: The Movie!!",
+   "norm": "tom jerry the movie",
+   "keys": [
+    "tom jerry the movie"
+   ]
+  },
+  {
+   "input": "  leading   and trailing  ",
+   "norm": "leading and trailing",
+   "keys": [
+    "leading and trailing"
+   ]
+  },
+  {
+   "input": "O Brother, Where Art Thou?",
+   "norm": "o brother where art thou",
+   "keys": [
+    "brother where art thou",
+    "o brother where art thou"
+   ]
+  },
+  {
+   "input": "Zoë_test-1",
+   "norm": "zoe test 1",
+   "keys": [
+    "zoe test 1"
+   ]
+  }
+ ],
+ "film_keys": [
+  {
+   "title": "The Godfather",
+   "original_title": "The Godfather",
+   "keys": [
+    "godfather",
+    "the godfather"
+   ]
+  },
+  {
+   "title": "Seven Samurai",
+   "original_title": "七人の侍",
+   "keys": [
+    "seven samurai",
+    "七人の侍"
+   ]
+  },
+  {
+   "title": "The A-Team",
+   "original_title": "Die A-Mannschaft",
+   "keys": [
+    "a mannschaft",
+    "a team",
+    "die a mannschaft",
+    "mannschaft",
+    "team",
+    "the a team"
+   ]
+  }
+ ],
+ "find_leaves": {
+  "los": [
+   "",
+   "b",
+   "the g",
+   "the h",
+   "the i"
+  ],
+  "queries": [
+   {
+    "q": "a",
+    "leaves": [
+     0
+    ]
+   },
+   {
+    "q": "b",
+    "leaves": [
+     1
+    ]
+   },
+   {
+    "q": "the",
+    "leaves": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   {
+    "q": "the g",
+    "leaves": [
+     2
+    ]
+   },
+   {
+    "q": "the go",
+    "leaves": [
+     2
+    ]
+   },
+   {
+    "q": "the h",
+    "leaves": [
+     3
+    ]
+   },
+   {
+    "q": "zz",
+    "leaves": [
+     4
+    ]
+   },
+   {
+    "q": "",
+    "leaves": []
+   }
+  ]
+ }
+}

@@ -459,41 +459,103 @@ Measurements from the owner's Mac go through Zscaler, which may rewrite headers 
 ### 12.10 Synthetic deploy-timing site (P2A; prepared, not pushed)
 
 Owner decision 3 (P2A): GitHub Pages deploy duration is measured in a **new public test repo** the owner creates,
-with **synthetic data only**. Status: generator and tests done locally; nothing pushed, no repo created.
+with **synthetic data only**. Status: generator, tests and a local branch `pages-test` are ready; nothing pushed, no
+repo created, Pages not enabled anywhere.
 
-`infra/pages/synth_site.py <real_build_dir> <out_site> [--kind NAME=FILES:BYTES ...] [--seed N] --check config/site.toml`
+`infra/pages/synth_site.py <real_build_dir> <out_site> [--kind NAME=FILES:BYTES ...] [--single KIND/STEM=BYTES ...]
+[--web web] [--seed N] --check config/site.toml`
 
 - Reads only the *shape* of a real build: for each audit-listed file, its kind directory, shard stem, suffix and
-  stored byte size. Shard contents are never read.
-- Writes generated content: film ids ≥ 1,000,000,000, invented-syllable titles and overviews (≤ 600 chars), "Genre n"
-  lookups, random bytes for `.bin`/`.bin.gz`, new content hashes and names, a new manifest (`synthetic: true`,
-  `public: false`, no `p` field, no TMDB attribution), a one-page noindex shell, `robots.txt` and an empty
-  `.nojekyll`.
+  stored byte size, plus the manifest's schema version and `v<N>/` prefix. Shard contents are never read.
+- Writes generated content: film ids >= 1,000,000,000, invented-syllable titles (all start with "Synth ") and
+  overviews (<= 600 chars), columnar `{id, t, ot, y}` title leaves (schema 2), "Genre n" lookups, random bytes for
+  `.bin`/`.bin.gz`, new content hashes and names, a new manifest (`synthetic: true`, `public: false`, no `p` field,
+  no TMDB attribution) and audit file.
+- Shell: without `--web`, a one-page noindex shell, `robots.txt` and an empty `.nojekyll`. With `--web web`, the
+  data is assembled with 08's `web/` through `assemble.sh --noindex` (robots `Disallow: /`; `publish_branch.sh` adds
+  `.nojekyll`). The UI may not render synthetic data correctly; the test is about upload and deploy time.
+- `--kind` rescales a family's shard count and bytes; `--single` sets one non-shard file (e.g. `bm25/docs`,
+  `cards/cards`), whose size does not scale with the shard count.
 - Passes `check_site.py --mode test`. A synthetic manifest gets the 700 MB ceiling (`max_total_bytes_synthetic`)
-  instead of the 50 MB test ceiling; the 10,000-file guard still applies.
-- Tests: `python3 -m unittest infra/pages/test_synth_site.py` (7 tests, including: same per-kind file counts and
-  bytes within 3 % of the real proof-slice build, no real shard name reused, none of the real films/cards strings
-  present, no `p` key).
+  only if every `id` is >= 1e9 and no record has `p`; the 10,000-file guard still applies.
+- Tests: `python3 -m unittest infra/pages/test_synth_site.py` (13 tests; includes per-kind file counts equal and
+  bytes within 3 % of the real 5K and 50K builds, no real shard name reused, none of the real films/cards/titles
+  strings present, no `p` key, v2 prefix, `--single`, `--web`).
 
-Measured on the M4 Pro (2026-12-22, local only):
+Measured on the M4 Pro (2026-12-22, local only; `B50=data/site/2026-12-15-d19561ee-s50000-dirty`):
 
-| Shape | Command (`B=data/site/2026-12-15-8150f71e-s5000`) | Files | Bytes | Generate | Local publish |
+| Shape | Command | Files | Bytes | Generate | Local publish |
 |---|---|---|---|---|---|
-| Proof slice (5K) | `python3 infra/pages/synth_site.py $B out --check config/site.toml` | 5,124 | 4,319,840 | 3.8 s | 7.8 s |
-| Projected E1 1.22 M (ADR 0005 family Estimates) | `... --kind films=2048:178000000 --kind neighbours=512:72000000 --kind bm25=4096:80000000 --kind titles=1000:30000000` | 7,668 | 361,175,108 | 4 min 8 s | 26.2 s |
+| Proof slice 5K (P2A wave 1, shell page) | `synth_site.py data/site/2026-12-15-8150f71e-s5000 out --check config/site.toml` | 5,124 | 4,319,840 | 3.8 s | 7.8 s |
+| (a) 50K mirror + `web/` | `synth_site.py $B50 data/synth/a-s50000 --web web --check config/site.toml --seed 1` | 343 | 15,852,200 | 15.1 s | 1.9 s |
+| (b) E1 projection + `web/` (P2A-07 family Estimates) | `synth_site.py $B50 data/synth/b-e1-projection --web web --check config/site.toml --seed 2 --kind films=2048:207600000 --kind neighbours=512:65200000 --kind bm25=4096:60300000 --kind titles=587:37300000 --single bm25/docs=3600000 --single cards/cards=4200000` | 7,297 | 375,927,569 | 5 min 16 s | not run |
 
-The 50K shape is generated the same way from 07's 50K build once it exists (no `--kind` needed), and the projection
-is re-run with 07's measured family sizes. The projected row's sizes are Estimates, not measurements.
+Site (a) per family (synthetic vs real 50K, stored bytes): films 85 / 8,514,763 vs 85 / 8,509,733; neighbours 22 /
+2,677,320 vs 2,677,535; bm25 162 / 2,475,992 vs 2,476,938; titles 25 / 1,512,697 vs 1,529,381; cards 172,466 vs
+173,643. Real 50K build assembled with today's `web/` (scratch, deleted after): 343 files, 15,870,316 B; `check_site.py
+--mode test` reports only `build_id missing or dirty` with the schema-2 config. Site (b) per
+family (files / stored bytes): films 2,049 / 207,814,431; neighbours 513 / 65,209,104; bm25 4,098 / 60,374,029 (incl.
+docs 3.6 MB); titles 588 / 36,925,055; cards 1 / 4,134,051; audit 1,010,152; `web/` 45 files incl. robots. 07's
+target: ≈ 376 MB, ≈ 7,300 files. Row (b) sizes are Estimates from `P2A-07`, not measurements of a real build; local
+publish of (b) was not run (it would write ~376 MB of blobs into this repo's `.git`).
 
-Owner steps (each needs the owner's confirmation; none was run):
-1. Create an empty public repo (name of the owner's choice). Settings -> Pages -> Source: "Deploy from a branch",
-   branch `deploy`, folder `/`.
-2. In a fresh local clone of that repo (not this repo): `bash <this repo>/infra/pages/publish_branch.sh <synthetic
-   _site> <this repo>/config/site.toml test`, then run the printed push command.
-3. Record: push duration; time from push to the Pages build finishing (Actions tab, "pages build and deployment");
-   whether it stays under the 10-minute limit; `curl -sI` headers for a `.json.gz`, a `.bin.gz` and `index.html`
-   (Content-Type, Content-Encoding, Cache-Control).
-4. Repeat for the 1.22 M shape, then a rollback (`rollback_branch.sh` + printed push) and time it too.
-5. Delete the test repo when done; 00 records the date in `PROJECT_STATUS.md`.
+`data/synth/` is under the gitignored `/data/` (`git check-ignore -v data/synth/a-s50000/index.html` ->
+`.gitignore:6:/data/`).
+
+#### Local branch `pages-test` (built, not pushed)
+
+```sh
+bash infra/pages/publish_branch.sh data/synth/a-s50000 config/site.toml test pages-test
+# published 2026-12-15-synth0001-s49328 -> pages-test 736676e (previous: 0000000)
+```
+
+One parentless commit, 344 files (343 + `.nojekyll`); `main`, the index and `deploy` untouched. It holds only site
+(a). **Push it only to the new test repo, never to `origin`** (`origin` is `story-forensics`; decision 1 keeps
+deploy branches out of it). Pushing a parentless branch sends only the objects it reaches, so no source history goes
+to the test repo.
+
+#### Owner steps: enable Pages from `pages-test` and time a deploy
+
+Each step needs the owner's confirmation. Names: `OWNER/REPO` = the new test repo; `URL` =
+`https://github.com/OWNER/REPO.git`; `SITE` = `https://OWNER.github.io/REPO`.
+
+1. Create an empty **public** repo `OWNER/REPO` (no README, no licence file; Pages from a branch on the Free plan
+   needs a public repo, Sourced: GitHub docs "GitHub Pages" availability).
+2. Push the branch from this repo (first release: the empty lease means "must not exist on the remote"):
+   `date -u +%FT%TZ; time git push --atomic --force-with-lease=refs/heads/pages-test: URL refs/heads/pages-test; date -u +%FT%TZ`
+   Record the push start/end times and duration.
+3. Settings -> Pages -> Build and deployment -> Source: **Deploy from a branch**; Branch: **`pages-test`**, folder
+   **`/ (root)`** -> Save. Record the time of Save. This starts the first "pages build and deployment" run.
+4. Timing of a run (first run: from Save; later runs: from the push end in step 2 or 6):
+   - Actions tab -> workflow "pages build and deployment" -> the run for the pushed commit: record the run's
+     created time, the `build` job start/end and the `deploy` job start/end (shown on the run page), and the total.
+     CLI alternative (`gh` logged in): `gh run list -R OWNER/REPO --limit 3 --json databaseId,headSha,createdAt,updatedAt,status,conclusion`
+     and `gh api repos/OWNER/REPO/pages/builds/latest` (status, created_at, updated_at, duration).
+   - First 200 for a known shard URL (content-hashed, so it does not exist before the deploy). For site (a):
+     `SITE/data/v2/films/00.7fbb43a1e00dff3b.json.gz`. Run right after the push/Save:
+     `u=SITE/data/v2/films/00.7fbb43a1e00dff3b.json.gz; until [ "$(curl -s -o /dev/null -w '%{http_code}' "$u?n=$(date +%s)")" = 200 ]; do sleep 2; done; date -u +%FT%TZ`
+     The changing query string avoids a cached 404 at the CDN (Unverified that Pages' CDN keys on the query; if the
+     loop lags the Actions "deploy" end by minutes, note it).
+   - Headers once it is 200: `curl -sI "$u"`, `curl -sI SITE/index.html`, and one `.bin.gz` shard (e.g.
+     `SITE/data/v2/bm25/000.236f38dbcb1d2863.bin.gz`): record Content-Type, Content-Encoding, Cache-Control.
+   - Report: push duration; push end -> run created; build job; deploy job; push end -> first 200; under the
+     10-minute deploy limit or not.
+5. For the full-size shape (b): `bash infra/pages/publish_branch.sh data/synth/b-e1-projection config/site.toml
+   test pages-test` (rotates the old tip to `pages-test-previous`), then run the push command it prints (it names
+   both branches with leases; replace `origin` with `URL`). Repeat step 4 with a shard URL of site (b)
+   (`git ls-tree -r --name-only pages-test | grep 'v2/films/0000\.'`).
+6. Rollback timing: `bash infra/pages/rollback_branch.sh pages-test` (swaps `pages-test` and
+   `pages-test-previous`), run the printed push command with `origin` replaced by `URL`, repeat step 4 with a
+   site (a) shard URL.
 Zscaler on this network may slow or alter the push and the header checks; label results accordingly.
+
+#### Cleanup
+
+1. Settings -> Pages -> Unpublish site (or Source: None), then delete the remote branches:
+   `git push URL --delete pages-test pages-test-previous` (only the ones that exist).
+2. Delete the test repo (Settings -> Danger zone) when timing is recorded; 00 records the date in
+   `PROJECT_STATUS.md`.
+3. Local: `git branch -D pages-test pages-test-previous` (whichever exist) and `rm -rf data/synth/`. Optional, to
+   drop the blobs `publish_branch.sh` wrote into `.git`: `git reflog expire --expire-unreachable=now --all && git gc
+   --prune=now` (this also prunes any other unreachable objects in the local repo).
 

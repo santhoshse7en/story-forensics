@@ -11,11 +11,18 @@ Writes results/pairs_ranks.csv and results/pairs_summary.csv.
 import numpy as np
 import pandas as pd
 
-from p1s_lib import CORPUS, INDEX, rrf
+import argparse
+
+from p1s_lib import CORPUS, INDEX, SLICE, rrf
 from s5_neighbours import build
 
 HERE = __import__("pathlib").Path(__file__).resolve().parent
-M = build(with_inst=True)
+OUT_RANKS, OUT_SUMMARY = (("pairs_ranks.csv", "pairs_summary.csv") if SLICE == "proof-s5000" else
+                          (f"pairs_ranks_{SLICE}.csv", f"pairs_summary_{SLICE}.csv"))
+ap = argparse.ArgumentParser()
+ap.add_argument("--no-inst", action="store_true", help="skip dense_inst methods (no instruction vectors)")
+INST = not ap.parse_args().no_inst
+M = build(with_inst=INST)
 ids = M["ids"]
 pos = {int(t): i for i, t in enumerate(ids)}
 
@@ -31,11 +38,13 @@ def inv(R):  # rank matrices as scores (higher is better), 0 where absent
     X = np.where(np.isfinite(R), 1.0 / R, 0.0); np.fill_diagonal(X, 0.0); return X
 
 
-SC = {"bm25": inv(M["R_bm25"]), "dense": inv(M["R_dense"]), "dense_inst": inv(M["R_inst"]),
+SC = {"bm25": inv(M["R_bm25"]), "dense": inv(M["R_dense"]),
       "rrf_fwd": scores_from(M["R_bm25"], M["R_dense"], bidir=False),
-      "rrf_inst_fwd": scores_from(M["R_bm25"], M["R_inst"], bidir=False),
-      "fused_bidir": scores_from(M["R_bm25"], M["R_dense"], bidir=True),
-      "fused_bidir_inst": scores_from(M["R_bm25"], M["R_inst"], bidir=True)}
+      "fused_bidir": scores_from(M["R_bm25"], M["R_dense"], bidir=True)}
+if INST:
+    SC.update({"dense_inst": inv(M["R_inst"]), "rrf_inst_fwd": scores_from(M["R_bm25"], M["R_inst"], bidir=False),
+               "fused_bidir_inst": scores_from(M["R_bm25"], M["R_inst"], bidir=True)})
+del M["R_bm25"], M["R_dense"]
 
 
 def rank(X, i, j):
@@ -47,14 +56,21 @@ def rank(X, i, j):
 
 pairs = pd.read_csv(CORPUS / "pairs.csv")
 pairs = pairs[pairs.both_in_sample == 1].copy()
+# neighbour lists exist for pool films only; pairs with a member outside the pool are counted, not ranked
+inpool = pairs.a.isin(set(pos)) & pairs.b.isin(set(pos))
+print(f"{SLICE}: pairs both_in_sample {len(pairs)}, both in pool {int(inpool.sum())}; not ranked:")
+print(pairs[~inpool].groupby("relation").size().to_string())
+pairs[~inpool].to_csv(HERE / "results" / f"pairs_not_in_pool_{SLICE}.csv", index=False)
+pairs = pairs[inpool]
 rows = []
 for p in pairs.itertuples():
     i, j = pos[p.a], pos[p.b]
     for m, X in SC.items():
-        rows.append(dict(a=p.a, b=p.b, relation=p.relation, same_overview=p.same_overview, method=m,
+        rows.append(dict(a=p.a, b=p.b, relation=p.relation, same_overview=p.same_overview,
+                         overview_copy=getattr(p, "overview_copy", None), method=m,
                          fwd=rank(X, i, j), rev=rank(X, j, i)))
 R = pd.DataFrame(rows)
-R.to_csv(HERE / "results" / "pairs_ranks.csv", index=False)
+R.to_csv(HERE / "results" / OUT_RANKS, index=False)
 
 # the shipped lists must agree with the matrix ranks
 nb = pd.read_parquet(INDEX / "neighbours.parquet")
@@ -70,12 +86,14 @@ def hits(s, k):
 
 
 out = []
-for (m, rel), g in R.groupby(["method", R.relation.where(R.same_overview == 0, "X31_same_overview")]):
+# 01 rule 6: pairs with copied overviews (identical or near-identical) are reported apart, not counted in recall
+copied = (R.same_overview != 0) | (R.overview_copy.notna() if "overview_copy" in R else False)
+for (m, rel), g in R.groupby(["method", R.relation.where(~copied, "copied_overview_rule6")]):
     out.append(dict(method=m, relation=rel, n=len(g), fwd_top10=hits(g.fwd, 10), fwd_k50=hits(g.fwd, 50),
                     rev_top10=hits(g.rev, 10), rev_k50=hits(g.rev, 50),
                     either_top10=hits(np.minimum(g.fwd.fillna(1e9), g.rev.fillna(1e9)), 10),
                     either_k50=hits(np.minimum(g.fwd.fillna(1e9), g.rev.fillna(1e9)), 50)))
 S = pd.DataFrame(out)
-S.to_csv(HERE / "results" / "pairs_summary.csv", index=False)
+S.to_csv(HERE / "results" / OUT_SUMMARY, index=False)
 pd.set_option("display.width", 200); pd.set_option("display.max_rows", 200)
 print(S.to_string(index=False))

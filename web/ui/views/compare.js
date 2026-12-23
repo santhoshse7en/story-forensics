@@ -91,9 +91,9 @@ function twoFilms(A, B, fa, fb, m, dA, dB) {
       : [h("p", { class: "verdict-label" }, C.relationNone), h("p", { class: "small muted" }, C.relationNoneBody)]);
   const data = h("div", { class: "verdict-card" },
     h("p", { class: "field-label" }, C.inData),
-    h("p", { class: "small" }, inA ? C.rankIn(ty(fa), inA.rank, ty(fb)) : C.notInList(ty(fa), ty(fb))),
+    h("p", { class: "small" }, inA ? C.rankIn(ty(fa), inA.rank, ty(fb)) : A.pool === false ? C.noListFor(ty(fa)) : C.notInList(ty(fa), ty(fb))),
     inA ? h("div", { class: "chips" }, howChips(inA.how)) : null,
-    h("p", { class: "small" }, inB ? C.rankIn(ty(fb), inB.rank, ty(fa)) : C.notInList(ty(fb), ty(fa))),
+    h("p", { class: "small" }, inB ? C.rankIn(ty(fb), inB.rank, ty(fa)) : B.pool === false ? C.noListFor(ty(fb)) : C.notInList(ty(fb), ty(fa))),
     inB ? h("div", { class: "chips" }, howChips(inB.how)) : null);
 
   const head = (f, lab) => h("span", {}, h("strong", {}, `${lab} · ${f.t.toUpperCase()}`), ` · ${f.y || "N.D."}`);
@@ -197,15 +197,21 @@ function pickSecond(r) {
     const my = ++t;
     const q = input.value.trim();
     if (q.length < 2) { renderList(r.neighbours || [], true); return; }
-    titleSearch(q).then((rows) => { if (my === t) renderList(rows.filter((x) => x.id !== fa.id), false); }).catch(() => {});
+    titleSearch(q).then((res) => {
+      if (my !== t) return;
+      if (res.tooShort) { clear(out).append(h("li", { class: "small muted" }, C.titleTooShort(res.minChars))); return; }
+      renderList(res.rows.filter((x) => x.id !== fa.id), false, res.partial);
+    }).catch(() => {});
   });
-  function renderList(rows, isNeighbours) {
+  function renderList(rows, isNeighbours, partial = false) {
     clear(out);
-    if (!rows.length) { out.append(h("li", { class: "small muted" }, C.titleNoMatch)); return; }
+    if (!rows.length && isNeighbours && r.pool === false) return; // the lede above already says why there is no list
+    if (!rows.length) { out.append(h("li", { class: "small muted" }, partial ? C.titlePartial : C.titleNoMatch)); return; }
+    if (partial) out.append(h("li", { class: "small muted" }, C.titlePartial));
     for (const n of rows.slice(0, 24)) {
       out.append(h("li", {}, h("a", { class: "pick", href: `#/compare/${fa.id}/${n.id}` },
         poster(n, "xs"),
-        h("span", { class: "pick-id" }, h("span", { class: "pick-t" }, n.t), h("span", { class: "small faint num" }, `${yearText(n.y)} · ${langName(n.l)}`)),
+        h("span", { class: "pick-id" }, h("span", { class: "pick-t" }, n.t), h("span", { class: "small faint num" }, n.l === undefined ? yearText(n.y) : `${yearText(n.y)} · ${langName(n.l)}`)),
         isNeighbours ? h("span", { class: "small faint num" }, `#${n.rank}`) : null)));
     }
   }
@@ -216,7 +222,8 @@ function pickSecond(r) {
       h("h1", { class: "h2" }, C.pickSecond)),
     h("div", { class: "pick-grid" },
       h("label", { class: "field" }, h("span", { class: "field-label" }, C.titleSearch), h("span", { class: "search-box" }, icon("search"), input)),
-      h("p", { class: "small muted" }, `Or choose from the films listed as similar to ${fa.t}:`),
+      r.pool === false ? h("p", { class: "small muted" }, `${fa.t} is outside the analysed pool, so no films are listed as similar to it.`)
+        : h("p", { class: "small muted" }, `Or choose from the films listed as similar to ${fa.t}:`),
       out),
     h("p", {}, h("a", { href: tmdbUrl(fa.id), rel: "noopener noreferrer", target: "_blank", class: "small" }, C.viewTmdb)));
 }

@@ -1,11 +1,12 @@
-"""Self-test for the proof-slice S3-S5 code and outputs. Run after s3/s4/s5: python selftest.py"""
+"""Self-test for the S3-S5 code and outputs. Run after s3/s4/s5: [SF_SLICE=proof-s50000] python selftest.py"""
 import json
 import math
 
 import numpy as np
 import pandas as pd
 
-from p1s_lib import (CACHE_EMBED, CORPUS, EMBED_CFG, EMBED_CFG_INST, HERE, INDEX, NB_K, fp, fuse_bidir, md5,
+from p1s_lib import (CACHE_EMBED, EMBED_CFG, EMBED_CFG_INST, GOLDEN_BM25, HERE, INDEX, NB_K, SLICE, fp, fuse_bidir,
+                     load_corpus, md5,
                      rank_matrix, tokenize)
 
 # ---- unit: tokenizer ----
@@ -28,8 +29,10 @@ R = rank_matrix(np.array([[-np.inf, 1.0, 1.0], [0.5, -np.inf, -np.inf], [0.1, 0.
 assert R[0].tolist() == [np.inf, 1, 2] and R[1].tolist() == [1, np.inf, np.inf]  # tie broken by tmdb_id
 
 # ---- S3 cache ----
-corp = pd.read_parquet(CORPUS / "corpus.parquet", columns=["id", "overview", "text_md5"])
-for cfg in (EMBED_CFG, EMBED_CFG_INST):
+corp = load_corpus(["id", "overview", "text_md5"], "pool")
+lex = load_corpus(["id", "overview"], "lexical")
+# instruction-side vectors exist for proof-s5000 only (comparison; not needed by S5)
+for cfg in (EMBED_CFG, EMBED_CFG_INST) if SLICE == "proof-s5000" else (EMBED_CFG,):
     D = CACHE_EMBED / fp(cfg)[:12]
     meta = json.loads((D / "meta.json").read_text()); assert meta["embed_fp"] == fp(cfg)
     have = set(zip(np.load(D / "tmdb_ids.npy").tolist(), np.load(D / "text_md5.npy").tolist()))
@@ -39,17 +42,21 @@ for cfg in (EMBED_CFG, EMBED_CFG_INST):
 assert all(md5(t) == m for t, m in zip(corp.overview, corp.text_md5))
 
 # ---- S4: intermediate files alone reproduce the golden BM25 results ----
+for sub, want in (("bm25_pool", corp), ("bm25", lex)) if SLICE != "proof-s5000" else (("bm25", lex),):
+    Bp = INDEX / sub; ixp = json.loads((Bp / "index.json").read_text()); dp = pd.read_parquet(Bp / "docs.parquet")
+    assert dp.tmdb_id.tolist() == sorted(want.id.tolist()) and ixp["N"] == len(want), sub
+    assert pd.read_parquet(Bp / "terms.parquet").df.sum() == ixp["postings"], sub
 B = INDEX / "bm25"
 ix = json.loads((B / "index.json").read_text())
 docs = pd.read_parquet(B / "docs.parquet"); terms = pd.read_parquet(B / "terms.parquet")
 post = pd.read_parquet(B / "postings.parquet")
-assert docs.tmdb_id.is_monotonic_increasing and len(docs) == ix["N"] == len(corp)
+assert docs.tmdb_id.is_monotonic_increasing and len(docs) == ix["N"] == len(lex)
 assert math.isclose(docs.doc_length.astype(int).mean(), ix["avgdl"])
 assert terms.term.tolist() == sorted(terms.term, key=str.encode) and len(post) == terms.df.sum() == ix["postings"]
 assert (post.groupby("term").size().reindex(terms.term).to_numpy() == terms.df.to_numpy()).all()
 dl = docs.doc_length.to_numpy(float); N, avgdl, k1, b = ix["N"], ix["avgdl"], ix["k1"], ix["b"]
 byterm = {t: g for t, g in post.groupby("term")}
-gold = json.loads((HERE / "golden" / "bm25_proof_s5000.json").read_text())
+gold = json.loads(GOLDEN_BM25.read_text())
 for q in gold["queries"]:
     sc = np.zeros(N)
     for w in sorted(set(tokenize(q["query"]))):
@@ -74,5 +81,5 @@ assert not nb.duplicated(["tmdb_id", "neighbour_id"]).any()
 # fused score is symmetric: where both directions are listed, the scores agree
 m = nb.merge(nb, left_on=["tmdb_id", "neighbour_id"], right_on=["neighbour_id", "tmdb_id"])
 assert np.allclose(m.score_x, m.score_y)
-print("p1s selftest ok:", len(corp), "films,", len(G["cases"]), "tokenizer cases,", len(gold["queries"]),
+print(f"p1s selftest ok ({SLICE}):", len(corp), "pool films,", len(lex), "BM25 docs,", len(G["cases"]), "tokenizer cases,", len(gold["queries"]),
       "BM25 queries,", len(nb), "neighbour rows")

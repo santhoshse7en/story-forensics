@@ -29,12 +29,22 @@ def h16(b: bytes) -> str:
     return sha256(b)[:16]
 
 
-def film_shard(tmdb_id: int) -> int:
-    return tmdb_id % N_SHARDS
+def film_shard(tmdb_id: int, shards: int = N_SHARDS) -> int:
+    """Per-film kinds: tmdb_id mod shards (512 in schema 1; a build parameter in schema 2)."""
+    return tmdb_id % shards
 
 
-def term_shard(term: str) -> int:
-    return zlib.crc32(term.encode("utf-8")) % N_TERM_SHARDS
+def term_shard(term: str, shards: int = N_TERM_SHARDS) -> int:
+    return zlib.crc32(term.encode("utf-8")) % shards
+
+
+def shard_width(shards: int) -> int:
+    """Zero-padded digits of a shard number in file names: len(str(shards - 1)) (512 -> 3, 4096 -> 4, 84 -> 2)."""
+    return len(str(shards - 1))
+
+
+def shard_stem(i: int, shards: int) -> str:
+    return f"{i:0{shard_width(shards)}d}"
 
 
 def cut_overview(s: str, limit: int = X_MAX) -> tuple[str, bool]:

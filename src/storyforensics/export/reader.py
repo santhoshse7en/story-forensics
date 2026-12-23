@@ -11,8 +11,8 @@ import re
 import unicodedata
 from pathlib import Path
 
-from . import binfmt
-from .jsonfmt import film_shard, term_shard
+from . import binfmt, titles as tix
+from .jsonfmt import film_shard, shard_stem, term_shard
 
 _TOKEN = re.compile(r"[a-z0-9]+")
 
@@ -31,7 +31,9 @@ class Site:
         self.manifest = self._json("manifest.json")
         k = self.manifest["kinds"]
         self.ix = {name: self._json(k[name]["index"]) for name in ("films", "neighbours", "bm25")}
+        self.schema = self.manifest["schema_version"]
         self._docs = None
+        self._tix = None
 
     # -- raw access -------------------------------------------------------------------------------
     def _bytes(self, rel: str) -> bytes:
@@ -43,24 +45,59 @@ class Site:
         return json.loads(self._bytes(rel))
 
     def _shard_rel(self, kind: str, shard: int) -> str | None:
+        """<dir of the kind index>/<shard zero-padded to len(str(shards - 1))>.<h16>.<ext> (as 08's store.js)."""
         ix = self.ix[kind]
         h = ix["hashes"][shard]
         if h is None:
             return None
-        width = 4 if kind == "bm25" else 3
         ext = "json.gz" if kind == "films" else "bin.gz"
-        return f"v1/{kind}/{shard:0{width}d}.{h}.{ext}"
+        d = self.manifest["kinds"][kind]["index"].rsplit("/", 1)[0]
+        return f"{d}/{shard_stem(shard, ix['shards'])}.{h}.{ext}"
 
     # -- per film ---------------------------------------------------------------------------------
     def film(self, tmdb_id: int) -> dict | None:
-        rel = self._shard_rel("films", film_shard(tmdb_id))
+        rel = self._shard_rel("films", film_shard(tmdb_id, self.ix["films"]["shards"]))
         if rel is None:
             return None
         return next((r for r in self._json(rel) if r["id"] == tmdb_id), None)
 
     def neighbours(self, tmdb_id: int):
-        rel = self._shard_rel("neighbours", film_shard(tmdb_id))
+        rel = self._shard_rel("neighbours", film_shard(tmdb_id, self.ix["neighbours"]["shards"]))
         return None if rel is None else binfmt.lookup_neighbours(self._bytes(rel), tmdb_id)
+
+    def in_pool(self, rec: dict) -> bool:
+        return rec["tr"] in self.ix["films"].get("pool_tiers", ["dense", "dense_dna"])
+
+    # -- titles (schema 2) --------------------------------------------------------------------------
+    def titles_index(self) -> dict:
+        if self._tix is None:
+            self._tix = self._json(self.manifest["kinds"]["titles"]["index"])
+            self._tix["_los"] = [lo for lo, _, _ in self._tix["leaves"]]
+        return self._tix
+
+    def title_leaf_rel(self, k: int) -> str:
+        t = self.titles_index()
+        d = self.manifest["kinds"]["titles"]["index"].rsplit("/", 1)[0]
+        return f"{d}/{shard_stem(k, len(t['leaves']))}.{t['leaves'][k][1]}.json.gz"
+
+    def title_search(self, query: str, limit: int = 20, max_leaves: int = 2) -> dict:
+        """Prefix search: normalise, read the first `max_leaves` leaves of the query's key range, keep films with a
+        key starting with the query. Rank: exact key first, then year (newest first, unknown last), then id.
+        `partial` is true when the range spans more leaves than were read (the reader should ask for more text)."""
+        t = self.titles_index()
+        q = tix.norm(query)
+        ks = tix.find_leaves(q, t["_los"])
+        hits = {}
+        for k in ks[:max_leaves]:
+            obj = self._json(self.title_leaf_rel(k))
+            for j, i in enumerate(obj["id"]):
+                keys = tix.keys_of(obj["t"][j], obj["ot"][j])
+                if any(key.startswith(q) for key in keys):
+                    y = obj["y"][j]
+                    hits[i] = (0 if q in keys else 1, y is None, -(y or 0), i, obj["t"][j], y)
+        res = sorted(hits.values())
+        return {"leaves": ks, "partial": len(ks) > max_leaves, "matched": len(res),
+                "results": [{"id": h[3], "t": h[4], "y": h[5]} for h in res[:limit]]}
 
     def cards(self) -> dict:
         return self._json(self.manifest["kinds"]["cards"]["file"])
@@ -72,7 +109,7 @@ class Site:
         return self._docs
 
     def postings(self, term: str):
-        rel = self._shard_rel("bm25", term_shard(term))
+        rel = self._shard_rel("bm25", term_shard(term, self.ix["bm25"]["shards"]))
         if rel is None:
             return None
         return binfmt.read_bm25_shard(self._bytes(rel)).get(term)

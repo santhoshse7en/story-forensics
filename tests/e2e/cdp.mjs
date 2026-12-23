@@ -134,7 +134,9 @@ export class Context {
           this.order.push(p.requestId);
           // Only same-machine requests count for idle detection: a blocked third-party image (e.g. posters behind
           // a proxy) can hang for a long time and is not part of the page's own data flow.
-          if (/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(p.request.url)) this.inflight.add(p.requestId);
+          // opts.idleOrigin (P2A): also count requests to that origin (a remote site under test, e.g. Pages).
+          if (/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(p.request.url)
+            || (this.opts.idleOrigin && p.request.url.startsWith(this.opts.idleOrigin))) this.inflight.add(p.requestId);
         }
         break;
       }
@@ -150,6 +152,11 @@ export class Context {
           r.body = cl != null ? Number(cl) : null;
           if (p.response.fromDiskCache) r.fromCache = "disk";
           r.mime = p.response.mimeType;
+          // P2A: CDP ResourceTiming (ms offsets from timing.requestTime) and cache headers, for TTFB on remote sites.
+          r.timing = p.response.timing || null;
+          r.protocol = p.response.protocol;
+          const hd = p.response.headers || {};
+          r.xcache = hd["x-cache"] ?? hd["X-Cache"] ?? null;
         }
         break;
       }

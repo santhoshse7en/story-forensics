@@ -26,6 +26,8 @@ from test_check_site import make_build, make_web  # noqa: E402
 
 CFG = tomllib.loads((ROOT / "config" / "site.toml").read_text())
 REAL = ROOT / "data" / "site" / "2026-12-15-8150f71e-s5000"
+REAL50 = ROOT / "data" / "site" / "2026-12-15-d19561ee-s50000-dirty"  # 07's local 50K schema-2 build (P2A-07)
+TITLES = {"id": [11, 12], "t": ["Synthetic A", "Synthetic B"], "ot": [None, "Original B"], "y": [1990, 1991]}
 
 
 def data_files(site: Path) -> dict[str, int]:
@@ -184,6 +186,60 @@ class SynthSiteTest(unittest.TestCase):
         syn_strings, keys = strings_and_keys(out)
         real_text = {s for s in real_strings if len(s) >= 4}
         self.assertEqual(real_text & syn_strings, set())
+        self.assertNotIn("p", keys)
+
+
+    # --- Schema 2 (v2/ prefix, titles family), --single, --web (P2A-10 wave 2) ---------------------------------
+    def test_schema2_prefix_and_titles_columnar(self):
+        out = self.synth(make_build(self.tmp / "b", schema=2, titles=TITLES))
+        self.assertEqual(check_site.check(out, CFG, "test")[0], [])
+        man = json.loads((out / "data" / "manifest.json").read_text())
+        self.assertEqual(man["schema_version"], 2)
+        self.assertTrue(man["audit"]["file"].startswith("v2/builds/"))
+        self.assertEqual({r.split("/")[1] for r in data_files(out) if r != "data/manifest.json"}, {"v2"})
+        leaf = next((out / "data" / "v2" / "titles").glob("00.*.json.gz"))
+        cols = json.loads(gzip.decompress(leaf.read_bytes()))
+        self.assertEqual(set(cols), {"id", "t", "ot", "y"})
+        self.assertTrue(all(i >= synth_site.ID_BASE for i in cols["id"]))
+
+    def test_single_sets_non_shard_size(self):
+        out = self.synth(make_build(self.tmp / "b"), overrides={"films": (10, 100_000)})
+        base = per_kind(data_files(out))["cards"][1]
+        out2 = self.tmp / "big"
+        synth_site.build(make_build(self.tmp / "b2"), out2, {}, 1, 600, {"cards/cards": 200_000})
+        self.assertEqual(check_site.check(out2, CFG, "test")[0], [])
+        self.assertLess(base, 2_000)
+        self.assertAlmostEqual(per_kind(data_files(out2))["cards"][1] / 200_000, 1, delta=0.03)
+        with self.assertRaises(SystemExit):
+            synth_site.build(make_build(self.tmp / "b3"), self.tmp / "bad", {}, 1, 600, {"cards/nope": 10})
+
+    def test_web_assembly_passes_check(self):
+        web = make_web(self.tmp)
+        out = self.tmp / "site_web"
+        r = synth_site.main([str(make_build(self.tmp / "b", schema=2, titles=TITLES)), str(out),
+                             "--web", str(web), "--check", str(ROOT / "config" / "site.toml")])
+        self.assertEqual(r, 0)
+        self.assertEqual((out / "app.js").read_text(), "console.log(1)")  # web/ copied by assemble.sh
+        self.assertEqual((out / "index.html").read_bytes(), (web / "index.html").read_bytes())
+        self.assertIn("Disallow: /", (out / "robots.txt").read_text())
+        self.assertEqual([p.name for p in self.tmp.iterdir() if p.name.startswith(".synth-")], [])  # temp removed
+
+    @unittest.skipUnless((REAL50 / "manifest.json").is_file(), "local 50K build not present")
+    def test_real_50k_shape_without_real_content(self):
+        out = self.synth(REAL50)
+        self.assertEqual(check_site.check(out, CFG, "test")[0], [])
+        rk, sk = per_kind(build_files(REAL50)), per_kind(data_files(out))
+        self.assertEqual({k: v[0] for k, v in rk.items()}, {k: v[0] for k, v in sk.items()})
+        for k in rk:
+            self.assertAlmostEqual(sk[k][1] / rk[k][1], 1, delta=0.03, msg=k)
+        real_strings = set()
+        for kind in ("films", "cards", "titles"):
+            for p in (REAL50 / "v2" / kind).glob("*.json.gz"):
+                check_site.walk(check_site.load_json(p), set(), lst := [])
+                real_strings |= {x for x in lst if len(x) >= 4}
+        syn_strings, keys = strings_and_keys(out)
+        self.assertGreater(len(real_strings), 50_000)
+        self.assertEqual(real_strings & syn_strings, set())
         self.assertNotIn("p", keys)
 
 

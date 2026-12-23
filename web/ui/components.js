@@ -14,20 +14,46 @@ export function poster({ id, t, y, p }, size = "md", imgSize) {
     h("span", { class: "title-card-y" }, y ? String(y) : ""));
   const box = h("div", { class: `poster poster-${size}` }, card);
   const want = imgSize || ({ xs: "w92", sm: "w185", md: "w342", lg: "w500" }[size] || "w342");
-  posterUrl(id, want, p).then((url) => {
+  const show = () => posterUrl(id, want, p).then((url) => {
     if (!url) return;
     const img = h("img", { src: url, alt: `Poster for ${t || "this film"}`, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: 342, height: 513 });
     img.addEventListener("load", () => { img.classList.add("ready"); box.classList.add("has-img"); });
     img.addEventListener("error", () => img.remove());
     box.prepend(img);
   });
+  // Without a known path the poster needs the film's record (one films shard, ~100 KB): fetch it only once the
+  // poster is near the screen and still there 400 ms later, so a list does not load a shard for every row and
+  // tiles replaced by the next keystroke of a title search load nothing.
+  if (p === undefined) whenVisible(box, () => setTimeout(() => { if (box.isConnected) show(); }, 400));
+  else show();
   return box;
 }
 
+// Run fn once when el comes within 300 px of the viewport (at once where IntersectionObserver is missing).
+const visTasks = new WeakMap();
+let visObserver = null;
+export function whenVisible(el, fn) {
+  if (typeof IntersectionObserver === "undefined") { fn(); return; }
+  if (!visObserver) {
+    visObserver = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        visObserver.unobserve(e.target);
+        const task = visTasks.get(e.target);
+        visTasks.delete(e.target);
+        if (task) task();
+      }
+    }, { rootMargin: "300px 0px" });
+  }
+  visTasks.set(el, fn);
+  visObserver.observe(el);
+}
+
+// f.l undefined = language not loaded (title-index rows carry none); null = not recorded in TMDB.
 export function filmMeta(f) {
   return h("p", { class: "strip-meta" },
     h("span", { class: "num" }, yearText(f.y)),
-    h("span", {}, langName(f.l)),
+    f.l === undefined ? null : h("span", {}, langName(f.l)),
     f.d && f.d.length ? h("span", {}, f.d.slice(0, 2).join(", ")) : null);
 }
 

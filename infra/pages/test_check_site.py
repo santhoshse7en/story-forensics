@@ -27,8 +27,10 @@ def h(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
-def make_build(root: Path, films=None, public=False, extra_key=None) -> Path:
-    """Write a minimal ADR 0003-style export into root/<build_id>/ and return that dir."""
+def make_build(root: Path, films=None, public=False, extra_key=None, schema=1, titles=None) -> Path:
+    """Write a minimal ADR 0003-style export into root/<build_id>/ and return that dir.
+
+    schema=2 writes under v2/ (ADR 0005, backend.md 2.8); titles = columnar dict for one v2/titles leaf."""
     bid = "2026-12-15-0000abcd-s3"
     d = root / bid
     films = films or [{"id": 11, "t": "Synthetic A", "y": 1990, "l": "en", "x": "A test overview."},
@@ -38,7 +40,7 @@ def make_build(root: Path, films=None, public=False, extra_key=None) -> Path:
     files = {}
 
     def put(kind: str, stem: str, payload: bytes, suffix: str):
-        name = f"v1/{kind}/{stem}.{h(payload)[:16]}{suffix}"
+        name = f"v{schema}/{kind}/{stem}.{h(payload)[:16]}{suffix}"
         files[name] = payload
         return name
 
@@ -52,18 +54,24 @@ def make_build(root: Path, films=None, public=False, extra_key=None) -> Path:
     idx_name = put("films", "index", idx, ".json")
     nb = gzip.compress(b"SFD1" + bytes(12), mtime=0)
     put("neighbours", "011", nb, ".bin.gz")
+    kinds = {"cards": {"file": cards_name}, "films": {"index": idx_name}}
+    if titles is not None:
+        leaf = put("titles", "00", gzip.compress(json.dumps(titles).encode(), mtime=0), ".json.gz")
+        tix = json.dumps({"kind": "titles", "format_version": 1, "norm": "title_norm_v1",
+                          "leaves": [["", leaf.split(".")[1], len(titles.get("id", []))]]}).encode()
+        kinds["titles"] = {"index": put("titles", "index", tix, ".json")}
     listing = [{"path": n, "bytes": len(b), "sha256": h(b)} for n, b in sorted(files.items())]
     audit = json.dumps({"build_id": bid, "files": listing,
                         "totals": {"files": len(listing), "bytes": sum(e["bytes"] for e in listing)}}).encode()
-    files[f"v1/builds/{bid}.json"] = audit
+    files[f"v{schema}/builds/{bid}.json"] = audit
     for n, b in files.items():
         (d / n).parent.mkdir(parents=True, exist_ok=True)
         (d / n).write_bytes(b)
-    man = {"schema_version": 1, "build_id": bid, "public": public,
+    man = {"schema_version": schema, "build_id": bid, "public": public,
            "licence_review": {"doc": "docs/architecture/licensing.md", "accepted_by_owner": None},
-           "fields_published": ["id", "t", "y", "l", "x"],
-           "kinds": {"cards": {"file": cards_name}, "films": {"index": idx_name}},
-           "audit": {"file": f"v1/builds/{bid}.json", "sha256": h(audit)}}
+           "fields_published": ["id", "t", "y", "l", "x"] + (["ot"] if titles is not None else []),
+           "kinds": kinds,
+           "audit": {"file": f"v{schema}/builds/{bid}.json", "sha256": h(audit)}}
     (d / "manifest.json").write_text(json.dumps(man))
     return d
 
@@ -449,6 +457,49 @@ class PosterAndCspTest(unittest.TestCase):
             self.skipTest("web/index.html not present")
         errors, warnings = check_site.check_csp(page.read_text(), CFG["csp"], "web/index.html", required=True)
         self.assertEqual(errors, [], warnings)
+
+
+class Schema2Test(unittest.TestCase):
+    """Schema 2 (ADR 0005 families under v2/; P2A-07 "What 10 must change")."""
+    setUp, tearDown = CheckSiteTest.setUp, CheckSiteTest.tearDown
+    assemble, run_check = CheckSiteTest.assemble, CheckSiteTest.run_check
+    TITLES = {"id": [11, 12], "t": ["Synthetic A", "Synthetic B"], "ot": [None, "Original B"], "y": [1990, 1991]}
+
+    def test_schema2_with_titles_passes(self):
+        site = self.assemble(make_build(self.tmp / "b", schema=2, titles=self.TITLES), make_web(self.tmp))
+        errors, stats = self.run_check(site)
+        self.assertEqual(errors, [])
+        self.assertEqual(stats["data_files"], 7)  # + titles leaf and index
+        self.assertTrue((site / "data" / "v2" / "builds").is_dir())
+
+    def test_config_schema_and_titles_allow_list(self):
+        self.assertEqual(CFG["deploy"]["supported_schema"], [1, 2])
+        self.assertEqual(CFG["fields"]["titles"], ["id", "t", "ot", "y"])
+
+    def test_unsupported_schema_fails(self):
+        site = self.assemble(make_build(self.tmp / "b", schema=3), make_web(self.tmp))
+        self.assertTrue(any("schema_version 3 not in [1, 2]" in e for e in self.run_check(site)[0]))
+
+    def test_titles_leaf_extra_key_fails(self):
+        bad = dict(self.TITLES, x=["overview a", "overview b"])
+        site = self.assemble(make_build(self.tmp / "b", schema=2, titles=bad), make_web(self.tmp))
+        errors = self.run_check(site)[0]
+        self.assertTrue(any("keys not on the titles allow-list in data/v2/titles/00." in e and "'x'" in e
+                            for e in errors), errors)
+
+    def test_titles_leaf_denied_key_and_imdb_string_fail(self):
+        bad = dict(self.TITLES, poster_path=["/a.jpg", "/b.jpg"], ot=["tt1234567", None])
+        site = self.assemble(make_build(self.tmp / "b", schema=2, titles=bad), make_web(self.tmp))
+        errors = self.run_check(site)[0]
+        self.assertTrue(any("denied key 'poster_path' in data/v2/titles/" in e for e in errors), errors)
+        self.assertTrue(any("IMDb-like id in data/v2/titles/" in e for e in errors), errors)
+
+    def test_is_meta_any_version_builds_dir(self):
+        for rel in ["v1/builds/x.json", "v2/builds/x.json", "v10/builds/x.json", "v2/titles/index.0123456789abcdef.json"]:
+            self.assertTrue(check_site.is_meta_path(rel), rel)
+        for rel in ["v2/titles/00.0123456789abcdef.json.gz", "builds/x.json", "vx/builds/x.json",
+                    "v2/films/builds/x.json", "v2/films/reindex.json", "xv2/builds/x.json"]:
+            self.assertFalse(check_site.is_meta_path(rel), rel)
 
 
 if __name__ == "__main__":
