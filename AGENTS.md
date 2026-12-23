@@ -6,14 +6,15 @@ source of truth, not any chat.
 ## What Story Forensics is
 
 A cinema intelligence platform that investigates narrative similarity, possible creative influence, plot parallels
-and scene resemblance across the TMDB catalogue (1,287,230 films + 239,025 TV shows in the 2026-12-15 snapshot).
+and scene resemblance across the TMDB catalogue (1,290,468 films + 239,490 TV shows in the 2026-12-22 snapshot).
 It reports evidence. It never declares plagiarism, copying or proven inspiration.
 
 ## Source data (read-only, never modified)
 
 | Source | Path |
 |---|---|
-| TMDB snapshot (canonical) | `../cinematic-universe/data/tmdb/cinematic.sqlite` (4.16 GB, snapshot 2026-12-15) |
+| TMDB snapshot (canonical) | `../cinematic-universe/data/tmdb/cinematic.sqlite` (4.17 GB, snapshot 2026-12-22; read the date from its `_meta` table) |
+| Previous snapshot | `../cinematic-universe/data/tmdb/cinematic.previous.sqlite` (snapshot 2026-12-15; P1/P2A builds) |
 | Derived catalogue | `../cinematic-universe/data/catalog.parquet` |
 | MiniLM story embeddings + top-200 neighbours | `../cinematic-universe/data/story_embed/` |
 

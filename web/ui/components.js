@@ -15,18 +15,27 @@ export function poster({ id, t, y, p }, size = "md", imgSize) {
   const box = h("div", { class: `poster poster-${size}` }, card);
   const want = imgSize || ({ xs: "w92", sm: "w185", md: "w342", lg: "w500" }[size] || "w342");
   const show = () => posterPathFor(id, p).then((path) => {
-    const src = posterSource();
-    const url = path && src.src(path, want);
-    if (!url) return;
-    const img = h("img", { src: url, alt: `Poster for ${t || "this film"}`, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: 342, height: 513 });
-    img.addEventListener("load", () => { img.classList.add("ready"); box.classList.add("has-img"); });
-    // TMDB failed: retry once through wsrv.nl (and switch the session to it); wsrv.nl failed too: keep the title card.
-    img.addEventListener("error", () => {
-      const next = src.next(path, want, img.getAttribute("src"));
-      if (next) img.setAttribute("src", next);
-      else img.remove();
+    if (!path) return;
+    let img = null;
+    // TMDB slow (util.js timeout constant) or failed: retry once through wsrv.nl; wsrv.nl failed too: keep the title
+    // card. When the whole session switches to wsrv.nl is decided in util.js createPosterSource.
+    const ctl = posterSource().load(path, want, {
+      set: (u) => img.setAttribute("src", u),
+      remove: () => img.remove(),
+      alive: () => img.isConnected,
     });
+    if (!ctl) return;
+    img = h("img", { src: ctl.url, alt: `Poster for ${t || "this film"}`, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: 342, height: 513 });
+    const cur = () => img.getAttribute("src");
+    img.addEventListener("load", () => {
+      ctl.loaded(cur());
+      img.classList.add("ready"); box.classList.add("has-img");
+    });
+    img.addEventListener("error", () => ctl.failed(cur()));
     box.prepend(img);
+    // A lazy img requests its file only near the viewport, so the timer starts then (whenVisible's 300 px margin is
+    // inside every browser's lazy-load margin), not when the element is created.
+    whenVisible(img, () => ctl.start());
   });
   // Without a known path the poster needs the film's record (one films shard, ~100 KB): fetch it only once the
   // poster is near the screen and still there 400 ms later, so a list does not load a shard for every row and

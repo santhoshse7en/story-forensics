@@ -34,27 +34,92 @@ export function posterFallbackUrl(p, size = "w342") {
   return POSTER_FALLBACK_BASE + encodeURIComponent(`image.tmdb.org/t/p/${size}${ok}`);
 }
 
-// Session-wide poster source. TMDB first; the first failed TMDB load switches the whole session to wsrv.nl (kept in
-// sessionStorage when available), so later posters do not each make a failed request first.
+// Session-wide poster source. TMDB first; wsrv.nl after evidence that TMDB is failing on this network.
+// Owner decision 2026-12-23 (timer): a TMDB request that has neither loaded nor errored POSTER_TIMEOUT_MS after it
+// started is switched to wsrv.nl for that image. The whole session switches to wsrv.nl (flag kept in sessionStorage
+// when available) only after a real TMDB load error, or after POSTER_TIMEOUTS_TO_SWITCH consecutive TMDB timeouts;
+// a TMDB load that succeeds resets the count. One slow load alone does not switch the session.
 //   src(p, size)          URL to try first (null for an invalid path or size)
 //   next(p, size, failed) URL to try after `failed` errored, or null when there is nothing left (remove the img)
+//   load(p, size, sink)   per-image state machine (below); null for an invalid path or size
+// The clock is injectable (opts.setTimer / opts.clearTimer / opts.timeoutMs) so Node tests need no DOM or real time.
+export const POSTER_TIMEOUT_MS = 4000;
+export const POSTER_TIMEOUTS_TO_SWITCH = 2;
 const POSTER_FLAG_KEY = "sf-poster-fallback";
-export function createPosterSource(storage) {
+export function createPosterSource(storage, opts = {}) {
+  const timeoutMs = opts.timeoutMs ?? POSTER_TIMEOUT_MS;
+  const setTimer = opts.setTimer || ((fn, ms) => setTimeout(fn, ms));
+  const clearTimer = opts.clearTimer || ((t) => clearTimeout(t));
   let viaFallback = false;
+  let timeouts = 0; // consecutive TMDB timeouts in this session
   try { viaFallback = !!storage && storage.getItem(POSTER_FLAG_KEY) === "1"; } catch { /* storage unavailable */ }
-  return {
+  const switchSession = () => {
+    if (viaFallback) return;
+    viaFallback = true;
+    try { if (storage) storage.setItem(POSTER_FLAG_KEY, "1"); } catch { /* ignore */ }
+  };
+  const self = {
     get viaFallback() { return viaFallback; },
+    get consecutiveTimeouts() { return timeouts; },
     src(p, size = "w342") { return viaFallback ? posterFallbackUrl(p, size) : posterUrl(p, size); },
     next(p, size, failed) {
       const fb = posterFallbackUrl(p, size);
       if (!fb || failed === fb || failed !== posterUrl(p, size)) return null;
-      if (!viaFallback) {
-        viaFallback = true;
-        try { if (storage) storage.setItem(POSTER_FLAG_KEY, "1"); } catch { /* ignore */ }
-      }
+      switchSession(); // a real TMDB load error is evidence: switch the session
       return fb;
     },
+    // One <img>. sink = { set(url) change the img src, remove() drop the img (title card stays), alive?() still in
+    // the document }. Returns { url, state, start(), loaded(url), failed(url), dispose() }:
+    //   url      the first src to set; state "tmdb" | "fallback" (loading via wsrv.nl) | "done" | "gone"
+    //   start()  call when the request actually starts (lazy img near the viewport); starts the timer (TMDB only)
+    //   loaded / failed(url)  the img's load / error events; an event for a URL that is no longer current is ignored
+    //   dispose()  the img left the page: clear the timer, nothing else happens
+    load(p, size = "w342", sink) {
+      const first = self.src(p, size);
+      if (!first) return null;
+      let url = first, timer = null, state = url === posterUrl(p, size) ? "tmdb" : "fallback";
+      const stop = () => { if (timer !== null) { clearTimer(timer); timer = null; } };
+      const toFallback = () => {
+        const fb = posterFallbackUrl(p, size);
+        if (!fb) { state = "gone"; sink.remove(); return; }
+        state = "fallback"; url = fb; sink.set(fb);
+      };
+      const ctl = {
+        get url() { return url; },
+        get state() { return state; },
+        get timing() { return timer !== null; },
+        start() {
+          if (state !== "tmdb" || timer !== null) return;
+          timer = setTimer(() => {
+            timer = null;
+            if (state !== "tmdb") return;
+            if (sink.alive && !sink.alive()) { state = "gone"; return; }
+            timeouts += 1;
+            if (timeouts >= POSTER_TIMEOUTS_TO_SWITCH) switchSession();
+            toFallback();
+          }, timeoutMs);
+        },
+        loaded(u) {
+          if (u !== url || (state !== "tmdb" && state !== "fallback")) return; // late TMDB answer after the switch
+          stop();
+          if (state === "tmdb") timeouts = 0;
+          state = "done";
+        },
+        failed(u) {
+          if (u !== url || (state !== "tmdb" && state !== "fallback")) return;
+          stop();
+          if (state === "tmdb") {
+            const fb = self.next(p, size, u);
+            if (fb) { state = "fallback"; url = fb; sink.set(fb); return; }
+          }
+          state = "gone"; sink.remove();
+        },
+        dispose() { stop(); if (state === "tmdb" || state === "fallback") state = "gone"; },
+      };
+      return ctl;
+    },
   };
+  return self;
 }
 let sessionPosters = null;
 export function posterSource() {

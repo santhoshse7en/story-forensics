@@ -146,3 +146,31 @@ a browser check here would exercise the fallback path; whether wsrv.nl is reacha
 - **Pending:** browser check after 10's CSP change; 06 review of the three notice strings; 10 to add wsrv.nl to
   `licensing.md` / `deployment.md` privacy notes.
 - **Blocked:** none.
+
+## Poster timeout (2026-12-23)
+
+**Objective.** Owner decision 2026-12-23: switch a slow TMDB poster to wsrv.nl after a timer; switch the whole session
+only on evidence (a real TMDB error, or 2 consecutive TMDB timeouts).
+
+**Files modified.** `web/js/util.js` (`POSTER_TIMEOUT_MS = 4000`, `POSTER_TIMEOUTS_TO_SWITCH = 2`,
+`createPosterSource(storage, { timeoutMs, setTimer, clearTimer })` with a per-image `load(p, size, sink)` state
+machine: `start`, `loaded`, `failed`, `dispose`); `web/ui/components.js` (`poster()` feeds load/error events into the
+state machine and starts the timer via `whenVisible(img, ...)`, not at creation); `web/test/run.mjs`;
+`docs/architecture/frontend.md` §4.5.
+
+**Tests (Measured).** New tests in block 3c2 with a fake clock and fake img sinks: timer not armed at creation;
+timeout switches one image; one timeout does not set the flag; two consecutive do; a TMDB success in between resets
+the count; real TMDB error sets the flag; wsrv.nl failure removes the img and `next()` gives null; timer cleared on
+load, error and dispose; img gone when the timer fires is not counted; late TMDB load/error after the switch ignored;
+no timer for wsrv.nl loads; one real-`setTimeout` check. Source check on `components.js` wiring.
+- `node web/test/run.mjs`: 1062 passed, 0 failed (was 1036).
+- `node --test web/ui/test/ui.test.mjs`: 14 pass, 0 fail.
+
+**Outstanding.** No browser check: image.tmdb.org returns 403 through Zscaler here, so only the error path (not the
+timeout path) could be exercised on this network. Lazy-load start is approximated by "within 300 px of the viewport";
+browsers start lazy requests at that distance or earlier (Unverified per browser), so the timer may start slightly
+after the request, never before it is near the screen.
+
+- **Completed:** timer, evidence-based session switch, wiring, tests, frontend.md §4.5.
+- **Pending:** browser check on a network that reaches image.tmdb.org (slow-network emulation).
+- **Blocked:** none.

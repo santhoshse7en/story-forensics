@@ -132,8 +132,14 @@ async function gzip(u8) {
     "data.js posterPathFor validates with util.js posterPath");
   for (const [f, src] of Object.entries(uiFiles)) ok(!/wsrv\.nl\/|url=image/.test(src), `web/ui/${f} builds no wsrv.nl URL itself (only util.js does)`);
   ok(/import \{ foundByLabels, posterSource \} from "\.\.\/js\/util\.js";/.test(uiFiles["components.js"]) &&
-    /const next = src\.next\(path, want, img\.getAttribute\("src"\)\);\s*if \(next\) img\.setAttribute\("src", next\);\s*else img\.remove\(\);/.test(uiFiles["components.js"]),
-    "components.js poster(): error retries via posterSource().next, else removes the img (title card stays)");
+    /posterSource\(\)\.load\(path, want, \{/.test(uiFiles["components.js"]) &&
+    /set: \(u\) => img\.setAttribute\("src", u\)/.test(uiFiles["components.js"]) && /remove: \(\) => img\.remove\(\)/.test(uiFiles["components.js"]) &&
+    /alive: \(\) => img\.isConnected/.test(uiFiles["components.js"]) &&
+    /addEventListener\("load", \(\) => \{\s*ctl\.loaded\(cur\(\)\);/.test(uiFiles["components.js"]) &&
+    /addEventListener\("error", \(\) => ctl\.failed\(cur\(\)\)\);/.test(uiFiles["components.js"]) &&
+    /whenVisible\(img, \(\) => ctl\.start\(\)\);/.test(uiFiles["components.js"]) &&
+    !/setTimeout\([^)]*ctl|POSTER_TIMEOUT_MS|sf-poster-fallback/.test(uiFiles["components.js"]),
+    "components.js poster(): posterSource().load drives src/remove; load/error feed it; timer starts when visible; no timing logic of its own");
   const imgs = uiAll.match(/h\("img", \{.*$/gm) || [];
   ok(imgs.length >= 1 && imgs.every((a) => /loading: "lazy"/.test(a) && /referrerpolicy: "no-referrer"/.test(a)),
     "every img the views create is lazy and no-referrer", `${imgs.length} img calls`);
@@ -177,6 +183,91 @@ async function gzip(u8) {
     ok(s3.src(P) === tm && s3.next(P, "w342", tm) === fb && s3.src(P) === fb, "source: works in memory when storage throws");
     const s4 = createPosterSource(null);
     ok(s4.src(P) === tm && s4.next(P, "w342", tm) === fb && s4.viaFallback, "source: works with no storage");
+  }
+
+  // Timer state machine (owner decision 2026-12-23): fake clock, fake img sinks.
+  {
+    const { POSTER_TIMEOUT_MS, POSTER_TIMEOUTS_TO_SWITCH } = await import("../js/util.js");
+    ok(POSTER_TIMEOUT_MS === 4000 && POSTER_TIMEOUTS_TO_SWITCH === 2, "timer constants: 4,000 ms, 2 consecutive timeouts");
+    const clock = () => {
+      let id = 0; const pending = new Map();
+      return {
+        setTimer: (fn, ms) => { pending.set(++id, { fn, ms }); return id; },
+        clearTimer: (t) => { pending.delete(t); },
+        fire() { const all = [...pending.entries()]; pending.clear(); for (const [, t] of all) t.fn(); return all.length; },
+        get size() { return pending.size; }, pending,
+      };
+    };
+    const sink = () => { const s = { url: null, removed: false, attached: true, set: (u) => { s.url = u; }, remove: () => { s.removed = true; }, alive: () => s.attached }; return s; };
+    const A = "/aaa.jpg", B = "/bbb.jpg", Cp = "/ccc.jpg";
+    const tmU = (p) => posterUrl(p, "w342"), fbU = (p) => posterFallbackUrl(p, "w342");
+
+    { // timeout switches one image; one timeout does not set the session flag
+      const st = mem(), ck = clock(), s = createPosterSource(st, ck), k = sink();
+      const c = s.load(A, "w342", k);
+      ok(c.url === tmU(A) && c.state === "tmdb" && ck.size === 0, "timer: not started at creation (lazy img)");
+      c.start();
+      ok(ck.size === 1 && [...ck.pending.values()][0].ms === 4000, "timer: start() arms one 4,000 ms timer");
+      c.start();
+      ok(ck.size === 1, "timer: start() twice arms only one timer");
+      ck.fire();
+      ok(k.url === fbU(A) && c.state === "fallback" && c.url === fbU(A), "timer: timeout switches that img to wsrv.nl");
+      ok(s.viaFallback === false && st.getItem("sf-poster-fallback") === null && s.consecutiveTimeouts === 1, "timer: one timeout does not set the session flag");
+      ok(s.src(B, "w342") === tmU(B), "timer: after one timeout new posters still try TMDB");
+      c.loaded(tmU(A));
+      ok(c.state === "fallback" && k.url === fbU(A), "timer: late TMDB answer after the switch is ignored (no flicker)");
+      c.failed(tmU(A));
+      ok(c.state === "fallback" && !k.removed, "timer: late TMDB error after the switch is ignored");
+      c.loaded(fbU(A));
+      ok(c.state === "done", "timer: wsrv.nl copy loads");
+    }
+    { // two consecutive timeouts set the flag
+      const st = mem(), ck = clock(), s = createPosterSource(st, ck);
+      const c1 = s.load(A, "w342", sink()), c2 = s.load(B, "w342", sink());
+      c1.start(); ck.fire(); c2.start(); ck.fire();
+      ok(s.viaFallback === true && st.getItem("sf-poster-fallback") === "1", "timer: two consecutive timeouts set the session flag");
+      const k3 = sink(), c3 = s.load(Cp, "w342", k3);
+      ok(c3.url === fbU(Cp) && c3.state === "fallback", "timer: after the switch new posters go straight to wsrv.nl");
+      c3.start();
+      ok(ck.size === 0, "timer: no timer for a wsrv.nl load");
+    }
+    { // a TMDB success in between resets the count
+      const st = mem(), ck = clock(), s = createPosterSource(st, ck);
+      const c1 = s.load(A, "w342", sink()); c1.start(); ck.fire();
+      const c2 = s.load(B, "w342", sink()); c2.start(); c2.loaded(tmU(B));
+      ok(s.consecutiveTimeouts === 0, "timer: TMDB load resets the consecutive-timeout count");
+      const c3 = s.load(Cp, "w342", sink()); c3.start(); ck.fire();
+      ok(s.viaFallback === false && st.getItem("sf-poster-fallback") === null, "timer: timeout, success, timeout does not set the flag");
+      const c4 = s.load("/ddd.jpg", "w342", sink()); c4.start(); ck.fire();
+      ok(s.viaFallback === true, "timer: the next consecutive timeout does");
+    }
+    { // real TMDB error sets the flag at once; wsrv failure removes the img
+      const st = mem(), ck = clock(), s = createPosterSource(st, ck), k = sink();
+      const c = s.load(A, "w342", k); c.start();
+      c.failed(tmU(A));
+      ok(ck.size === 0, "timer: cleared on error");
+      ok(k.url === fbU(A) && s.viaFallback === true && st.getItem("sf-poster-fallback") === "1", "timer: real TMDB error retries via wsrv.nl and sets the flag");
+      c.failed(fbU(A));
+      ok(k.removed === true && c.state === "gone", "timer: wsrv.nl failure -> img removed, title card stays");
+      ok(s.next(A, "w342", fbU(A)) === null, "timer: next() after a wsrv.nl failure -> null");
+    }
+    { // timer cleared on load; removal
+      const st = mem(), ck = clock(), s = createPosterSource(st, ck), k = sink();
+      const c = s.load(A, "w342", k); c.start(); c.loaded(tmU(A));
+      ok(ck.size === 0 && c.state === "done" && k.url === null, "timer: cleared on load, src unchanged");
+      c.start();
+      ok(ck.size === 0, "timer: start() after load arms nothing");
+      const k2 = sink(), c2 = s.load(B, "w342", k2); c2.start(); c2.dispose();
+      ok(ck.size === 0 && c2.state === "gone", "timer: cleared on dispose (img removed)");
+      const k3 = sink(), c3 = s.load(Cp, "w342", k3); c3.start(); k3.attached = false; ck.fire();
+      ok(k3.url === null && s.consecutiveTimeouts === 0, "timer: img no longer in the page when the timer fires -> nothing, not counted");
+      ok(s.load("/x.jpg?q", "w342", sink()) === null, "timer: invalid path -> no controller");
+    }
+    { // default clock wiring uses setTimeout
+      const s = createPosterSource(null, { timeoutMs: 5 }), k = sink(), c = s.load(A, "w342", k); c.start();
+      await new Promise((r) => setTimeout(r, 30));
+      ok(k.url === fbU(A), "timer: real setTimeout path switches after timeoutMs");
+    }
   }
   ok(posterSource() === posterSource() && posterSource().src(P) === tm, "posterSource() is one session-wide instance, TMDB first");
   ok(posterUrl(P) === tm, "primary url unchanged");

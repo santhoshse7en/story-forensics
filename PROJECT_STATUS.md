@@ -70,6 +70,13 @@ Last updated: 2026-12-22 by 00. Phase: **P2A 50K engineering proof done; gate re
   https://wsrv.nl` (no `data:`; 08's test rejects it and the site uses none). 00 saw **real posters for the first
   time** in the built-in browser via wsrv.nl (compare 10775/1422). The first fallback waited 6-14 s for the TMDB
   load to fail on this network (Zscaler), so the first poster is slow here. New notice strings need 06 review.
+- **New TMDB snapshot 2026-12-22** (owner, 2026-12-23): `cinematic.sqlite` replaced; old 2026-12-15 kept as
+  `cinematic.previous.sqlite`. 00 diff (read-only, by tmdb_id): films 1,290,468 (+4,133 new, −895 removed), 1,483
+  overviews changed (1,107 ≥ 150 chars), 878 titles, 4,604 posters; E1 1,222,899. Existing builds stay on
+  2026-12-15. 02 refreshing: snapshot read from `_meta`, pool flags rebuilt, new 50K sample, eval-pair impact.
+  Then 03 (incremental vectors via text-MD5 cache, neighbours, BM25) and 07 (re-export).
+- Poster 4 s timer (08, `POSTER_TIMEOUT_MS` in web/js/util.js; session switch after a real error or 2 timeouts):
+  web 1062 passed, UI 14 (re-run by 00). Owner confirmed in their Chrome (Zscaler): posters in about 4 s.
 - Gate report: `P2A-00` "Gate report". Full export not started; waiting for the owner.
 - Poster URL loading: Unverified here (Zscaler blocks image.tmdb.org).
 

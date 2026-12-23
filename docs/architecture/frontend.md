@@ -407,10 +407,18 @@ whether anonymous CORS fetches succeed. Results go into this file as Measured or
   `https://wsrv.nl/?url=image.tmdb.org%2Ft%2Fp%2Fw342%2Fgix9thDBXfjJ8M7rYbihqbQGBcP.jpg`.
 - Both URLs are built only from a path that passes `POSTER_PATH_RE` and a size in `POSTER_SIZES`; anything else
   gives no image.
-- `util.js posterSource()` is one session-wide state. The first failed TMDB load retries that image via wsrv.nl and
-  sets a flag (memory, and `sessionStorage["sf-poster-fallback"] = "1"` when storage works), so later posters go
-  straight to wsrv.nl with no failed TMDB request each. If the wsrv.nl copy fails too, the `<img>` is removed and the
-  title card stays. The flag lasts for the tab session; it is never cleared mid-session (TMDB is not retried).
+- `util.js posterSource()` is one session-wide state. Per image (`createPosterSource(...).load`, a pure state
+  machine with an injectable timer): when a TMDB request starts, a timer of `POSTER_TIMEOUT_MS` (4,000 ms, in
+  `web/js/util.js`) runs; if the image has neither loaded nor errored by then, that image switches to wsrv.nl. The
+  timer starts when the lazy `<img>` comes within 300 px of the viewport (`whenVisible`, inside every browser's
+  lazy-load margin), not at element creation; it is cleared on load, error, or when the img has left the page. A late
+  TMDB load or error after the switch is ignored (no flicker).
+- Session switch only on evidence (owner decision 2026-12-23): a real TMDB load error, or
+  `POSTER_TIMEOUTS_TO_SWITCH` (2) consecutive TMDB timeouts, sets a flag (memory, and
+  `sessionStorage["sf-poster-fallback"] = "1"` when storage works), so later posters go straight to wsrv.nl. A
+  successful TMDB load resets the timeout count; one slow load alone does not switch the session. wsrv.nl loads have
+  no timer. If the wsrv.nl copy fails too, the `<img>` is removed and the title card stays. The flag lasts for the tab
+  session; it is never cleared mid-session (TMDB is not retried).
 - `components.js poster()` is the only place posters are rendered; it keeps `loading="lazy"`,
   `referrerpolicy="no-referrer"`, `decoding="async"` and the 2:3 box. `posterSrcset` is unused by the UI and still
   TMDB-only.
