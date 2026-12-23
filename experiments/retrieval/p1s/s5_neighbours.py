@@ -16,12 +16,16 @@ from p1s_lib import (BM25, CACHE_EMBED, DEPTH, EMBED_CFG, EMBED_CFG_INST, INDEX,
                      fp, fuse_bidir, load_corpus, rank_matrix)
 
 
-def load_vecs(cfg, ids):
+def load_vecs(cfg, ids, md5s):
+    """Cache rows for (tmdb_id, text_md5) pairs, in the given order. Keyed on BOTH: the cache is shared across slices
+    and snapshots, so one tmdb_id can have several rows (one per overview text). Keying on tmdb_id alone picked
+    whichever row came last (bug found in P2B after a 2026-12-22-snapshot run appended changed texts)."""
     D = CACHE_EMBED / fp(cfg)[:12]
-    ci = np.load(D / "tmdb_ids.npy")
+    ci, cm = np.load(D / "tmdb_ids.npy"), np.load(D / "text_md5.npy")
     V = np.concatenate([np.load(c) for c in sorted(D.glob("vec_*.npy"))])
-    row = {int(i): k for k, i in enumerate(ci)}  # corpus text_md5 match is enforced by s3_embed.py
-    return V[[row[int(i)] for i in ids]]
+    assert len(V) == len(ci) == len(cm)
+    row = {(int(i), str(m)): k for k, (i, m) in enumerate(zip(ci, cm))}
+    return V[[row[(int(i), str(m))] for i, m in zip(ids, md5s)]]
 
 
 def build(with_inst=False):
@@ -40,13 +44,13 @@ def build(with_inst=False):
     t = time.time()
     out["R_bm25"] = rank_matrix(S, ids)
     del S
-    E = load_vecs(EMBED_CFG, ids)
+    E = load_vecs(EMBED_CFG, ids, corp.text_md5.tolist())
     C = E @ E.T
     np.fill_diagonal(C, -np.inf)
     out["R_dense"] = rank_matrix(C, ids)
     del C
     if with_inst:
-        Q = load_vecs(EMBED_CFG_INST, ids)
+        Q = load_vecs(EMBED_CFG_INST, ids, corp.text_md5.tolist())
         CI = Q @ E.T  # instruction query side vs plain document side (P1 "qwen3_inst")
         np.fill_diagonal(CI, -np.inf)
         out["R_inst"] = rank_matrix(CI, ids)
