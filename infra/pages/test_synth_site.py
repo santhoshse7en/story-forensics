@@ -242,6 +242,41 @@ class SynthSiteTest(unittest.TestCase):
         self.assertEqual(real_strings & syn_strings, set())
         self.assertNotIn("p", keys)
 
+    @unittest.skipUnless((REAL50 / "manifest.json").is_file(), "local 50K build absent")
+    def test_faithful_reader_formats(self):
+        """F6 (P2A-09): ids in their id mod N shard, format_version on every kind, real binary and title formats."""
+        sys.path.insert(0, str(ROOT / "src"))
+        from storyforensics.export import binfmt, titles as tix  # noqa: PLC0415
+        out = self.tmp / "faithful"
+        s = synth_site.build_faithful(REAL50, out, {}, 3, CFG["deploy"]["max_overview_chars"])
+        self.assertEqual(check_site.check(out, CFG, "test")[0], [])
+        data = out / "data"
+        man = json.loads((data / "manifest.json").read_text())
+        self.assertTrue(all("format_version" in v for v in man["kinds"].values()))
+        fix = json.loads((data / man["kinds"]["films"]["index"]).read_text())
+        pool = set()
+        for i, h in enumerate(fix["hashes"]):
+            recs = json.loads(gzip.decompress((data / f"v2/films/{i:02d}.{h}.json.gz").read_bytes()))
+            self.assertTrue(recs and all(r["id"] % fix["shards"] == i and r["id"] >= 10**9 for r in recs))
+            pool |= {r["id"] for r in recs if r["tr"] in fix["pool_tiers"]}
+        self.assertEqual(len(pool), s["pool"])
+        nix = json.loads((data / man["kinds"]["neighbours"]["index"]).read_text())
+        lists = {}
+        for i, h in enumerate(nix["hashes"]):
+            if h:
+                part = binfmt.read_neighbours(gzip.decompress((data / f"v2/neighbours/{i:02d}.{h}.bin.gz").read_bytes()))
+                self.assertTrue(all(t % nix["shards"] == i for t in part))
+                lists.update(part)
+        self.assertEqual(set(lists), pool)
+        self.assertTrue(all(len(v) == 50 and {n for n, _, _ in v} <= pool for v in lists.values()))
+        bix = json.loads((data / man["kinds"]["bm25"]["index"]).read_text())
+        docs = binfmt.read_bm25_docs(gzip.decompress((data / bix["docs"]).read_bytes()))
+        self.assertEqual(len(docs), bix["N"])
+        tix_obj = json.loads((data / man["kinds"]["titles"]["index"]).read_text())
+        self.assertEqual((tix_obj["leaf_rule"], tix_obj["norm"]), (tix.LEAF_RULE, tix.NORM_VERSION))
+        n = sum(r[2] for r in tix_obj["leaves"])  # a film with two keys in two leaves counts twice
+        self.assertTrue(n == tix_obj["entries"] and n >= s["films"] == tix_obj["films"])
+
 
 if __name__ == "__main__":
     unittest.main()

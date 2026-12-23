@@ -174,3 +174,132 @@ run + `gh api .../pages/builds/latest` + first-200 poll of a content-hashed shar
 - `publish_branch.sh` prints `origin` in the push line; for `pages-test` the remote must be the test repo URL.
 - `data/synth/` holds ~388 MB; delete with `rm -rf data/synth/` after the timing test. `pages-test` objects sit in
   this repo's `.git` (~16 MB) until the branch is deleted and gc runs (§12.10 cleanup).
+
+
+## Wave 3 (2026-12-23): incremental deploy commits, upload stones, squash, F6
+
+Task from 00 after the failed roll-forward (`PROJECT_STATUS.md` P2A; `P2A-00` gate report §3, §7.2). Worked on
+`main`'s working tree (1641818). Nothing committed, nothing pushed, no remote ref touched. Local refs of this repo
+untouched (`pages-test` 736676e, `pages-test-previous` e2d0928); all git experiments ran in scratch repos.
+
+### Findings
+- **F-W3-1 (Measured): push excludes a parent's blobs only at the same path.** Besides the parentless problem 00
+  found, git's sparse object walk (on by default) treats a blob as already on the remote only where the parent tree
+  has it at the same path. A first stone design that put chunks under a hidden `.upload/` directory made the final
+  commit re-send the full 4.39 MB test site. Stones now write chunks at their real paths.
+- **F-W3-2 (Measured): only edge commits count.** In a scratch repo: commit with an unrelated parent whose tree is
+  identical to the remote tip's: pack 6.0 MB of 6.0 MB; child of the remote tip with the same tree: 157 B. So a
+  rollback commit gets both releases as parents, and after a rollback the way back is another rollback, not a
+  re-publish (section 8.1).
+- Each incremental release also re-sends the audit file (1.0 MB at E1 scale) and the changed kind indexes.
+
+### Design chosen (and why)
+1. **Incremental is the default** in `publish_branch.sh` (parent = current tip). Parentless commits cost a full
+   upload per release, which this network cannot do; there is no case in our flow where parentless is better
+   except a deliberate squash. `--parentless` stays for measurement.
+2. **Upload stones** (`stones.py`, used by publish and squash; `--chunk-mb`, default 60): no push adds more than
+   one chunk. Pushed to `<branch>-upload`, never to the Pages branch.
+3. **Rollback = roll-forward commit** with parents (current tip, previous release), not the ref swap: both refs
+   only move forward (no force), the push is one commit (< 4 KB), and history records the rollback. The swap would
+   also send no blobs, but it moves `deploy` backwards (force push) and leaves the withdrawn release reachable only
+   through `deploy-previous`.
+4. **Squash** (`squash_branch.sh`): rebuild as [stones] -> P' (tree of deploy-previous) -> [stones] -> D' (tree of
+   deploy), tree ids checked, one ref transaction; `--no-previous` keeps one site. Honest cost: a full upload of
+   the kept trees (~376 MB per E1-scale site) in <= 60 MB pushes, then a tiny leased force push. Run it when
+   reachable blob bytes pass ~1.5x the site or 700 MB, or after a full rebuild (`--no-previous`).
+All earlier gates are kept: private snapshot, `check_site.py`, `--no-filters` blobs, tree = site by path and blob id,
+one ref transaction with old-value checks, test hook for concurrent changes.
+
+### Files modified / added (all owned by 10)
+- `infra/pages/publish_branch.sh`: incremental default, `--parentless`, `--chunk-mb`, stones, ancestry check,
+  push lines for stones and cleanup, summary line with new-blob bytes.
+- `infra/pages/rollback_branch.sh`: roll-forward commit (two parents) instead of the swap; refuses equal trees and
+  upload stones; no longer requires a parentless target.
+- New: `infra/pages/stones.py`, `infra/pages/squash_branch.sh`, `infra/pages/touch_shards.py` (re-encode N shards
+  with the same content and fix every reference; passes `check_site.py`), `infra/pages/check_synth_reader.mjs`
+  (08's engine over HTTP: film page, neighbours, title search, synopsis search).
+- `infra/pages/test_publish_branch.sh`: 60 -> 89 checks (incremental parent, pack sizes, one-shard change, plain
+  fast-forward push, stones, squash, squash `--no-previous`, rollback as roll-forward, stale refs).
+- `infra/pages/synth_site.py`: `--faithful` mode (F6); `infra/pages/test_synth_site.py`: +1 test (14).
+- `docs/architecture/deployment.md`: §8.1 rewritten; §12.10 `--faithful`; new §12.11 (commands for 00).
+
+### Tests (Measured, M4 Pro, 2026-12-23)
+| Command | Result |
+|---|---|
+| `bash infra/pages/test_publish_branch.sh web data/site/2026-12-15-8150f71e-s5000 config/site.toml` | passed 89, failed 0 (~3 min 50 s) |
+| `python3 -m unittest infra/pages/test_check_site.py infra/pages/test_serve.py` | Ran 48, OK |
+| `python3 -m unittest infra/pages/test_synth_site.py` | Ran 14, OK |
+| `bash -n infra/pages/*.sh` | ok |
+
+Selected measured lines from the publish suite (s5000 site, 4.39 MB pack): parentless re-publish 4,389,457 B;
+incremental unchanged 220 B; one shard changed 44,668 B (shard + its index + audit); stones at 1 MB chunks: 4
+stones, largest push step 1,019,843 B; squash dropped reachable blob bytes 8,914,135 -> 6,720,210 (= the two
+trees' union); rollback push < 4 KB.
+
+### Push sizes for the synthetic sites (Measured; scratch repo borrowing this repo's objects read-only via
+`objects/info/alternates`; `git pack-objects --revs --thin --stdout | wc -c` for new ^old)
+| Site | (i) first | (ii) unchanged: parentless / incremental | (iii) 5 % shards: parentless / incremental |
+|---|---|---|---|
+| (a) `data/synth/a-s50000` | 15,659,452 | 15,659,453 / 223 | 15,765,656 / 826,973 |
+| (b) `data/synth/b-e1-projection` | 374,714,791 | 374,714,791 / 223 | 377,366,473 / 20,405,455 |
+(iii) = `touch_shards.py --fraction 0.05 --seed 7` (a: 14 of 289 shards; b: 362 of 7,243). Local publish of (b): 18 s.
+First incremental publish of (b) on 736676e with default stones: 7 pushes, pack bytes 56,914,529 / 58,510,151 /
+60,033,329 / 59,942,227 / 60,003,975 / 60,050,263 / 19,013,923; release tree = e2d0928's tree (dbe63545).
+Real push times through the proxy: Unverified (no push made).
+
+### F6 (09): synthetic sites now readable by the page (`--faithful`)
+Old mode, served by `serve.py` and checked with `check_synth_reader.mjs`: 7 of 8 checks fail (film not in its
+shard, no pool tiers, title index has no key-range leaves, BM25 docs "bad magic, expected SFD1"): F6 reproduced.
+`--faithful` (schema 2): ids `base + i + k*fm` with base = smallest multiple of lcm(films, neighbours moduli) >=
+1e9, so every id is in its `id mod N` shard; 26 % pool films with 50-neighbour lists (07's `write_neighbours`);
+BM25 docs + term shards from the synthetic overviews with tokenizer v1 (07's writers; 40 % English stopwords in the
+text so lengths are realistic); titles via 07's `build_leaves` (key-range-v1); `format_version` on every kind; real
+genre lookup shape. 50K faithful site (`--seed 1`, with `web/`): 336 files, 16,127,749 B, check_site ok, 20.7 s;
+`check_synth_reader.mjs` 8/8 pass (pool film 1000000008 with 50 neighbours, non-pool film, title search,
+synopsis search top 20 with row titles). Per family vs real 50K (stored bytes): films 8,516,379 vs 8,509,733;
+neighbours 3,067,748 vs 2,677,535 (+15 %); bm25 2,785,628 vs 2,476,938 (+12 %); titles 1,089,486 vs 1,529,381
+(-29 %, 18 vs 25 leaves); cards 167,664 vs 173,643. Only films is sized to target; other families follow content.
+E1-shape faithful site `data/synth/c-e1-faithful` (command in `deployment.md` §12.10; 8 min 42 s, 5.0 GB peak RSS):
+7,117 files, 387,535,163 B, check_site ok, reader check 8/8 over `serve.py`. Families: films 207.7 MB; neighbours
+87.9 MB (pool share 26 % overshoots E1's 23 %: 338,388 vs 279,624 pool films); bm25 60.0 MB; titles 26.6 MB (408
+leaves); cards 3.9 MB. It shares no blob with (b), so pushing it is another full upload in stones.
+Not checked: the browser UI rendering on the faithful sites (engine-level check only; 09 owns UI flows).
+
+### Proposed ADR 0005 amendment (text for 00, who owns the ADR)
+> **Amendment 1 (2026-12-23, proposed by 10): incremental deploy commits.** Replaces "`deploy` is one parentless
+> commit ... replaced on each release" in Decision 1.
+> - Each release is a new commit on `deploy` whose parent is the current tip (`publish_branch.sh`, default). Git
+>   push sends only blobs the parent does not hold at the same path, so a release uploads its changed shards plus
+>   the indexes and audit file (Measured: unchanged E1-shape re-publish 223 B, 5 % of shards changed 20.4 MB,
+>   against 374.7 MB for a parentless commit). Normal releases and rollbacks are fast-forwards; leases stay as a
+>   compare-and-swap.
+> - A release adding more than 60 MB of new blobs is split by upload stones pushed to `deploy-upload` (never a
+>   Pages source), so no single push exceeds ~60 MB (this network's proxy kills uploads at ~58 s).
+> - Rollback is a new commit with the previous release's tree and parents (tip, `deploy-previous`); `deploy` and
+>   `deploy-previous` both move forward; the push carries no blob.
+> - The branch is squashed (`squash_branch.sh`) when its reachable blob bytes pass ~1.5x the site or 700 MB, or
+>   after a full data rebuild (`--no-previous`). A squash is a full upload in stones plus one leased force push.
+> - Consequence: the repo holds one site plus the changes since the last squash (was: about one site). The 1 GB
+>   repo guidance still holds with the squash rule. Pushes from a CI runner (option b in `P2A-00` §7.2) remain a
+>   fallback if the proxy limit changes.
+> - Verified locally only (89 checks, bare remote); first real push pending (`deployment.md` §12.11).
+
+### Completed
+Tasks 1-4 and the 00 command set for task 5 (`deployment.md` §12.11); F6 fixed in `--faithful` mode and checked
+at 50K with 08's engine; docs updated; ADR amendment text above.
+
+### Pending
+- 00: run §12.11 on `pages-test` (first incremental push of (b) in 7 pushes; then unchanged, 5 %, rollback).
+  Real push times, whether `pages-test-upload` pushes start Pages builds, and GitHub's handling of atomic pushes
+  are Unverified until then.
+- 09: re-run part B on a `--faithful` site (UI-level flows not checked by 10).
+- 00: ADR 0005 amendment; `PROJECT_STATUS.md`.
+
+### Blocked
+- Nothing new. Real-data deploys stay blocked by owner decision 1 (`licensing.md` §8).
+
+### Notes for 00
+- `publish_branch.sh` output now has several `push:` lines; run them in order (§12.11 loop). Scripts that
+  `eval` all lines at once would push stones and release together, which defeats the chunking.
+- `touch_shards.py` is a test/measurement helper; it never runs in a real release.
+- `check_synth_reader.mjs` imports `web/js/engine/*` unchanged; if 08 changes the Store API it must follow.

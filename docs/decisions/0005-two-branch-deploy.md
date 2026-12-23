@@ -76,3 +76,7 @@ soft bandwidth, 10 builds/hour soft for branch builds.
 - Bandwidth: ~0.3-0.5 MB per investigation (Estimate) gives roughly 200-300 k investigations per month at 100 GB.
 - Not production-ready and must not be presented as such: Story DNA (prompt v1 failed), trope-vs-remake separation,
   unvalidated pilot pairs, Wikipedia licensing.
+
+## Amendment 1 (2026-12-23, Proposed by 10, adopted as Proposed by 00): incremental deploy commits
+Replaces "`deploy` is one parentless
+- 00 re-check (2026-12-23): test_publish_branch 89/89; check_site+serve+synth 62 OK; scratch repo: incremental re-publish of the 50K synthetic site = 222 B pack, parent = previous tip. Status stays Proposed until the first real push (deployment.md §12.11) succeeds from this network.

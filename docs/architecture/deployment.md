@@ -207,32 +207,87 @@ Headers cannot be set (Unverified, see section 1), so caching is done in URLs an
 
 ## 8. Rollback
 
-### 8.1 Two-branch model (ADR 0005; scripts tested locally, nothing pushed)
+### 8.1 Two-branch model (ADR 0005 + proposed amendment; scripts tested locally, nothing pushed by 10)
 
-Scripts (owner 10, reviewed and taken over from 00 in P2A): `infra/pages/publish_branch.sh`,
-`infra/pages/rollback_branch.sh`, tests `infra/pages/test_publish_branch.sh` (60 checks, including a bare-remote push
-round trip). Both scripts only move local refs. They print the exact push command; the owner runs it. Which remote
-may receive real data is decided by section 3b: today only a synthetic site may be pushed anywhere.
+Scripts (owner 10): `infra/pages/publish_branch.sh`, `infra/pages/rollback_branch.sh`, `infra/pages/squash_branch.sh`,
+`infra/pages/stones.py` (upload stones), `infra/pages/touch_shards.py` (test/measurement helper); tests
+`infra/pages/test_publish_branch.sh` (89 checks, including a bare-remote push round trip). The scripts only move
+local refs and print the exact push commands ("push:" lines, in order); the owner or 00 runs them. Which remote may
+receive real data is decided by section 3b: today only a synthetic site may be pushed anywhere.
 
-| Step | Command (local) | Push command the script prints (owner runs) |
+**Why releases are incremental (P2A finding, Measured).** `git push` (pack-objects with `--revs --thin`, sparse
+walk on by default) leaves out only blobs that a *parent* of the pushed commit holds *at the same path*. A
+parentless release commit therefore re-sends the whole site even when nothing changed, and uploads through this
+network's proxy die at ~58 s. Measured locally (`git pack-objects --revs --thin --stdout | wc -c` for new ^old; sites
+from section 12.10; 5 % = `touch_shards.py --fraction 0.05 --seed 7`, which re-encodes shards with the same content
+so they get new bytes and names):
+
+| Site | (i) first publish | (ii) unchanged re-publish, parentless / incremental | (iii) 5 % of shards changed, parentless / incremental |
+|---|---|---|---|
+| (a) 50K mirror, 343 files, 15.9 MB | 15,659,452 B | 15,659,453 B / **223 B** | 15,765,656 B / **826,973 B** (14 of 289 shards; 25 files changed) |
+| (b) E1 projection, 7,297 files, 375.9 MB | 374,714,791 B | 374,714,791 B / **223 B** | 377,366,473 B / **20,405,455 B** (362 of 7,243 shards; 494 files changed) |
+
+A change costs its changed shards plus the kind indexes and the audit file (1.0 MB at E1 scale, rewritten every
+release). Local publish of (b): 18 s.
+
+**Release commits.** `publish_branch.sh` (default) commits the site tree with parent = the current `deploy` tip.
+All gates are unchanged: private snapshot, `check_site.py`, blobs written with `--no-filters`, tree verified by path
+and blob id, one ref transaction with old-value checks for `deploy` and `deploy-previous`. `--parentless` keeps the
+old behaviour (measurement only). A normal release is a fast-forward of both refs, so no force push is needed (a
+plain `git push` of an incremental release is accepted; tested). The printed commands keep `--force-with-lease`
+as a compare-and-swap: if the remote moved, the push is rejected.
+
+**Upload stones (big releases).** If a release adds more than `--chunk-mb` (default 60, i.e. 60 x 10^6 bytes of new
+blobs), `stones.py` puts stone commits between the old tip and the release: each stone is its parent's tree with
+the next chunk of new files written over it at their real paths. Stones are pushed one by one to the temporary
+branch `<branch>-upload` (not a Pages source), then the release (carrying the last chunk), then the temporary
+branch is deleted. Each push adds <= one chunk. Measured for (b) on top of 736676e: 7 pushes of 56.9, 58.5, 60.0,
+59.9, 60.0, 60.1 and 19.0 MB (pack bytes). At the 28-36 s per 80 MB seen through the proxy (P2A-00), a 60 MB push
+should take ~21-27 s (Estimate); use `--chunk-mb 30` if pushes still die. Stones are ordinary commits on the remote
+(a mix of two site trees); they hold only data that the release itself publishes.
+
+| Step | Command (local) | Push commands it prints (in order) |
 |---|---|---|
-| First release (no `deploy` on the remote yet) | `bash infra/pages/publish_branch.sh _site config/site.toml test` | `git push --atomic --force-with-lease=refs/heads/deploy: origin refs/heads/deploy` |
-| Later release | same | `git push --atomic --force-with-lease=refs/heads/deploy:<old deploy> --force-with-lease=refs/heads/deploy-previous:<old deploy-previous or empty> origin refs/heads/deploy refs/heads/deploy-previous` |
-| Rollback | `bash infra/pages/rollback_branch.sh` | `git push --atomic --force-with-lease=refs/heads/deploy:<withdrawn tip> --force-with-lease=refs/heads/deploy-previous:<restored tip> origin refs/heads/deploy refs/heads/deploy-previous` |
+| First release | `bash infra/pages/publish_branch.sh _site config/site.toml test` | [stones to `deploy-upload`], `git push --atomic --force-with-lease=refs/heads/deploy: origin refs/heads/deploy`, [delete `deploy-upload`] |
+| Later release | same | [stones], `git push --atomic --force-with-lease=refs/heads/deploy:<old deploy> --force-with-lease=refs/heads/deploy-previous:<old deploy-previous or empty> origin refs/heads/deploy refs/heads/deploy-previous`, [delete] |
+| Rollback | `bash infra/pages/rollback_branch.sh` | `git push --atomic --force-with-lease=refs/heads/deploy:<withdrawn tip> --force-with-lease=refs/heads/deploy-previous:<restored release> origin refs/heads/deploy refs/heads/deploy-previous` |
+| Squash | `bash infra/pages/squash_branch.sh [--no-previous]` | stones and P' to `deploy-upload`, then the same two-ref leased push (a checked force push), then delete `deploy-upload` |
+
+Stone push lines look like `git push --force-with-lease=refs/heads/deploy-upload:<previous stone or empty> origin
+<stone>:refs/heads/deploy-upload`; the delete is `git push --force-with-lease=refs/heads/deploy-upload:<last> origin
+:refs/heads/deploy-upload`. If a stone push fails, re-run the same line; if it reports a stale lease, the earlier
+attempt landed: check `git ls-remote origin refs/heads/deploy-upload` and continue with the next line.
+
+**Rollback (changed in P2A).** `rollback_branch.sh` no longer swaps refs. It makes a commit R with the tree of
+`deploy-previous` and parents (current tip, `deploy-previous`), then moves `deploy` <- R and `deploy-previous` <- the
+withdrawn tip in one transaction with old-value checks. Both refs move forward (no force); both parents are edges,
+so the push carries one commit and no blob (< 4 KB, tested). Running it again restores the withdrawn tree the same
+way. It refuses with no `deploy-previous`, when both hold the same tree, when the target lacks `index.html` or
+`data/manifest.json`, or when the target is an upload stone. After a rollback, return to the withdrawn release with
+`rollback_branch.sh` again (tiny push), not by re-publishing it: a re-publish has only R as parent and would re-send
+the blobs that differ from the restored tree.
+
+**Squash (keeps the repo near one or two sites).** Incremental history keeps every old shard. Check the reachable
+blob bytes with
+`git rev-list --objects deploy | cut -d' ' -f1 | git cat-file --batch-check='%(objecttype) %(objectsize)' | awk '$1=="blob"{s+=$2} END{print s}'`
+and run `squash_branch.sh` when it passes about 1.5 times the current site's bytes, or 700 MB, whichever comes
+first (GitHub's repo-size guidance is 1 GB, ADR 0005). It rewrites the branch to [stones] -> P' (tree of
+`deploy-previous`) -> [stones] -> D' (tree of `deploy`), checks both tree ids, and moves both refs in one
+transaction; rollback still works. `--no-previous` keeps only D' (one site; nothing to roll back to until the next
+release): use it after a full rebuild, when the two trees share little. **Push cost: a full upload** of every blob
+of the kept trees (≈ 376 MB for one E1-scale site, more with P'), in <= 60 MB stone pushes, then a tiny leased
+force push. Old objects stay in GitHub's storage until GitHub garbage-collects them (Unverified when). Run it rarely:
+after a full data rebuild, or when the size check above trips.
 
 - An empty lease value (`deploy:`) means "the ref must not exist on the remote" (git-push documentation, cited from
   memory, so Unverified as a citation; the behaviour is Measured by the test against a local bare remote).
-- The leases assume the remote matched the local refs before the run. If anyone pushed in between, the push is
-  rejected and nothing on the remote changes (tested: a stale command is rejected, the remote is unchanged).
 - `--atomic` makes both refs move together or not at all. Tested against a local bare repo; GitHub's support for
-  atomic pushes is Unverified here (no push was made).
-- Rollback swaps `deploy` and `deploy-previous` in one local ref transaction with old-value checks. Running it again
-  rolls forward. It refuses when there is no `deploy-previous` (first release), when both are equal, or when the
-  target is not a parentless commit holding `index.html` and `data/manifest.json`.
-- After a rollback push, a "deploy from branch" Pages site rebuilds from the restored commit. Time to go live is
-  Unverified (measure in 12.10).
-- Only two releases are kept on the remote. A release older than `deploy-previous` can be restored only by
-  re-publishing its build from the local `data/site/<build_id>/`, so keep the last three local builds.
+  atomic pushes is Unverified here (no push was made by 10).
+- Pages "deploy from a branch" builds only the configured branch, so pushes to `<branch>-upload` should start no
+  Pages build (Unverified; check the Actions tab during the first stone push).
+- Only two releases are referenced by name. Older releases stay reachable through history until a squash; after a
+  squash, a release older than `deploy-previous` can be restored only by re-publishing its build from the local
+  `data/site/<build_id>/`, so keep the last three local builds.
 
 ### 8.2 Workflow model (option B, private data repo)
 
@@ -476,6 +531,20 @@ repo created, Pages not enabled anywhere.
   `.nojekyll`). The UI may not render synthetic data correctly; the test is about upload and deploy time.
 - `--kind` rescales a family's shard count and bytes; `--single` sets one non-shard file (e.g. `bm25/docs`,
   `cards/cards`), whose size does not scale with the shard count.
+- `--faithful` (P2A wave 3, finding F6 of `P2A-09`): data in the reader's formats, so the film page, title search
+  and synopsis search work. Ids `base + i + k*N` with base a multiple of the films and neighbours moduli (each id
+  in its `id mod N` shard); ~26 % pool films (`tr` "dense") with 50-neighbour binary lists; BM25 docs and term
+  shards built from the synthetic overviews (tokenizer v1); titles as key-range-v1 leaves; `format_version` on
+  every kind. Uses 07's writers in `src/storyforensics/export` read-only. Only the films family is sized to the
+  target; the others follow the generated content (50K: neighbours +15 %, bm25 +12 %, titles -29 % vs real).
+  Check with 08's engine over HTTP: `python3 infra/pages/serve.py <site> --port 8741 &` then
+  `node infra/pages/check_synth_reader.mjs http://127.0.0.1:8741/` (8 checks; 8/8 on the 50K faithful site, 1/8
+  on the old site (a), Measured).
+  E1 shape (Measured, 8 min 42 s, 5.0 GB peak RSS): `synth_site.py data/site/2026-12-15-d19561ee-s50000-dirty
+  data/synth/c-e1-faithful --faithful --web web --check config/site.toml --seed 3 --kind films=2048:207600000 --kind
+  neighbours=512:65200000 --kind bm25=4096:60300000` -> 7,117 files, 387,535,163 B, check ok, reader check 8/8.
+  Families: films 2,049 / 207.7 MB; neighbours 513 / 87.9 MB (338,388 pool films vs 279,624 real: the 26 % pool
+  share overshoots E1's 23 %); bm25 4,098 / 60.0 MB; titles 408 / 26.6 MB; cards 3.9 MB; 1,300,129 films.
 - Passes `check_site.py --mode test`. A synthetic manifest gets the 700 MB ceiling (`max_total_bytes_synthetic`)
   only if every `id` is >= 1e9 and no record has `p`; the 10,000-file guard still applies.
 - Tests: `python3 -m unittest infra/pages/test_synth_site.py` (13 tests; includes per-kind file counts equal and
@@ -559,3 +628,46 @@ Zscaler on this network may slow or alter the push and the header checks; label 
    drop the blobs `publish_branch.sh` wrote into `.git`: `git reflog expire --expire-unreachable=now --all && git gc
    --prune=now` (this also prunes any other unreachable objects in the local repo).
 
+
+### 12.11 Incremental push test on `pages-test` (P2A; prepared by 10, run by 00)
+
+State before (2026-12-23): remote `origin/pages-test` = 736676e (site (a), 50K shape); local `pages-test` = 736676e;
+local `pages-test-previous` = e2d0928 (site (b), never reached the remote). The remote has every blob of (a) and
+none of (b). So the first incremental push of (b) still uploads ~375 MB once; stones cut it into 7 pushes of
+<= 60 MB (Measured locally in a scratch clone, section 8.1). Later releases send only changed shards.
+
+Run from the repo root on `main` (all commands are local except the `push:` lines):
+
+```sh
+git ls-remote origin 'refs/heads/pages-test*'      # expect only refs/heads/pages-test 736676eee5f7...
+# 1. Match the local refs to the remote: pages-test-previous never reached it (its objects stay in .git).
+git update-ref -d refs/heads/pages-test-previous e2d0928c2f536292555471350a5c097006de5acd
+# 2. Publish (b) on top of 736676e. Expect "new blobs: 375509997 bytes in 7 push(es)" and 8 push lines.
+bash infra/pages/publish_branch.sh data/synth/b-e1-projection config/site.toml test pages-test | tee /tmp/sf-pub.out
+# 3. Run the push lines one at a time, timing each; stop at the first failure.
+sed -n 's/^push: //p' /tmp/sf-pub.out > /tmp/sf-push.txt
+n=0; while IFS= read -r c; do n=$((n+1)); echo "[$n] $(date -u +%T)"; /usr/bin/time -p bash -c "$c" || { echo "push $n failed"; break; }; done < /tmp/sf-push.txt
+```
+- Lines 1-6 push stones to `pages-test-upload` (no Pages build expected); line 7 pushes `pages-test` (+
+  `pages-test-previous` = 736676e, leased as "must not exist") and starts the Pages build; line 8 deletes
+  `pages-test-upload`. Time line 7 -> first 200 of a (b) shard as in 12.10 step 4.
+- A failed line: run it again. "stale info" on a stone line means the earlier attempt landed: run
+  `git ls-remote origin refs/heads/pages-test-upload` and continue from the next line (`tail -n +$((n+1))`).
+- If 60 MB pushes keep dying: reset and re-publish with smaller chunks:
+  `git update-ref refs/heads/pages-test 736676eee5f77abc88d98a58d2cdb92d6644b1d3 $(git rev-parse pages-test)`,
+  `git update-ref -d refs/heads/pages-test-previous`, delete `pages-test-upload` on the remote if it exists
+  (`git push origin :refs/heads/pages-test-upload`), then step 2 with `--chunk-mb 30`.
+
+Then, each with the same loop over the printed push lines (expected pack bytes Measured locally, section 8.1):
+
+| Test | Command | Expected push |
+|---|---|---|
+| Unchanged re-publish (Pages rebuild time for a no-op release) | `bash infra/pages/publish_branch.sh data/synth/b-e1-projection config/site.toml test pages-test` | 1 push, ~223 B |
+| 5 % of shards changed | `python3 infra/pages/touch_shards.py data/synth/b-e1-projection data/synth/b-touched --fraction 0.05 --seed 7`, then publish `data/synth/b-touched` | 1 push, ~20.4 MB |
+| Rollback | `bash infra/pages/rollback_branch.sh pages-test` | 1 push, < 4 KB, fast-forward |
+| Roll forward | `bash infra/pages/rollback_branch.sh pages-test` again | 1 push, < 4 KB |
+| Squash (optional; full upload) | `bash infra/pages/squash_branch.sh pages-test` | ~7-8 stone pushes of <= 60 MB, then a leased force push |
+
+For 09's end-to-end re-run (finding F6), publish the reader-format site instead of (b) (section 12.10,
+`--faithful`): it shares no blob with (b), so it is another full upload in stones. Cleanup as in 12.10, plus
+`git push origin :refs/heads/pages-test-upload` if a run stopped half-way.

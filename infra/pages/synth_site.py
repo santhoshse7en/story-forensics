@@ -24,6 +24,16 @@ minimal synthetic shell page; the shell is our own code, not TMDB data.
         --kind films=2048:178000000 --kind neighbours=512:72000000 --kind bm25=4096:80000000 \
         --kind titles=1000:30000000 --single cards/cards=4200000 --check config/site.toml --web web
 
+--faithful (schema 2 only; finding F6 of P2A-09): the data follows the reader's formats, so the film page, title
+search and synopsis search work on the synthetic site. Film ids land in their `id mod N` shard (id base is a multiple
+of the films and neighbours moduli); about a quarter of the films are pool films (`tr` "dense") with k = 50
+neighbour lists in the real binary format; the BM25 index (docs + term shards) is built from the synthetic overviews
+with the real tokenizer v1; the title index is built with 07's key-range-v1 leaves; every kind has its
+`format_version`. Uses 07's writers read-only (src/storyforensics/export: binfmt, titles, jsonfmt, reader). In this
+mode only the films family is sized to the target (per-shard bytes, as before); neighbours, BM25, titles and cards
+sizes follow from the generated content, and --kind for those kinds sets the shard count only (bytes are ignored;
+titles leaves follow the cap). Compare sizes with the summary's per_kind.
+
 The output passes check_site.py --mode test (noindex page, robots Disallow, public false, allow-listed keys).
 Stdlib only. Exit 0 = written (and checked, if --check), 1 = check failed, 2 = usage error.
 """
@@ -279,12 +289,223 @@ def build(real: Path, out: Path, overrides: dict, seed: int, max_chars: int,
             "real_per_kind": {k: [len(v), sum(f[2] for f in v)] for k, v in plan(audit_real, {}).items()}}
 
 
-def build_with_web(real: Path, out: Path, web: Path, overrides: dict, seed: int, max_chars: int,
+POOL_FRAC = 0.26     # pool films (tr dense) per films record, real 50K shards: 147 / 556 (P2A, Measured)
+X_EMPTY_FRAC = 0.15  # records without overview, real 50K shards: 82 / 556
+STOP_FRAC = 0.4      # share of English stopwords in synthetic overviews (tokenizer v1 drops them, as in real text)
+NB_K = 50
+
+
+def _export_modules():
+    sys.path.insert(0, str(HERE.parent.parent / "src"))
+    from storyforensics.export import binfmt, jsonfmt, titles as tix  # noqa: PLC0415
+    from storyforensics.export.reader import tokenize_v1  # noqa: PLC0415
+    return binfmt, jsonfmt, tix, tokenize_v1
+
+
+def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars: int,
                    singles_set: dict[str, int] | None = None) -> dict:
+    """Reader-format synthetic data (see module doc, --faithful). Schema 2 only."""
+    import math  # noqa: PLC0415
+    from array import array  # noqa: PLC0415
+    binfmt, jf, tix, tokenize_v1 = _export_modules()
+    man_real = json.loads((real / "manifest.json").read_text())
+    if int(man_real.get("schema_version", 1)) != 2:
+        raise SystemExit("--faithful needs a schema 2 real build")
+    kinds_real = man_real["kinds"]
+    ix_real = {k: json.loads((real / v["index"]).read_text()) for k, v in kinds_real.items() if "index" in v}
+    audit_real = json.loads((real / man_real["audit"]["file"]).read_text())
+    plan_ = plan(audit_real, overrides, singles_set)
+    fm = sum(1 for f in plan_["films"] if f[0].isdigit())
+    nm = overrides.get("neighbours", (ix_real["neighbours"]["shards"], 0))[0]
+    bs = overrides.get("bm25", (ix_real["bm25"]["shards"], 0))[0]
+    cap = ix_real["titles"]["cap_bytes"]
+    breal = ix_real["bm25"]
+    stop = sorted(breal["stopwords"])
+    lcm = math.lcm(fm, nm)
+    base = -(-ID_BASE // lcm) * lcm  # smallest multiple of both moduli >= 1e9: id mod fm == shard
+    g = Gen(seed)
+    v = "v2"
+    files: dict[str, bytes] = {}
+
+    def add(kind: str, stem: str, ext: str, raw: bytes, compress: bool) -> str:
+        stored = jf.gz(raw) if compress else raw
+        rel = f"{v}/{kind}/{stem}.{jf.h16(stored)}.{ext}" + (".gz" if compress else "")
+        files[rel] = stored
+        return rel
+
+    def text() -> str:
+        if g.r.random() < X_EMPTY_FRAC:
+            return ""
+        words, n, target = [], 0, g.r.randint(max_chars // 4, max_chars)
+        while n < target:
+            w = g.r.choice(stop) if g.r.random() < STOP_FRAC else g.word()
+            words.append(w)
+            n += len(w) + 1
+        t = " ".join(words)[: max_chars - 1].rstrip()
+        return t[:1].upper() + t[1:] + "."
+
+    def film(fid: int) -> dict:
+        r = g.r
+        rec = {"id": fid, "t": g.title(), "y": r.randint(1900, 2026), "l": r.choice(["xa", "xb", "xc", "xd"]),
+               "g": sorted(r.sample(range(1, 20), r.randint(0, 3))), "rt": r.randint(41, 200), "x": text(),
+               "m": f"{r.getrandbits(32):08x}", "tr": "dense" if r.random() < POOL_FRAC else "none"}
+        if r.random() < 0.3:
+            rec["ot"] = g.title()
+        return rec
+
+    # films: per-shard bytes from the plan; shard i holds ids base + i + k*fm only.
+    films: list[dict] = []
+    fh = [None] * fm
+    for i, (stem, _suffix, size) in enumerate(f for f in plan_["films"] if f[0].isdigit()):
+        blob = fit_json_gz(size, lambda n, i=i: [film(base + i + k * fm) for k in range(n)])
+        recs = json.loads(gzip.decompress(blob))
+        films.extend(recs)
+        rel = add("films", jf.shard_stem(i, fm), "json", jf.dumps(recs), True)
+        fh[i] = rel.split(".")[1]
+    films.sort(key=lambda r: r["id"])
+    pool = [r for r in films if r["tr"] == "dense"]
+    fr = ix_real["films"]
+    fix = {"kind": "films", "format_version": kinds_real["films"]["format_version"], "synthetic": True,
+           "shards": fm, "key": f"synthetic id mod {fm}", "pattern": f"{v}/films/{{{'s' * jf.shard_width(fm)}}}.{{h16}}.json.gz",
+           "x_max_chars": max_chars, "x_cut": 0, "records": len(films), "p_published": 0, "p_dropped_invalid": 0,
+           "pool_tiers": fr.get("pool_tiers", ["dense", "dense_dna"]), "pool_records": len(pool),
+           "x_empty": sum(1 for r in films if not r["x"]), "x_withheld_denied_string": 0, "hashes": fh}
+    index_of = {"films": add("films", "index", "json", jf.dumps(fix), False)}
+
+    # cards: pool films, columnar.
+    cards = {"id": [r["id"] for r in pool], "t": [r["t"] for r in pool], "y": [r["y"] for r in pool],
+             "l": [r["l"] for r in pool]}
+    index_of["cards"] = add("cards", "cards", "json", jf.dumps(cards), True)
+
+    # neighbours: k = 50 random other pool films per pool film, scores descending, src bits 1..7.
+    pids = [r["id"] for r in pool]
+    by_nb: dict[int, list] = {}
+    for tid in pids:
+        nbs = g.r.sample(pids, min(NB_K + 1, len(pids)))
+        nbs = [x for x in nbs if x != tid][:NB_K]
+        sc = sorted((g.r.randint(1, 255) for _ in nbs), reverse=True)
+        if sc:
+            sc[0] = 255
+        by_nb.setdefault(tid % nm, []).append((tid, [(x, s, g.r.randint(1, 7)) for x, s in zip(nbs, sc)]))
+    nh = [None] * nm
+    for s_ in sorted(by_nb):
+        nh[s_] = add("neighbours", jf.shard_stem(s_, nm), "bin", binfmt.write_neighbours(s_, by_nb[s_], True),
+                     True).split(".")[1]
+    nr = ix_real["neighbours"]
+    nix = {"kind": "neighbours", "format_version": kinds_real["neighbours"]["format_version"], "synthetic": True,
+           "shards": nm, "key": f"synthetic id mod {nm}",
+           "pattern": f"{v}/neighbours/{{{'s' * jf.shard_width(nm)}}}.{{h16}}.bin.gz", "k": NB_K,
+           "src_present": True, "fusion": "synthetic", "nb_fp": "synthetic", "score": nr.get("score"),
+           "src_bits": nr.get("src_bits"), "lists": len(pids), "hashes": nh}
+    index_of["neighbours"] = add("neighbours", "index", "json", jf.dumps(nix), False)
+
+    # bm25: docs = films with overview >= min chars, id order; postings from tokenizer v1.
+    lo = int(breal.get("min_overview_chars", 40))
+    stopset = set(stop)
+    docs = [r for r in films if len(r["x"]) >= lo]
+    post: dict[str, tuple] = {}
+    dls = []
+    n_post = 0
+    for d, r in enumerate(docs):
+        toks = tokenize_v1(r["x"], stopset)
+        dls.append(min(len(toks), 65535))
+        tf: dict[str, int] = {}
+        for t in toks:
+            tf[t] = tf.get(t, 0) + 1
+        for t, c in tf.items():
+            e = post.get(t)
+            if e is None:
+                e = post[t] = (array("I"), array("H"))
+            e[0].append(d)
+            e[1].append(c)
+            n_post += 1
+    docs_rel = add("bm25", "docs", "bin", binfmt.write_bm25_docs([(r["id"], dl) for r, dl in zip(docs, dls)]), True)
+    term_shards: dict[int, list] = {}
+    for t in sorted(post, key=lambda w: w.encode("utf-8")):
+        term_shards.setdefault(jf.term_shard(t, bs), []).append((t, list(post[t][0]), list(post[t][1])))
+    bh = [None] * bs
+    for s_ in sorted(term_shards):
+        bh[s_] = add("bm25", jf.shard_stem(s_, bs), "bin", binfmt.write_bm25_shard(s_, term_shards[s_]),
+                     True).split(".")[1]
+    total_dl = sum(dls)
+    bix = {"kind": "bm25", "format_version": kinds_real["bm25"]["format_version"], "synthetic": True,
+           "shards": bs, "key": f"crc32(term utf-8) mod {bs}",
+           "pattern": f"{v}/bm25/{{{'t' * jf.shard_width(bs)}}}.{{h16}}.bin.gz", "empty_shard": breal.get("empty_shard"),
+           "docs": docs_rel, "N": len(docs), "total_dl": total_dl, "avgdl": total_dl / max(1, len(docs)),
+           "k1": breal["k1"], "b": breal["b"], "tokenizer": breal["tokenizer"], "stopwords": breal["stopwords"],
+           "terms": len(post), "postings": n_post, "idf": breal.get("idf"), "score": breal.get("score"),
+           "scope": f"synthetic films with overview >= {lo} characters", "min_overview_chars": lo,
+           "terms_withheld_denied_string": 0, "hashes": bh}
+    index_of["bm25"] = add("bm25", "index", "json", jf.dumps(bix), False)
+    del post, term_shards
+
+    # titles: 07's key-range-v1 leaves over every film.
+    tf_ = [{"id": r["id"], "t": r["t"], "ot": r.get("ot"), "y": r["y"]} for r in films]
+    leaves, oversize = tix.build_leaves(tf_, cap)
+    rows, n_entries = [], 0
+    for k, (lo_k, members) in enumerate(leaves):
+        obj = tix.leaf_obj(members)
+        rows.append([lo_k, add("titles", jf.shard_stem(k, len(leaves)), "json", jf.dumps(obj), True).split(".")[1],
+                     len(obj["id"])])
+        n_entries += len(obj["id"])
+    tobj = {"kind": "titles", "format_version": kinds_real["titles"]["format_version"], "synthetic": True,
+            "norm": tix.NORM_VERSION, "articles": list(tix.ARTICLES), "leaf_rule": tix.LEAF_RULE,
+            "order": "code points", "cap_bytes": cap,
+            "pattern": f"{v}/titles/{{{'n' * jf.shard_width(len(leaves))}}}.{{h16}}.json.gz", "films": len(films),
+            "entries": n_entries, "keys": len(tix.entries_of(tf_)), "oversize": oversize, "leaves": rows}
+    index_of["titles"] = add("titles", "index", "json", jf.dumps(tobj), False)
+
+    # lookup: genre ids 1..19 -> "Genre n" (the real file's shape: {"<id>": "<name>"}).
+    index_of["lookup"] = add("lookup", "genres", "json", jf.dumps({str(j): f"Genre {j}" for j in range(1, 20)}), False)
+
+    stored = sum(len(b) for b in files.values())
+    bid = f"2026-12-15-synth{seed:04d}-f{len(films)}"
+    listing = [{"path": n, "bytes": len(b), "sha256": jf.sha256(b)} for n, b in sorted(files.items())]
+    audit = jf.dumps({"build_id": bid, "synthetic": True, "files": listing,
+                      "totals": {"files": len(listing), "bytes": stored}})
+    audit_name = f"{v}/builds/{bid}.json"
+    files[audit_name] = audit
+    kinds = {}
+    for k, rel in sorted(index_of.items()):
+        fv = kinds_real.get(k, {}).get("format_version", 1)
+        kinds[k] = {"format_version": fv, **({"genres": rel} if k == "lookup" else
+                                             {"file": rel} if k == "cards" else {"index": rel})}
+    man = {"schema_version": 2, "build_id": bid, "synthetic": True, "public": False, "test_only": True,
+           "test_only_reasons": ["synthetic site, reader formats (synth_site.py --faithful); generated data only"],
+           "shape_from": {"build_id": man_real.get("build_id"), "overrides": {k: list(x) for k, x in overrides.items()},
+                          "singles": dict(singles_set or {}), "faithful": True},
+           "licence_review": {"doc": "docs/architecture/licensing.md", "accepted_by_owner": None},
+           "fields_published": ["id", "t", "ot", "y", "l", "g", "rt", "x", "m", "tr"],
+           "counts": {"published_films": len(films), "pool_films": len(pool), "neighbour_lists": len(pids),
+                      "bm25_docs": len(docs), "title_entries": n_entries, "title_leaves": len(leaves),
+                      "cards": len(pool)},
+           "kinds": kinds, "audit": {"file": audit_name, "sha256": jf.sha256(audit)}}
+    out.mkdir(parents=True)
+    for name, blob in files.items():
+        p = out / "data" / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(blob)
+    (out / "data" / "manifest.json").write_text(json.dumps(man, indent=1))
+    (out / "index.html").write_text(SHELL_HTML.format(build_id=bid))
+    (out / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
+    (out / ".nojekyll").write_bytes(b"")
+    per_kind: dict[str, list[int]] = {}
+    for name, blob in files.items():
+        c = per_kind.setdefault(name.split("/")[1], [0, 0])
+        c[0] += 1
+        c[1] += len(blob)
+    return {"build_id": bid, "schema_version": 2, "faithful": True, "films": len(films), "pool": len(pool),
+            "id_base": base, "sample_ids": {"pool": pids[:2], "nonpool": [r["id"] for r in films if r["tr"] != "dense"][:2]},
+            "data_files": len(files), "data_bytes": sum(len(b) for b in files.values()), "per_kind": per_kind,
+            "real_per_kind": {k: [len(x), sum(f[2] for f in x)] for k, x in plan(audit_real, {}).items()}}
+
+
+def build_with_web(real: Path, out: Path, web: Path, overrides: dict, seed: int, max_chars: int,
+                   singles_set: dict[str, int] | None = None, builder=None) -> dict:
     """Generate the data into a private temp dir next to out, then assemble.sh <web> <data> <out> --noindex."""
     tmp = Path(tempfile.mkdtemp(prefix=".synth-", dir=out.parent))
     try:
-        summary = build(real, tmp / "gen", overrides, seed, max_chars, singles_set)
+        summary = (builder or build)(real, tmp / "gen", overrides, seed, max_chars, singles_set)
         r = subprocess.run(["bash", str(HERE / "assemble.sh"), str(web), str(tmp / "gen" / "data"), str(out),
                             "--noindex"], capture_output=True, text=True)
         if r.returncode != 0:
@@ -317,6 +538,7 @@ def main(argv=None) -> int:
     ap.add_argument("--single", type=parse_single, action="append", default=[], metavar="KIND/STEM=BYTES")
     ap.add_argument("--web", type=Path, metavar="WEB_DIR", help="assemble with this web/ dir (assemble.sh --noindex)")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--faithful", action="store_true", help="reader-format data (schema 2; F6)")
     ap.add_argument("--check", type=Path, metavar="CONFIG", help="run check_site.py --mode test on the output")
     a = ap.parse_args(argv)
     if not (a.real_build / "manifest.json").is_file():
@@ -334,10 +556,11 @@ def main(argv=None) -> int:
         print(f"no index.html in {a.web}", file=sys.stderr)
         return 2
     a.out.parent.mkdir(parents=True, exist_ok=True)
+    builder = build_faithful if a.faithful else build
     if a.web is not None:
-        summary = build_with_web(a.real_build, a.out, a.web, dict(a.kind), a.seed, max_chars, dict(a.single))
+        summary = build_with_web(a.real_build, a.out, a.web, dict(a.kind), a.seed, max_chars, dict(a.single), builder)
     else:
-        summary = build(a.real_build, a.out, dict(a.kind), a.seed, max_chars, dict(a.single))
+        summary = builder(a.real_build, a.out, dict(a.kind), a.seed, max_chars, dict(a.single))
     rc = 0
     if cfg is not None:
         sys.path.insert(0, str(HERE))

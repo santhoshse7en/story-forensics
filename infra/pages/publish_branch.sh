@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 # Publish an assembled, checked _site/ tree to the `deploy` branch, atomically. Owner: 10 devops-security
 # (written by 00 for the two-branch proof, docs/decisions/0005-two-branch-deploy.md; reviewed and taken over by 10
-# in P2A, docs/agents/reports/P2A-10-devops-security.md).
+# in P2A, docs/agents/reports/P2A-10-devops-security.md; incremental mode added in P2A, deployment.md 8.1).
 #
 #   main    : source code only. Never receives data.
-#   deploy  : one parentless commit holding exactly the site tree. Replaced on every release.
+#   deploy  : one commit per release, holding exactly the site tree. By default the new commit's parent is the
+#             current deploy tip (incremental), so `git push` sends only blobs that changed. Kept near one site's
+#             size by an occasional squash (infra/pages/squash_branch.sh).
 #   deploy-previous : the tip deploy had before this release (rollback: infra/pages/rollback_branch.sh).
+#
+# Why incremental is the default (Measured, P2A): push leaves out only objects reachable from the parents of the
+# commits it sends. A parentless release commit re-sends every blob (374.7 MB for an unchanged 376 MB site), and
+# uploads through this network's proxy die at ~58 s.
 #
 # Order:
 #   0. read the current deploy and deploy-previous tips (the values this release replaces);
@@ -13,24 +19,43 @@
 #   2. gate: check_site.py on the snapshot (adds .nojekyll first; check_site allows only an empty root .nojekyll);
 #   3. write every file as a blob with --no-filters (no autocrlf/attribute conversion) into a private index;
 #   4. verify the tree lists exactly the snapshot's files with the same blob ids;
-#   5. one parentless commit;
+#   5. commit: parent = old deploy tip (none on a first release or with --parentless). If the new blobs exceed
+#      --chunk-mb, upload stones (infra/pages/stones.py) go between the old tip and the release commit, so each
+#      push adds at most one chunk;
 #   6. move deploy and deploy-previous in ONE ref transaction, checked against the values read in step 0.
 # Any failure, or a concurrent change to either ref after step 0, leaves every ref untouched.
 #
-# Local only: this script never pushes. It prints the exact push command (deployment.md section 8):
+# Local only: this script never pushes. It prints the exact push commands, one "push:" line each, in order:
+#   stones (only if any): git push --force-with-lease=refs/heads/deploy-upload:<previous stone or empty> \
+#                           origin <stone>:refs/heads/deploy-upload
 #   first release : git push --atomic --force-with-lease=refs/heads/deploy: origin refs/heads/deploy
 #   later releases: git push --atomic --force-with-lease=refs/heads/deploy:<old deploy>
 #                     --force-with-lease=refs/heads/deploy-previous:<old deploy-previous, or empty> \
 #                     origin refs/heads/deploy refs/heads/deploy-previous
-# An empty lease value means "must not exist on the remote" (git-push docs).
+#   stones cleanup: git push --force-with-lease=refs/heads/deploy-upload:<last stone> origin :refs/heads/deploy-upload
+# An empty lease value means "must not exist on the remote" (git-push docs). In incremental mode a normal release
+# is a fast-forward of both refs; the leases stay as a compare-and-swap, not to force anything.
 #
-# Usage: infra/pages/publish_branch.sh <site_dir> <config> <mode:test|public> [branch=deploy]
+# Usage: infra/pages/publish_branch.sh [--parentless] [--chunk-mb N] <site_dir> <config> <test|public> [branch]
+#   --parentless : old ADR 0005 behaviour (one parentless commit; push re-sends the whole site). Measurement only.
+#   --chunk-mb N : max new blob MB per push (default 60; 0 = no stones). Decimals allowed (tests).
 # SF_PUBLISH_TEST_HOOK (tests only): a shell command run just before the ref transaction, used by
 # test_publish_branch.sh to simulate a concurrent publish. Leave unset.
 set -euo pipefail
 
+parentless=0; chunk_mb=60; args=()
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --parentless) parentless=1; shift ;;
+    --chunk-mb) [[ $# -ge 2 && $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "--chunk-mb wants a number" >&2; exit 2; }
+                chunk_mb=$2; shift 2 ;;
+    --*) echo "unknown option $1" >&2; exit 2 ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+set -- "${args[@]+"${args[@]}"}"
 if [[ $# -lt 3 ]]; then
-  echo "usage: $0 <site_dir> <config> <test|public> [branch]" >&2
+  echo "usage: $0 [--parentless] [--chunk-mb N] <site_dir> <config> <test|public> [branch]" >&2
   exit 2
 fi
 site_in=$(cd "$1" && pwd); config=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); mode=$3; branch=${4:-deploy}
@@ -83,11 +108,21 @@ if cut -d' ' -f2- "$tmp/want" | grep -Eiq '\.(py|sqlite|parquet|npy|pem|mjs)$|(^
   echo "source, test or secret file in tree; nothing published" >&2; exit 1
 fi
 
-# 5. One parentless commit. Message records the data build and the main commit it was built from.
+# 5. The release commit. Message records the data build, the main commit it was built from and the parent mode.
 build_id=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["build_id"])' "$snap/data/manifest.json")
 src=$(git rev-parse --short HEAD)
-commit=$(printf 'Deploy %s from main %s\n\nfiles: %s\n' "$build_id" "$src" "$(wc -l < "$tmp/want" | tr -d ' ')" \
-  | git commit-tree "$tree")
+base=""; [[ $parentless == 1 || $old == "$zero" ]] || base=$old
+python3 "$here/stones.py" --parent "${base:--}" --tree "$tree" --chunk-mb "$chunk_mb" --label "$build_id" > "$tmp/stones"
+n_stones=$(wc -l < "$tmp/stones" | tr -d ' ')
+parent=$base; [[ $n_stones == 0 ]] || parent=$(tail -1 "$tmp/stones")
+upload=$(python3 "$here/stones.py" --parent "${base:--}" --tree "$tree" --new-bytes)
+commit=$(printf 'Deploy %s from main %s\n\nfiles: %s\nparent: %s\nupload stones: %s\n' "$build_id" "$src" \
+  "$(wc -l < "$tmp/want" | tr -d ' ')" "${base:-none}" "$n_stones" | git commit-tree "$tree" ${parent:+-p "$parent"})
+# Belt and braces: the commit holds the verified tree, and its first-parent chain reaches the old tip.
+[[ $(git rev-parse "$commit^{tree}") == "$tree" ]] || { echo "commit tree mismatch; nothing published" >&2; exit 1; }
+if [[ -n $base ]] && ! git merge-base --is-ancestor "$base" "$commit"; then
+  echo "old tip is not an ancestor of the new commit; nothing published" >&2; exit 1
+fi
 
 if [[ -n ${SF_PUBLISH_TEST_HOOK:-} ]]; then bash -c "$SF_PUBLISH_TEST_HOOK"; fi
 
@@ -102,12 +137,19 @@ if [[ -n ${SF_PUBLISH_TEST_HOOK:-} ]]; then bash -c "$SF_PUBLISH_TEST_HOOK"; fi
   echo "$branch or $prev_branch changed since this run started (expected $old / $prev_old); no ref moved" >&2
   exit 1; }
 
-echo "published $build_id -> $branch $(git rev-parse --short "$commit") (previous: ${old:0:7})"
+pmode=none; [[ -z $base ]] || pmode="incremental on ${base:0:7}"
+echo "published $build_id -> $branch $(git rev-parse --short "$commit") (previous: ${old:0:7}; parent: $pmode;" \
+     "new blobs: $upload bytes in $((n_stones + 1)) push(es))"
 lease() { [[ $2 == "$zero" ]] && echo "--force-with-lease=refs/heads/$1:" || echo "--force-with-lease=refs/heads/$1:$2"; }
 # The leases assume the remote matched the local refs before this run; if not, the push is rejected (safe).
+up=$branch-upload; last=$zero
+while read -r st; do
+  echo "push: git push $(lease "$up" "$last") origin $st:refs/heads/$up"; last=$st
+done < "$tmp/stones"
 if [[ $old == "$zero" ]]; then
   echo "push: git push --atomic $(lease "$branch" "$zero") origin refs/heads/$branch"
 else
   echo "push: git push --atomic $(lease "$branch" "$old") $(lease "$prev_branch" "$prev_old")" \
        "origin refs/heads/$branch refs/heads/$prev_branch"
 fi
+[[ $n_stones == 0 ]] || echo "push: git push $(lease "$up" "$last") origin :refs/heads/$up"

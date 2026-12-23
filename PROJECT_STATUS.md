@@ -55,6 +55,11 @@ Last updated: 2026-12-22 by 00. Phase: **P2A 50K engineering proof done; gate re
 - 09 done (`P2A-09`, `docs/qa/P2A_50K_RESULTS.md`; emulated): laptop passes except cold pool film page 1.77 s
   (target 1 s); phone profile fails landing 5.5 s, neighbours 11.8 s, titled synopsis rows 7.6 s; golden 30/30.
   Synthetic site does not match the reader (F6), so live flows were timed at network level only.
+- Push fix prototype (10, 2026-12-23): `publish_branch.sh` incremental by default (parent = current tip), upload
+  stones ≤ 60 MB to `<branch>-upload`, rollback as forward commit, `squash_branch.sh`; `synth_site.py --faithful`
+  fixes F6 (reader checks 8/8). Measured pack: unchanged E1-shape re-publish 223 B, 5 % shards 20.4 MB (parentless
+  374.7 MB). 00 re-ran: publish 89/89, infra 62 OK, own scratch check 222 B. ADR 0005 Amendment 1 Proposed; first
+  real push (deployment.md §12.11) pending owner OK.
 - Gate report: `P2A-00` "Gate report". Full export not started; waiting for the owner.
 - Poster URL loading: Unverified here (Zscaler blocks image.tmdb.org).
 
