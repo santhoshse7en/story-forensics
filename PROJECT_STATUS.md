@@ -164,6 +164,14 @@ work. No commit or push until the visible-Chrome timer check (owner's Chrome, Cl
   8,625 ms phone, 1,410 → 1,331 ms laptop; non-pool 2856 unchanged (6,249 → 6,248; 962 → 974). Targets still missed;
   09's 1.2 s estimate not reached. 06: R1, R2 pass; new minor R4 (say which words were not in the search). Open: R3,
   R4, film page target or data-shape decision.
+- `main` pushed at e8342b4 (3d0a9a0 film page and R1/R2; e8342b4 ADR 0005 acceptance, SNAP files). **Clean rebuild**
+  from e8342b4 (00, Measured): `2026-12-22-19a0f52a-s50000` (57/57) and `2026-12-15-e2059018-s5000` (46/46); data equals
+  the build 09 measured except the audit file. check_site on the 50K build: 0 errors, 0 warnings (test mode). Web 1248,
+  UI 22, export 27, check_site 76, serve 6, synth 19 pass; publish 89/89 on s5000.
+- Publish test flakiness fixed by 00 (`infra/pages/test_publish_branch.sh`, test only): 2 of 3 runs on the 50K build had
+  failed with "unable to migrate objects to permanent storage" from the bare test remote. `receive.autogc=false` in the
+  three test remotes: 7 of 7 runs on the 50K build pass (4 from a scratch copy, 3 from the repo), and s5000 passes
+  89/89. `publish_branch.sh` unchanged.
 - Pre-commit checks by 00 (2026-12-23, Measured): web 1236, UI 21, check_site 76, serve 6, synth 19, publish 89/89,
   export 27 (none skipped), s5_blocked and s3_cache OK. Fresh local builds `2026-12-15-f8782704-s5000-dirty` (46/46)
   and `2026-12-22-119f20bf-s50000-dirty` (57/57); the latter's data files equal the build 09 measured, except the

@@ -10,6 +10,9 @@ pass=0; fail=0
 ok()  { echo "ok   $1"; pass=$((pass + 1)); }
 bad() { echo "FAIL $1"; fail=$((fail + 1)); }
 check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
+# A throwaway bare remote. Auto gc is off: it runs in the background after a push and can delete an object folder the
+# next push is writing to ("unable to migrate objects to permanent storage"), which made this test flaky.
+bare() { git init -q --bare "$1" && git --git-dir="$1" config receive.autogc false; }
 publish() { local s=$1; shift; bash "$here/publish_branch.sh" "$@" "$s" "$config" test; }
 pk() { printf '%s\n' "$@" | git pack-objects --revs --thin --stdout -q | wc -c | tr -d ' '; }  # pack bytes for new ^old
 parents() { git log -1 --format=%P "$1"; }
@@ -135,7 +138,7 @@ check "rollback to a non-site commit refused" '! rollback >/dev/null 2>&1 && [[ 
 
 # 10. The printed push commands work against a bare remote: first release, rotation, rollback; stale lease rejected.
 site site3ok
-r3=$work/repo3; git init -q --bare "$work/origin.git"; git init -q -b main "$r3"; cd "$r3"
+r3=$work/repo3; bare "$work/origin.git"; git init -q -b main "$r3"; cd "$r3"
 git commit -q --allow-empty -m init; git remote add origin "$work/origin.git"
 # Runs every "push:" line in order; fails on the first failing push (or if there is none).
 run_push() { local line n=0; while IFS= read -r line; do n=$((n + 1)); eval "$line" >/dev/null 2>&1 || return 1
@@ -188,11 +191,11 @@ check "one shard changed: diff = the shard (old+new name), its kind index (old+n
 check "one shard changed: pack $one B <= changed files $exp B + 16 KB, and < 25 % of full $full B" \
   '[[ $one -le $((exp + 16384)) && $one -lt $((full / 4)) ]]'
 # Fast-forward only: a plain push (no force, no lease) of an incremental release is accepted.
-git init -q --bare "$work/o4.git"; git push -q "$work/o4.git" "$p1:refs/heads/deploy" 2>/dev/null
+bare "$work/o4.git"; git push -q "$work/o4.git" "$p1:refs/heads/deploy" 2>/dev/null
 check "incremental release is a fast-forward (plain git push accepted)" 'git push -q "$work/o4.git" "$i2:refs/heads/deploy" 2>/dev/null'
 
 # 12. Upload stones: a release larger than --chunk-mb is split; each push adds at most one chunk; final tree = site.
-r5=$work/repo5; git init -q --bare "$work/o5.git"; git init -q -b main "$r5"; cd "$r5"
+r5=$work/repo5; bare "$work/o5.git"; git init -q -b main "$r5"; cd "$r5"
 git commit -q --allow-empty -m init; git remote add origin "$work/o5.git"
 remote() { git ls-remote origin "refs/heads/$1" | cut -f1; }
 pubb deploy --chunk-mb 1 "$work/site1" > "$work/o12"; s1=$(git rev-parse deploy)
