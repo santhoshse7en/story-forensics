@@ -1,0 +1,38 @@
+a,b,relation,tags,source_ref,a_title,a_lang,a_year,b_title,b_lang,b_year,a_in_pool,b_in_pool,a_in_sample,b_in_sample,both_in_sample,same_overview,remake_group,overview_copy,overview_ratio
+238,29971,influence,short_overview_side,EVAL §3 I1,The Godfather,en,1972,Nayakan,ta,1987,1,0,1,1,1,0,,,0.2037
+597,551,negative,short_overview_side,EVAL §4 N5,Titanic,en,1997,The Poseidon Adventure,en,1972,1,0,1,1,1,0,,,0.1465
+346,966,remake,short_overview_side,PILOT; EVAL §5 | EVAL §2 P15,Seven Samurai,ja,1954,The Magnificent Seven,en,1960,1,0,1,1,1,0,346.0,,0.2791
+670,87516,remake,,PILOT; EVAL §5,Oldboy,ko,2003,Oldboy,en,2013,0,1,1,1,1,0,670.0,,0.3838
+8329,13812,remake,,PILOT; EVAL §5,[REC],es,2007,Quarantine,en,2008,0,1,1,1,1,0,8329.0,,0.4185
+8740,1644,remake,also_same_source,"PILOT; EVAL §5 (WP remake, same novel)",The Vanishing,nl,1988,The Vanishing,en,1993,1,0,1,1,1,0,1644.0,,0.2636
+13939,395990,remake,,EVAL §4 N1 known positive (WD P4969),Death Wish,en,1974,Death Wish,en,2018,1,0,1,1,1,0,13939.0,,0.2263
+18079,14198,remake,,PILOT; EVAL §5,Nine Queens,es,2000,Criminal,en,2004,0,1,1,1,1,0,14198.0,,0.2193
+26610,320,remake,,PILOT; EVAL §5,Insomnia,no,1997,Insomnia,en,2002,1,0,1,1,1,0,320.0,,0.2267
+47848,9475,remake,,PILOT; EVAL §5,Scent of a Woman,it,1974,Scent of a Woman,en,1992,0,1,1,1,1,0,9475.0,,0.1538
+84368,53122,remake,,PILOT; EVAL §5,Manichitrathazhu,ml,1993,Chandramukhi,ta,2005,1,0,1,1,1,0,19025.0,,0.2189
+150768,21614,remake,short_overview_side,EVAL §2 P7,Ramji Rao Speaking,ml,1989,Hera Pheri,hi,2000,0,1,1,1,1,0,21614.0,,0.2671
+587030,965606,remake,,PILOT; EVAL §5 (WP only),Kaithi,ta,2019,Bholaa,hi,2023,1,0,1,1,1,0,587030.0,,0.4335
+49031,11584,same_source,unvalidated,EVAL §6d Cyrano de Bergerac Q1048916,Duet,ta,1994,Roxanne,en,1987,0,1,1,1,1,0,,,0.17
+136627,15917,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,hi,1955,Devdas,hi,2002,0,1,1,1,1,0,,,0.2205
+136627,15977,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,hi,1955,Dev.D,hi,2009,0,1,1,1,1,0,,,0.2483
+136627,685057,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,hi,1955,Devdas,bn,1982,0,1,1,1,1,0,,,0.2779
+136627,1115734,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,hi,1955,Devadas,ml,1989,0,0,1,1,1,0,,,0.2062
+136627,1230713,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,hi,1955,Debdas,bn,1979,0,1,1,1,1,0,,,0.1303
+262408,11362,same_source,unvalidated,EVAL §6d Count of Monte Cristo Q191838,Vanjikottai Valiban,ta,1958,The Count of Monte Cristo,en,2002,1,0,1,1,1,0,,,0.1815
+262408,279299,same_source,unvalidated,EVAL §6d Count of Monte Cristo Q191838,Vanjikottai Valiban,ta,1958,Veta,te,1986,1,0,1,1,1,0,,,0.1383
+277952,11362,same_source,unvalidated,EVAL §6d Count of Monte Cristo Q191838,Padayottam,ml,1982,The Count of Monte Cristo,en,2002,1,0,1,1,1,0,,,0.2405
+277952,279299,same_source,unvalidated,EVAL §6d Count of Monte Cristo Q191838,Padayottam,ml,1982,Veta,te,1986,1,0,1,1,1,0,,,0.2028
+279299,11362,same_source,unvalidated,EVAL §6d Count of Monte Cristo Q191838,Veta,te,1986,The Count of Monte Cristo,en,2002,0,0,1,1,1,0,,,0.1791
+280795,10549,same_source,unvalidated,EVAL §6d Hamlet Q41567,Haider,hi,2014,Hamlet,en,1996,0,0,1,1,1,0,,,0.4468
+280795,401948,same_source,unvalidated,EVAL §6d Hamlet Q41567,Haider,hi,2014,Karmayogi,ml,2012,0,0,1,1,1,0,,,0.2673
+306373,136627,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devadasu,te,1953,Devdas,hi,1955,1,0,1,1,1,0,,,0.2996
+306373,1115734,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devadasu,te,1953,Devadas,ml,1989,1,0,1,1,1,0,,,0.2531
+320262,136627,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,hi,1936,Devdas,hi,1955,1,0,1,1,1,0,,,0.2523
+320262,1115734,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,hi,1936,Devadas,ml,1989,1,0,1,1,1,0,,,0.2144
+401948,10549,same_source,unvalidated,EVAL §6d Hamlet Q41567,Karmayogi,ml,2012,Hamlet,en,1996,0,0,1,1,1,0,,,0.1782
+685057,1115734,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,bn,1982,Devadas,ml,1989,1,0,1,1,1,0,,,0.2358
+848451,136627,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,bn,1935,Devdas,hi,1955,1,0,1,1,1,0,,,0.2126
+848451,1115734,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devdas,bn,1935,Devadas,ml,1989,1,0,1,1,1,0,,,0.24
+1115734,15917,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devadas,ml,1989,Devdas,hi,2002,0,1,1,1,1,0,,,0.3688
+1115734,15977,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Devadas,ml,1989,Dev.D,hi,2009,0,1,1,1,1,0,,,0.2602
+1230713,1115734,same_source,unvalidated,EVAL §6d Devdas novel Q11169650,Debdas,bn,1979,Devadas,ml,1989,1,0,1,1,1,0,,,0.4121

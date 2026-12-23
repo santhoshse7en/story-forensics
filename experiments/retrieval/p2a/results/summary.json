@@ -1,0 +1,1187 @@
+{
+ "note": "sample-only, NOT sfb-v1",
+ "old": "proof-s50000",
+ "new": "proof-s50000-2026-12-22",
+ "pairs": {
+  "total": 179,
+  "both_in_pool_both_builds": 142,
+  "rule6_copied_excluded": 2
+ },
+ "metrics": [
+  {
+   "relevance": "strict (remake, validated by 01)",
+   "method": "fused_bidir",
+   "metric": "P10",
+   "queries": 49,
+   "old": 0.0735,
+   "new": 0.0735,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 49
+  },
+  {
+   "relevance": "strict (remake, validated by 01)",
+   "method": "fused_bidir",
+   "metric": "R10",
+   "queries": 49,
+   "old": 0.7007,
+   "new": 0.7007,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 49
+  },
+  {
+   "relevance": "strict (remake, validated by 01)",
+   "method": "fused_bidir",
+   "metric": "NDCG10",
+   "queries": 49,
+   "old": 0.547,
+   "new": 0.547,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 49
+  },
+  {
+   "relevance": "strict (remake, validated by 01)",
+   "method": "dense",
+   "metric": "P10",
+   "queries": 49,
+   "old": 0.0531,
+   "new": 0.0531,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 49
+  },
+  {
+   "relevance": "strict (remake, validated by 01)",
+   "method": "dense",
+   "metric": "R10",
+   "queries": 49,
+   "old": 0.5306,
+   "new": 0.5306,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 49
+  },
+  {
+   "relevance": "strict (remake, validated by 01)",
+   "method": "dense",
+   "metric": "NDCG10",
+   "queries": 49,
+   "old": 0.4008,
+   "new": 0.3984,
+   "diff": -0.0024,
+   "ci95": [
+    -0.008,
+    0.0009
+   ],
+   "better": 1,
+   "worse": 1,
+   "same": 47
+  },
+  {
+   "relevance": "strict (remake, validated by 01)",
+   "method": "bm25",
+   "metric": "P10",
+   "queries": 49,
+   "old": 0.0612,
+   "new": 0.0612,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 49
+  },
+  {
+   "relevance": "strict (remake, validated by 01)",
+   "method": "bm25",
+   "metric": "R10",
+   "queries": 49,
+   "old": 0.5782,
+   "new": 0.5782,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 49
+  },
+  {
+   "relevance": "strict (remake, validated by 01)",
+   "method": "bm25",
+   "metric": "NDCG10",
+   "queries": 49,
+   "old": 0.4234,
+   "new": 0.4236,
+   "diff": 0.0001,
+   "ci95": [
+    0.0,
+    0.0003
+   ],
+   "better": 1,
+   "worse": 0,
+   "same": 48
+  },
+  {
+   "relevance": "lenient (remake + remake_candidate + same_source)",
+   "method": "fused_bidir",
+   "metric": "P10",
+   "queries": 171,
+   "old": 0.0825,
+   "new": 0.0825,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 171
+  },
+  {
+   "relevance": "lenient (remake + remake_candidate + same_source)",
+   "method": "fused_bidir",
+   "metric": "R10",
+   "queries": 171,
+   "old": 0.5582,
+   "new": 0.5582,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 171
+  },
+  {
+   "relevance": "lenient (remake + remake_candidate + same_source)",
+   "method": "fused_bidir",
+   "metric": "NDCG10",
+   "queries": 171,
+   "old": 0.4265,
+   "new": 0.4262,
+   "diff": -0.0003,
+   "ci95": [
+    -0.0009,
+    0.0002
+   ],
+   "better": 1,
+   "worse": 2,
+   "same": 168
+  },
+  {
+   "relevance": "lenient (remake + remake_candidate + same_source)",
+   "method": "dense",
+   "metric": "P10",
+   "queries": 171,
+   "old": 0.0702,
+   "new": 0.0702,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 171
+  },
+  {
+   "relevance": "lenient (remake + remake_candidate + same_source)",
+   "method": "dense",
+   "metric": "R10",
+   "queries": 171,
+   "old": 0.4859,
+   "new": 0.4859,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 171
+  },
+  {
+   "relevance": "lenient (remake + remake_candidate + same_source)",
+   "method": "dense",
+   "metric": "NDCG10",
+   "queries": 171,
+   "old": 0.3708,
+   "new": 0.3702,
+   "diff": -0.0007,
+   "ci95": [
+    -0.0023,
+    0.0003
+   ],
+   "better": 1,
+   "worse": 1,
+   "same": 169
+  },
+  {
+   "relevance": "lenient (remake + remake_candidate + same_source)",
+   "method": "bm25",
+   "metric": "P10",
+   "queries": 171,
+   "old": 0.0626,
+   "new": 0.0626,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 171
+  },
+  {
+   "relevance": "lenient (remake + remake_candidate + same_source)",
+   "method": "bm25",
+   "metric": "R10",
+   "queries": 171,
+   "old": 0.4081,
+   "new": 0.4081,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "better": 0,
+   "worse": 0,
+   "same": 171
+  },
+  {
+   "relevance": "lenient (remake + remake_candidate + same_source)",
+   "method": "bm25",
+   "metric": "NDCG10",
+   "queries": 171,
+   "old": 0.3238,
+   "new": 0.3238,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0001
+   ],
+   "better": 1,
+   "worse": 0,
+   "same": 170
+  }
+ ],
+ "pair_rank_changes": {
+  "influence": {
+   "proof-s50000": {
+    "n": 2,
+    "fwd_top10": 1,
+    "fwd_k50": 1,
+    "either_top10": 1,
+    "either_k50": 1
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 2,
+    "fwd_top10": 1,
+    "fwd_k50": 1,
+    "either_top10": 1,
+    "either_k50": 1
+   },
+   "fwd_rank_changed": 0
+  },
+  "influence_contested": {
+   "proof-s50000": {
+    "n": 1,
+    "fwd_top10": 0,
+    "fwd_k50": 1,
+    "either_top10": 0,
+    "either_k50": 1
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 1,
+    "fwd_top10": 0,
+    "fwd_k50": 1,
+    "either_top10": 0,
+    "either_k50": 1
+   },
+   "fwd_rank_changed": 1
+  },
+  "negative": {
+   "proof-s50000": {
+    "n": 13,
+    "fwd_top10": 2,
+    "fwd_k50": 3,
+    "either_top10": 2,
+    "either_k50": 3
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 13,
+    "fwd_top10": 2,
+    "fwd_k50": 3,
+    "either_top10": 2,
+    "either_k50": 3
+   },
+   "fwd_rank_changed": 6
+  },
+  "remake": {
+   "proof-s50000": {
+    "n": 27,
+    "fwd_top10": 18,
+    "fwd_k50": 20,
+    "either_top10": 18,
+    "either_k50": 20
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 27,
+    "fwd_top10": 18,
+    "fwd_k50": 20,
+    "either_top10": 18,
+    "either_k50": 20
+   },
+   "fwd_rank_changed": 7
+  },
+  "remake_candidate": {
+   "proof-s50000": {
+    "n": 59,
+    "fwd_top10": 29,
+    "fwd_k50": 41,
+    "either_top10": 32,
+    "either_k50": 42
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 59,
+    "fwd_top10": 29,
+    "fwd_k50": 41,
+    "either_top10": 32,
+    "either_k50": 42
+   },
+   "fwd_rank_changed": 16
+  },
+  "same_source": {
+   "proof-s50000": {
+    "n": 38,
+    "fwd_top10": 23,
+    "fwd_k50": 29,
+    "either_top10": 23,
+    "either_k50": 30
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 38,
+    "fwd_top10": 23,
+    "fwd_k50": 29,
+    "either_top10": 23,
+    "either_k50": 30
+   },
+   "fwd_rank_changed": 4
+  }
+ },
+ "negatives": [
+  {
+   "a_title": "Gladiator",
+   "b_title": "Braveheart",
+   "fwd_proof-s50000": 302.0,
+   "rev_proof-s50000": 349.0,
+   "fwd_proof-s50000-2026-12-22": 299.0,
+   "rev_proof-s50000-2026-12-22": 347.0
+  },
+  {
+   "a_title": "The Shawshank Redemption",
+   "b_title": "Escape from Alcatraz",
+   "fwd_proof-s50000": 30.0,
+   "rev_proof-s50000": 25.0,
+   "fwd_proof-s50000-2026-12-22": 29.0,
+   "rev_proof-s50000-2026-12-22": 26.0
+  },
+  {
+   "a_title": "Die Hard",
+   "b_title": "Air Force One",
+   "fwd_proof-s50000": 1649.0,
+   "rev_proof-s50000": 1160.0,
+   "fwd_proof-s50000-2026-12-22": 1652.0,
+   "rev_proof-s50000-2026-12-22": 1164.0
+  },
+  {
+   "a_title": "Jaws",
+   "b_title": "Anaconda",
+   "fwd_proof-s50000": 3.0,
+   "rev_proof-s50000": 2.0,
+   "fwd_proof-s50000-2026-12-22": 3.0,
+   "rev_proof-s50000-2026-12-22": 2.0
+  },
+  {
+   "a_title": "Dirty Harry",
+   "b_title": "Singham",
+   "fwd_proof-s50000": 235.0,
+   "rev_proof-s50000": 324.0,
+   "fwd_proof-s50000-2026-12-22": 239.0,
+   "rev_proof-s50000-2026-12-22": 329.0
+  },
+  {
+   "a_title": "Rocky",
+   "b_title": "Chak De! India",
+   "fwd_proof-s50000": null,
+   "rev_proof-s50000": null,
+   "fwd_proof-s50000-2026-12-22": null,
+   "rev_proof-s50000-2026-12-22": null
+  },
+  {
+   "a_title": "The Bourne Identity",
+   "b_title": "Total Recall",
+   "fwd_proof-s50000": null,
+   "rev_proof-s50000": null,
+   "fwd_proof-s50000-2026-12-22": null,
+   "rev_proof-s50000-2026-12-22": null
+  },
+  {
+   "a_title": "Taken",
+   "b_title": "Commando",
+   "fwd_proof-s50000": 9.0,
+   "rev_proof-s50000": 9.0,
+   "fwd_proof-s50000-2026-12-22": 9.0,
+   "rev_proof-s50000-2026-12-22": 9.0
+  },
+  {
+   "a_title": "Air Force One",
+   "b_title": "Non-Stop",
+   "fwd_proof-s50000": 76.0,
+   "rev_proof-s50000": 81.0,
+   "fwd_proof-s50000-2026-12-22": 77.0,
+   "rev_proof-s50000-2026-12-22": 81.0
+  },
+  {
+   "a_title": "Freaky Friday",
+   "b_title": "Your Name.",
+   "fwd_proof-s50000": 68.0,
+   "rev_proof-s50000": 85.0,
+   "fwd_proof-s50000-2026-12-22": 68.0,
+   "rev_proof-s50000-2026-12-22": 86.0
+  },
+  {
+   "a_title": "The Notebook",
+   "b_title": "Titanic",
+   "fwd_proof-s50000": 101.0,
+   "rev_proof-s50000": 63.0,
+   "fwd_proof-s50000-2026-12-22": 102.0,
+   "rev_proof-s50000-2026-12-22": 64.0
+  },
+  {
+   "a_title": "Death Wish",
+   "b_title": "Gladiator",
+   "fwd_proof-s50000": null,
+   "rev_proof-s50000": null,
+   "fwd_proof-s50000-2026-12-22": null,
+   "rev_proof-s50000-2026-12-22": null
+  },
+  {
+   "a_title": "The Conjuring",
+   "b_title": "Bhoot",
+   "fwd_proof-s50000": null,
+   "rev_proof-s50000": null,
+   "fwd_proof-s50000-2026-12-22": null,
+   "rev_proof-s50000-2026-12-22": null
+  }
+ ],
+ "crosslang_pairs": {
+  "influence": {
+   "proof-s50000": {
+    "n": 2,
+    "either_top10": 1,
+    "either_k50": 1
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 2,
+    "either_top10": 1,
+    "either_k50": 1
+   },
+   "ranks_changed": 0
+  },
+  "influence_contested": {
+   "proof-s50000": {
+    "n": 1,
+    "either_top10": 0,
+    "either_k50": 1
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 1,
+    "either_top10": 0,
+    "either_k50": 1
+   },
+   "ranks_changed": 1
+  },
+  "negative": {
+   "proof-s50000": {
+    "n": 3,
+    "either_top10": 0,
+    "either_k50": 0
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 3,
+    "either_top10": 0,
+    "either_k50": 0
+   },
+   "ranks_changed": 1
+  },
+  "remake": {
+   "proof-s50000": {
+    "n": 15,
+    "either_top10": 9,
+    "either_k50": 9
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 15,
+    "either_top10": 9,
+    "either_k50": 9
+   },
+   "ranks_changed": 6
+  },
+  "remake_candidate": {
+   "proof-s50000": {
+    "n": 51,
+    "either_top10": 26,
+    "either_k50": 36
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 51,
+    "either_top10": 26,
+    "either_k50": 36
+   },
+   "ranks_changed": 19
+  },
+  "same_source": {
+   "proof-s50000": {
+    "n": 29,
+    "either_top10": 16,
+    "either_k50": 22
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 29,
+    "either_top10": 16,
+    "either_k50": 22
+   },
+   "ranks_changed": 8
+  }
+ },
+ "crosslang_queries": [
+  {
+   "side": "inst",
+   "lang": "en",
+   "kind": "paraphrase",
+   "proof-s50000": {
+    "n": 3,
+    "target_top1": 2,
+    "target_top10": 3,
+    "ranks": [
+     1,
+     4,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     1,
+     1
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 3,
+    "target_top1": 2,
+    "target_top10": 3,
+    "ranks": [
+     1,
+     4,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "side": "inst",
+   "lang": "hi",
+   "kind": "paraphrase",
+   "proof-s50000": {
+    "n": 3,
+    "target_top1": 1,
+    "target_top10": 2,
+    "ranks": [
+     1,
+     30,
+     5
+    ],
+    "fam_ranks": [
+     1,
+     22,
+     5
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 3,
+    "target_top1": 1,
+    "target_top10": 2,
+    "ranks": [
+     1,
+     30,
+     5
+    ],
+    "fam_ranks": [
+     1,
+     22,
+     5
+    ]
+   }
+  },
+  {
+   "side": "inst",
+   "lang": "hi",
+   "kind": "translation",
+   "proof-s50000": {
+    "n": 5,
+    "target_top1": 5,
+    "target_top10": 5,
+    "ranks": [
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 5,
+    "target_top1": 5,
+    "target_top10": 5,
+    "ranks": [
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "side": "inst",
+   "lang": "ta",
+   "kind": "paraphrase",
+   "proof-s50000": {
+    "n": 2,
+    "target_top1": 0,
+    "target_top10": 1,
+    "ranks": [
+     2,
+     30
+    ],
+    "fam_ranks": [
+     2,
+     30
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 2,
+    "target_top1": 0,
+    "target_top10": 1,
+    "ranks": [
+     2,
+     29
+    ],
+    "fam_ranks": [
+     2,
+     29
+    ]
+   }
+  },
+  {
+   "side": "inst",
+   "lang": "ta",
+   "kind": "translation",
+   "proof-s50000": {
+    "n": 4,
+    "target_top1": 2,
+    "target_top10": 3,
+    "ranks": [
+     1,
+     3,
+     23,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     3,
+     23,
+     1
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 4,
+    "target_top1": 2,
+    "target_top10": 3,
+    "ranks": [
+     1,
+     3,
+     23,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     3,
+     23,
+     1
+    ]
+   }
+  },
+  {
+   "side": "plain",
+   "lang": "en",
+   "kind": "paraphrase",
+   "proof-s50000": {
+    "n": 3,
+    "target_top1": 2,
+    "target_top10": 2,
+    "ranks": [
+     1,
+     11,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     6,
+     1
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 3,
+    "target_top1": 2,
+    "target_top10": 2,
+    "ranks": [
+     1,
+     11,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     6,
+     1
+    ]
+   }
+  },
+  {
+   "side": "plain",
+   "lang": "hi",
+   "kind": "paraphrase",
+   "proof-s50000": {
+    "n": 3,
+    "target_top1": 1,
+    "target_top10": 1,
+    "ranks": [
+     1,
+     19,
+     25
+    ],
+    "fam_ranks": [
+     1,
+     19,
+     10
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 3,
+    "target_top1": 1,
+    "target_top10": 1,
+    "ranks": [
+     1,
+     19,
+     26
+    ],
+    "fam_ranks": [
+     1,
+     19,
+     10
+    ]
+   }
+  },
+  {
+   "side": "plain",
+   "lang": "hi",
+   "kind": "translation",
+   "proof-s50000": {
+    "n": 5,
+    "target_top1": 4,
+    "target_top10": 5,
+    "ranks": [
+     1,
+     1,
+     2,
+     1,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     1,
+     2,
+     1,
+     1
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 5,
+    "target_top1": 4,
+    "target_top10": 5,
+    "ranks": [
+     1,
+     1,
+     2,
+     1,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     1,
+     2,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "side": "plain",
+   "lang": "ta",
+   "kind": "paraphrase",
+   "proof-s50000": {
+    "n": 2,
+    "target_top1": 1,
+    "target_top10": 2,
+    "ranks": [
+     1,
+     10
+    ],
+    "fam_ranks": [
+     1,
+     10
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 2,
+    "target_top1": 1,
+    "target_top10": 2,
+    "ranks": [
+     1,
+     10
+    ],
+    "fam_ranks": [
+     1,
+     10
+    ]
+   }
+  },
+  {
+   "side": "plain",
+   "lang": "ta",
+   "kind": "translation",
+   "proof-s50000": {
+    "n": 4,
+    "target_top1": 3,
+    "target_top10": 3,
+    "ranks": [
+     1,
+     1,
+     22,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     1,
+     22,
+     1
+    ]
+   },
+   "proof-s50000-2026-12-22": {
+    "n": 4,
+    "target_top1": 3,
+    "target_top10": 3,
+    "ranks": [
+     1,
+     1,
+     22,
+     1
+    ],
+    "fam_ranks": [
+     1,
+     1,
+     22,
+     1
+    ]
+   }
+  }
+ ],
+ "crosslang_queries_top10_identical": [
+  33,
+  34
+ ],
+ "bm25_load_s": {
+  "proof-s50000": 0.08,
+  "proof-s50000-2026-12-22": 0.07
+ },
+ "bm25_expected": [
+  {
+   "query": "a great white shark terrorises a small beach town",
+   "targets": [
+    578
+   ],
+   "proof-s50000": {
+    "578": 2
+   },
+   "proof-s50000-2026-12-22": {
+    "578": 2
+   }
+  },
+  {
+   "query": "a man with short-term memory loss hunts the killer of his wi",
+   "targets": [
+    77,
+    69636
+   ],
+   "proof-s50000": {
+    "77": 1,
+    "69636": null
+   },
+   "proof-s50000-2026-12-22": {
+    "77": 1,
+    "69636": null
+   }
+  },
+  {
+   "query": "Mafia don's son takes over the family crime business",
+   "targets": [
+    238
+   ],
+   "proof-s50000": {
+    "238": 12
+   },
+   "proof-s50000-2026-12-22": {
+    "238": 11
+   }
+  },
+  {
+   "query": "Poor farmers hire seven warriors, paying them only with food",
+   "targets": [
+    346
+   ],
+   "proof-s50000": {
+    "346": 1
+   },
+   "proof-s50000-2026-12-22": {
+    "346": 1
+   }
+  },
+  {
+   "query": "A newly married couple moves into an old family mansion beli",
+   "targets": [
+    84368
+   ],
+   "proof-s50000": {
+    "84368": 1
+   },
+   "proof-s50000-2026-12-22": {
+    "84368": 1
+   }
+  },
+  {
+   "query": "A gifted but short-tempered surgeon destroys himself with al",
+   "targets": [
+    473234
+   ],
+   "proof-s50000": {
+    "473234": 98
+   },
+   "proof-s50000-2026-12-22": {
+    "473234": 95
+   }
+  }
+ ],
+ "bm25_golden_top5": [
+  {
+   "query": "a great white shark terrorises a small beach town",
+   "same_order": true,
+   "overlap": 5,
+   "n_scored_old": 3023,
+   "n_scored_new": 3004
+  },
+  {
+   "query": "a man with short-term memory loss hunts the killer",
+   "same_order": true,
+   "overlap": 5,
+   "n_scored_old": 7194,
+   "n_scored_new": 7191
+  },
+  {
+   "query": "a hitman protects a young girl",
+   "same_order": true,
+   "overlap": 5,
+   "n_scored_old": 5587,
+   "n_scored_new": 5580
+  },
+  {
+   "query": "time loop: he wakes up on the same day again and a",
+   "same_order": true,
+   "overlap": 5,
+   "n_scored_old": 5956,
+   "n_scored_new": 5936
+  },
+  {
+   "query": "zombies overrun the city after a virus outbreak",
+   "same_order": true,
+   "overlap": 5,
+   "n_scored_old": 1694,
+   "n_scored_new": 1685
+  },
+  {
+   "query": "two brothers separated at birth",
+   "same_order": true,
+   "overlap": 5,
+   "n_scored_old": 704,
+   "n_scored_new": 701
+  },
+  {
+   "query": "a ghost haunts the family in their new house",
+   "same_order": true,
+   "overlap": 5,
+   "n_scored_old": 6796,
+   "n_scored_new": 6798
+  },
+  {
+   "query": "Mafia don's son takes over the family crime busine",
+   "same_order": true,
+   "overlap": 5,
+   "n_scored_old": 5958,
+   "n_scored_new": 5963
+  },
+  {
+   "query": "\u090f\u0915 \u0906\u0926\u092e\u0940 \u0905\u092a\u0928\u0940 \u092f\u093e\u0926\u0926\u093e\u0936\u094d\u0924 \u0916\u094b \u0926\u0947\u0924\u093e \u0939\u0948",
+   "same_order": true,
+   "overlap": 0,
+   "n_scored_old": 0,
+   "n_scored_new": 0
+  },
+  {
+   "query": "the and of a",
+   "same_order": true,
+   "overlap": 0,
+   "n_scored_old": 0,
+   "n_scored_new": 0
+  }
+ ],
+ "latency": {
+  "proof-s50000": {
+   "bm25_queries": 500,
+   "bm25_runs": 2500,
+   "bm25_median_ms": 0.256,
+   "bm25_p95_ms": 0.566,
+   "nb_parquet_load_median_ms": 3.3,
+   "nb_lookup_median_us": 1.46,
+   "nb_lookup_p95_us": 1.92
+  },
+  "proof-s50000-2026-12-22": {
+   "bm25_queries": 500,
+   "bm25_runs": 2500,
+   "bm25_median_ms": 0.254,
+   "bm25_p95_ms": 0.573,
+   "nb_parquet_load_median_ms": 3.3,
+   "nb_lookup_median_us": 1.46,
+   "nb_lookup_p95_us": 1.87
+  }
+ },
+ "overlap": {
+  "films_both": 11423,
+  "only_old": 62,
+  "only_new": 49,
+  "identical_lists": 18,
+  "top1_same": 11191,
+  "own_text_changed": 10,
+  "lists_with_new_candidate": 2206,
+  "set50_identical": 5043,
+  "set10_identical": 9652,
+  "jacc50": {
+   "mean": 0.9735,
+   "q01": 0.8868,
+   "q05": 0.9231,
+   "q10": 0.9608,
+   "q25": 0.9608,
+   "q50": 0.9608,
+   "q75": 1.0,
+   "min": 0.1364
+  },
+  "jacc10": {
+   "mean": 0.9708,
+   "q01": 0.8182,
+   "q05": 0.8182,
+   "q10": 0.8182,
+   "q25": 1.0,
+   "q50": 1.0,
+   "q75": 1.0,
+   "min": 0.1111
+  },
+  "rbo09": {
+   "mean": 0.9829,
+   "q01": 0.7441,
+   "q05": 0.9161,
+   "q10": 0.9606,
+   "q25": 0.986,
+   "q50": 0.9952,
+   "q75": 0.9983,
+   "min": 0.1611
+  },
+  "rbo09_own_text_changed": {
+   "mean": 0.544,
+   "q01": 0.1633,
+   "q05": 0.1719,
+   "q10": 0.1827,
+   "q25": 0.272,
+   "q50": 0.5418,
+   "q75": 0.7814,
+   "min": 0.1611
+  }
+ },
+ "total_s": 1.9
+}

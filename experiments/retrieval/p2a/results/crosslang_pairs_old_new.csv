@@ -1,0 +1,102 @@
+a,a_title,b,b_title,relation,fwd_proof-s50000,rev_proof-s50000,fwd_proof-s50000-2026-12-22,rev_proof-s50000-2026-12-22,a_lang,b_lang
+77,Memento,69636,Ghajini,influence,2.0,3.0,2.0,3.0,en,ta
+238,The Godfather,20968,Sarkar,influence,inf,inf,inf,inf,en,hi
+77,Memento,14070,Ghajini,influence_contested,46.0,52.0,47.0,52.0,en,hi
+984,Dirty Harry,70590,Singham,negative,235.0,324.0,239.0,329.0,en,hi
+1366,Rocky,14163,Chak De! India,negative,inf,inf,inf,inf,en,hi
+138843,The Conjuring,107937,Bhoot,negative,inf,inf,inf,inf,en,hi
+23381,Pokiri,22717,Wanted,remake,189.0,139.0,189.0,136.0,te,hi
+40909,Vikramarkudu,102632,Rowdy Rathore,remake,1.0,1.0,1.0,1.0,te,hi
+62756,Singam,70590,Singham,remake,85.0,120.0,87.0,121.0,ta,hi
+69636,Ghajini,14070,Ghajini,remake,1.0,1.0,1.0,1.0,ta,hi
+84368,Manichitrathazhu,19025,Bhool Bhulaiyaa,remake,4.0,3.0,4.0,3.0,ml,hi
+94965,Okkadu,63647,Ghilli,remake,1.0,4.0,1.0,4.0,te,ta
+158773,Bodyguard,73582,Bodyguard,remake,1.0,2.0,1.0,2.0,ml,hi
+244049,Drishyam,279450,Drushyam,remake,3.0,6.0,3.0,6.0,ml,te
+244049,Drishyam,328370,Drishya,remake,1646.0,2344.0,1643.0,2336.0,ml,kn
+244049,Drishyam,330421,Papanasam,remake,93.0,99.0,91.0,101.0,ml,ta
+244049,Drishyam,352173,Drishyam,remake,821.0,698.0,826.0,701.0,ml,hi
+244049,Drishyam,506576,Dharmayuddhaya,remake,154.0,141.0,152.0,138.0,ml,si
+244049,Drishyam,652783,Sheep Without a Shepherd,remake,5.0,10.0,5.0,10.0,ml,zh
+432139,Vikram Vedha,851783,Vikram Vedha,remake,1.0,1.0,1.0,1.0,ta,hi
+473234,Arjun Reddy,577328,Kabir Singh,remake,1.0,1.0,1.0,1.0,te,hi
+13,Forrest Gump,601635,Laal Singh Chaddha,remake_candidate,1.0,4.0,1.0,5.0,en,hi
+1824,50 First Dates,308279,Ormayundo Ee Mukham,remake_candidate,7.0,4.0,7.0,4.0,en,ml
+12102,Kramer vs. Kramer,16894,Akele Hum Akele Tum,remake_candidate,inf,inf,inf,inf,en,hi
+20453,3 Idiots,69537,Nanban,remake_candidate,343.0,611.0,342.0,612.0,hi,ta
+31626,Bommarillu,63813,Santosh Subramaniam,remake_candidate,11.0,11.0,11.0,11.0,te,ta
+31626,Bommarillu,787261,Bhalobasa Bhalobasa,remake_candidate,27.0,20.0,26.0,20.0,te,bn
+31629,Arundhati,407675,Arundhati,remake_candidate,4.0,24.0,4.0,23.0,te,bn
+37941,Vinnaithaandi Varuvaayaa,91310,Ekk Deewana Tha,remake_candidate,143.0,92.0,143.0,93.0,ta,hi
+38022,Amar Akbar Anthony,66325,Shankar Salim Simon,remake_candidate,1277.0,1269.0,1277.0,1268.0,hi,ta
+38022,Amar Akbar Anthony,331543,Ram Robert Rahim,remake_candidate,1.0,1.0,1.0,1.0,hi,te
+40909,Vikramarkudu,961133,Bikram Singha: The Lion Is Back,remake_candidate,709.0,458.0,706.0,462.0,te,bn
+44425,Dabangg,78847,Osthe,remake_candidate,1.0,2.0,1.0,2.0,hi,ta
+49029,Saamy,1499044,Ayya,remake_candidate,30.0,45.0,31.0,45.0,ta,kn
+69504,Vettai,204395,Tadakha,remake_candidate,24.0,61.0,23.0,62.0,ta,te
+73583,Ready,65946,Ready,remake_candidate,32.0,14.0,32.0,14.0,te,hi
+73583,Ready,69511,Uthama Puthiran,remake_candidate,2.0,3.0,2.0,3.0,te,ta
+73583,Ready,423343,Raam,remake_candidate,725.0,393.0,725.0,392.0,te,kn
+77338,The Intouchables,369925,Oopiri,remake_candidate,3.0,2.0,3.0,2.0,fr,te
+79070,Sleepless Night,363178,Thoongaavanam,remake_candidate,1.0,2.0,1.0,2.0,fr,ta
+79070,Sleepless Night,1014390,Bloody Daddy,remake_candidate,7.0,2.0,7.0,2.0,fr,hi
+79660,3,375784,Delibal,remake_candidate,inf,inf,inf,inf,ta,tr
+80880,Aarya,69512,Kutty,remake_candidate,1.0,1.0,1.0,1.0,te,ta
+80880,Aarya,912021,Badha,remake_candidate,3.0,1.0,3.0,1.0,te,bn
+80880,Aarya,1095950,Pagala Premi,remake_candidate,2.0,1.0,2.0,1.0,te,or
+82322,Varsham,63822,Mazhai,remake_candidate,1.0,1.0,1.0,1.0,te,ta
+84368,Manichitrathazhu,282554,Apthamitra,remake_candidate,29.0,12.0,29.0,12.0,ml,kn
+84368,Manichitrathazhu,609956,Rajmohol,remake_candidate,2.0,2.0,2.0,2.0,ml,bn
+135212,Salt N' Pepper,270781,Un Samayal Arayil,remake_candidate,1.0,3.0,1.0,3.0,ml,ta
+146671,Mouna Guru,404579,Akira,remake_candidate,inf,inf,inf,inf,ta,hi
+158773,Bodyguard,58723,Kaavalan,remake_candidate,7.0,5.0,7.0,5.0,ml,ta
+158773,Bodyguard,86719,Bodyguard,remake_candidate,12.0,4.0,12.0,4.0,ml,te
+158773,Bodyguard,1512165,Bodyguard,remake_candidate,17.0,6.0,17.0,6.0,ml,kn
+240214,Thenkasipattanam,66520,Hanuman Junction,remake_candidate,2.0,4.0,2.0,4.0,ml,te
+242911,Stalin,244237,Jai Ho,remake_candidate,inf,inf,inf,inf,te,hi
+244049,Drishyam,1699756,"Dad, I Want to Talk...",remake_candidate,823.0,699.0,829.0,704.0,ml,id
+262331,Kalyana Parisu,308230,Nazrana,remake_candidate,1.0,2.0,1.0,2.0,ta,hi
+262331,Kalyana Parisu,319782,Pelli Kanuka,remake_candidate,2.0,2.0,2.0,2.0,ta,te
+277953,Postmortem,537571,Tahqiqaat,remake_candidate,48.0,33.0,45.0,29.0,ml,hi
+297125,Poojai,512866,Anjaniputra,remake_candidate,372.0,953.0,368.0,954.0,ta,kn
+304281,Munthanai Mudichu,463321,Masterji,remake_candidate,4.0,7.0,4.0,7.0,ta,hi
+304281,Munthanai Mudichu,891095,Halli Meshtru,remake_candidate,1.0,1.0,1.0,1.0,ta,kn
+313108,Ode to My Father,569594,Bharat,remake_candidate,938.0,1038.0,941.0,1045.0,ko,hi
+372297,Charlie,751858,Maara,remake_candidate,754.0,490.0,750.0,486.0,ml,ta
+378227,Natsamrat,699966,Natsamrat,remake_candidate,1.0,1.0,1.0,1.0,mr,gu
+407984,Ramudu Bheemudu,306370,Ram Aur Shyam,remake_candidate,350.0,213.0,351.0,214.0,te,hi
+411088,The Invisible Guest,581361,Badla,remake_candidate,40.0,72.0,39.0,71.0,es,hi
+411088,The Invisible Guest,607310,Evaru,remake_candidate,inf,inf,inf,inf,es,te
+485789,Bhaagamathie,702550,Durgamati: The Myth,remake_candidate,17.0,15.0,17.0,15.0,te,hi
+595165,Chhadmabeshi,21459,Chupke Chupke,remake_candidate,68.0,14.0,67.0,13.0,bn,hi
+676792,Forensic,915867,Forensic,remake_candidate,9.0,4.0,8.0,4.0,ml,hi
+706872,Drishyam 2,1029827,Drishyam 2,remake_candidate,1.0,2.0,1.0,2.0,ml,hi
+14705,Omkara,11065,O,same_source,inf,inf,inf,inf,hi,en
+14705,Omkara,285259,Kaliyattam,same_source,1227.0,827.0,1229.0,824.0,hi,ml
+21265,Maqbool,3777,Throne of Blood,same_source,11.0,29.0,11.0,30.0,hi,ja
+21265,Maqbool,96171,Men Of Respect,same_source,2.0,2.0,2.0,2.0,hi,en
+21265,Maqbool,413637,Veeram,same_source,3.0,4.0,3.0,3.0,hi,ml
+55658,Ek Ruka Hua Faisla,389,12 Angry Men,same_source,2.0,2.0,2.0,2.0,hi,en
+55658,Ek Ruka Hua Faisla,20714,12,same_source,1.0,1.0,1.0,1.0,hi,ru
+55658,Ek Ruka Hua Faisla,272676,Vaaimai,same_source,21.0,14.0,21.0,14.0,hi,ta
+272676,Vaaimai,389,12 Angry Men,same_source,2.0,5.0,2.0,5.0,ta,en
+272676,Vaaimai,20714,12,same_source,7.0,10.0,7.0,10.0,ta,ru
+277952,Padayottam,262408,Vanjikottai Valiban,same_source,107.0,89.0,107.0,89.0,ml,ta
+285259,Kaliyattam,11065,O,same_source,inf,inf,inf,inf,ml,en
+306373,Devadasu,15917,Devdas,same_source,41.0,18.0,41.0,18.0,te,hi
+306373,Devadasu,15977,Dev.D,same_source,23.0,14.0,23.0,14.0,te,hi
+306373,Devadasu,685057,Devdas,same_source,62.0,65.0,62.0,66.0,te,bn
+306373,Devadasu,1230713,Debdas,same_source,183.0,402.0,183.0,402.0,te,bn
+320262,Devdas,306373,Devadasu,same_source,4.0,1.0,4.0,1.0,hi,te
+320262,Devdas,685057,Devdas,same_source,7.0,5.0,7.0,5.0,hi,bn
+320262,Devdas,1230713,Debdas,same_source,16.0,15.0,16.0,13.0,hi,bn
+413637,Veeram,3777,Throne of Blood,same_source,3.0,6.0,4.0,6.0,ml,ja
+413637,Veeram,96171,Men Of Respect,same_source,1.0,4.0,1.0,4.0,ml,en
+685057,Devdas,15917,Devdas,same_source,8.0,3.0,8.0,3.0,bn,hi
+685057,Devdas,15977,Dev.D,same_source,134.0,95.0,132.0,95.0,bn,hi
+848451,Devdas,15917,Devdas,same_source,3.0,1.0,3.0,1.0,bn,hi
+848451,Devdas,15977,Dev.D,same_source,4.0,2.0,4.0,2.0,bn,hi
+848451,Devdas,306373,Devadasu,same_source,5.0,4.0,5.0,4.0,bn,te
+848451,Devdas,320262,Devdas,same_source,1.0,1.0,1.0,1.0,bn,hi
+1230713,Debdas,15917,Devdas,same_source,94.0,32.0,91.0,31.0,bn,hi
+1230713,Debdas,15977,Dev.D,same_source,2.0,3.0,2.0,3.0,bn,hi
