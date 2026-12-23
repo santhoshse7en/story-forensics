@@ -1,0 +1,43 @@
+{
+ "n": 100000,
+ "snapshot": "2026-12-15",
+ "bm25": "real pool overviews",
+ "dense": "SYNTHETIC: real vectors + N(0,0.02) noise",
+ "depth": 1000,
+ "k": 50,
+ "blocks": {
+  "dense": 1024,
+  "bm25": 256,
+  "fuse": 1024
+ },
+ "workers": {
+  "bm25": 6,
+  "dense": 2
+ },
+ "threads": {
+  "torch": 10,
+  "cpus": 14
+ },
+ "loadavg_start": [
+  9.04,
+  12.87,
+  13.62
+ ],
+ "rss_after_load_gb": 2.45,
+ "phase": "all",
+ "bm25_lists_s": 17.1,
+ "rss_after_bm25_gb": 6.37,
+ "bm25_list_len_mean": 999.7,
+ "dense_lists_s": 9.6,
+ "rss_after_dense_gb": 6.37,
+ "fuse_s": 25.7,
+ "rows": 5000000,
+ "min_list_len": 50,
+ "total_s": 52.5,
+ "peak_rss_gb": 6.37,
+ "loadavg_end": [
+  9.11,
+  12.49,
+  13.45
+ ]
+}

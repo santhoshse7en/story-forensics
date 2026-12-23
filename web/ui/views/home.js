@@ -2,7 +2,7 @@
 
 import { h, icon } from "../dom.js";
 import { C, LABELS, HEADLINE } from "../copy.js";
-import { filmRecord, manifest } from "../data.js";
+import { filmRecord, manifest, warmWorker } from "../data.js";
 import { poster, sheet, evKeys } from "../components.js";
 import { sharedTerms, linedText, linkEvidence, drawMarginRules } from "../lining.js";
 import { CASEBOOK } from "../casebook.js";
@@ -47,6 +47,8 @@ export function modeConsole({ mode = "synopsis", q = "", onSubmit, compact = fal
     tabs.append(b);
   });
   ta.addEventListener("input", updateCount);
+  // The search worker starts when someone begins to type, not on page load (data.js workerReady).
+  ta.addEventListener("focus", warmWorker, { once: true });
   ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) form.requestSubmit(); });
   const form = h("form", { class: `console${compact ? " console-compact" : ""}`, role: "search", "aria-label": "Investigate a story" },
     tabs,
@@ -136,7 +138,7 @@ function casebook() {
 
 function engineSteps() {
   const steps = [
-    ["Find", "Live", "Candidates come from two searches run offline over every synopsis: shared words (BM25) and similar meaning (a local embedding model). In your browser, keyword search runs live on your own text."],
+    ["Find", "Live", "Candidates come from two searches run offline over the synopses of the analysed pool: shared words (BM25) and similar meaning (a local embedding model). In your browser, keyword search runs live on your own text."],
     ["Extract", "Planned", "A local language model reads each synopsis and writes its Story DNA: premise, characters, relationships, motivations, events, turns, ending. Every element must quote the synopsis. A first pilot did not pass its quality check; a revised version is being tested."],
     ["Line", "Live for words", "Evidence is drawn like a lined script: a numbered rule beside the exact words both texts use. Lining by story element follows the Story DNA rollout."],
     ["Judge", "Planned", "A classification from seven labels, checked against tropes and by an independent reviewer. Never a percentage, and never a claim of copying."],
@@ -173,12 +175,16 @@ function principles() {
 
 function limits() {
   const count = h("span", { class: "num" }, "a sample of");
-  manifest().then((m) => { count.textContent = `a sample of ${(m.counts.published_films || 0).toLocaleString("en")}`; }).catch(() => {});
+  const poolScope = h("span", {}, "");
+  manifest().then((m) => {
+    count.textContent = `a sample of ${(m.counts.published_films || 0).toLocaleString("en")}`;
+    if (m.schema_version >= 2 && m.counts.pool_films) poolScope.textContent = ` Similar-films lists cover the ${m.counts.pool_films.toLocaleString("en")} films of the analysed pool.`;
+  }).catch(() => {});
   return h("section", { class: "sec wrap", "aria-labelledby": "limits" },
     h("div", { class: "limits" },
       h("h2", { class: "h3", id: "limits" }, "What this build cannot do yet"),
       h("ul", { class: "limits-list small muted" },
-        h("li", {}, "It holds ", count, " films, not the full catalogue of 1.29 million."),
+        h("li", {}, "It holds ", count, " films, not the full catalogue of 1.29 million.", poolScope),
         h("li", {}, "Keyword search reads English only. Search by meaning in other languages needs an optional large download, not yet offered."),
         h("li", {}, "Synopses are short (published up to 600 characters) and rarely describe the ending."),
         h("li", {}, "There is no scene text in the data, so scenes cannot be verified."),

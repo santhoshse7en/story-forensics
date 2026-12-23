@@ -11,6 +11,12 @@ kind 2 bm25 term shard: header (count = terms in shard), then per term, sorted b
     term UTF-8, 0x00, varint df, then df x (varint doc_gap, u8 tf). The first gap is the doc id itself; each next
     gap is doc - previous doc. Doc ids ascend. tf capped at 255.
 kind 3 bm25 docs: header (count = N, shard 0), then N x (u32 tmdb_id, u16 doc_length) in doc order.
+    (bm25 format 1 only; schema 1 builds.)
+kind 2 bm25 term shard, format_version 2 (schema 2 from P2B; no docs file): header (count = terms in shard), then per
+    term, sorted by UTF-8 bytes: term UTF-8, 0x00, varint df, then three columns of df values each:
+    df x varint tmdb_id gap (first = the tmdb_id itself, then id - previous id; ids ascend),
+    df x u8 tf (capped at 255), df x varint doc_length (the document's length in tokens, exact).
+    A posting is (tmdb_id, tf, dl); BM25 needs nothing else but N and avgdl from the kind index.
 """
 from __future__ import annotations
 
@@ -93,6 +99,28 @@ def write_bm25_shard(shard: int, terms: list[tuple[str, list[int], list[int]]]) 
     return bytes(out)
 
 
+def write_bm25_shard_v2(shard: int, terms: list[tuple[str, list[int], list[int], list[int]]]) -> bytes:
+    """terms: [(term, tmdb_ids ascending, tfs, doc_lengths), ...] sorted by UTF-8 bytes. Format 2 (P2B)."""
+    out = bytearray(header(KIND_BM25_SHARD, 2, 0, len(terms), shard))
+    for term, ids, tfs, dls in terms:
+        tb = term.encode("utf-8")
+        if b"\x00" in tb:
+            raise ValueError("NUL in term")
+        if not (len(ids) == len(tfs) == len(dls)) or not ids:
+            raise ValueError(f"bad postings for {term!r}")
+        out += tb + b"\x00" + varint(len(ids))
+        prev = None
+        for i in ids:
+            if prev is not None and i <= prev:
+                raise ValueError(f"tmdb ids of {term!r} not strictly ascending")
+            out += varint(i if prev is None else i - prev)
+            prev = i
+        out += bytes(min(int(tf), 255) for tf in tfs)
+        for dl in dls:
+            out += varint(int(dl))
+    return bytes(out)
+
+
 def write_bm25_docs(docs: list[tuple[int, int]]) -> bytes:
     out = bytearray(header(KIND_BM25_DOCS, 1, 0, len(docs), 0))
     for tid, dl in docs:
@@ -140,9 +168,14 @@ def _read_list(buf: bytes, off: int, with_src: bool):
     return res
 
 
-def read_bm25_shard(buf: bytes) -> dict[str, tuple[int, list[int], list[int]]]:
+def read_bm25_shard(buf: bytes) -> dict[str, tuple]:
+    """Format 1: {term: (df, doc ids, tfs)}. Format 2: {term: (df, tmdb ids, tfs, doc lengths)}."""
     h = read_header(buf)
     assert h["kind"] == KIND_BM25_SHARD
+    if h["format_version"] == 2:
+        return _read_bm25_shard_v2(buf, h)
+    if h["format_version"] != 1:
+        raise ValueError(f"unknown bm25 shard format {h['format_version']}")
     pos, out = HEADER.size, {}
     for _ in range(h["count"]):
         end = buf.index(b"\x00", pos)
@@ -156,6 +189,29 @@ def read_bm25_shard(buf: bytes) -> dict[str, tuple[int, list[int], list[int]]]:
             tfs.append(buf[pos])
             pos += 1
         out[term] = (df, docs, tfs)
+    if pos != len(buf):
+        raise ValueError("trailing bytes in bm25 shard")
+    return out
+
+
+def _read_bm25_shard_v2(buf: bytes, h: dict) -> dict[str, tuple[int, list[int], list[int], list[int]]]:
+    pos, out = HEADER.size, {}
+    for _ in range(h["count"]):
+        end = buf.index(b"\x00", pos)
+        term = buf[pos:end].decode("utf-8")
+        df, pos = read_varint(buf, end + 1)
+        ids, prev = [], 0
+        for i in range(df):
+            gap, pos = read_varint(buf, pos)
+            prev = gap if i == 0 else prev + gap
+            ids.append(prev)
+        tfs = list(buf[pos:pos + df])
+        pos += df
+        dls = []
+        for _ in range(df):
+            dl, pos = read_varint(buf, pos)
+            dls.append(dl)
+        out[term] = (df, ids, tfs, dls)
     if pos != len(buf):
         raise ValueError("trailing bytes in bm25 shard")
     return out

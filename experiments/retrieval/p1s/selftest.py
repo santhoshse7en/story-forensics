@@ -1,6 +1,8 @@
-"""Self-test for the S3-S5 code and outputs. Run after s3/s4/s5: [SF_SLICE=proof-s50000] python selftest.py"""
+"""Self-test for the S3-S5 code and outputs. Run after s3/s4/s5: [SF_SLICE=proof-s50000] python selftest.py
+SF_NB_FILE=neighbours_blocked.parquet checks the s5_blocked.py output instead of neighbours.parquet."""
 import json
 import math
+import os
 
 import numpy as np
 import pandas as pd
@@ -70,7 +72,7 @@ for q in gold["queries"]:
     assert not q["tie_at_5"]
 
 # ---- S5 neighbours ----
-nb = pd.read_parquet(INDEX / "neighbours.parquet")
+nb = pd.read_parquet(INDEX / os.environ.get("SF_NB_FILE", "neighbours.parquet"))
 assert len(nb) == len(corp) * NB_K and (nb.tmdb_id != nb.neighbour_id).all()
 assert set(nb.tmdb_id) == set(corp.id) and set(nb.neighbour_id) <= set(corp.id)
 g = nb.groupby("tmdb_id")

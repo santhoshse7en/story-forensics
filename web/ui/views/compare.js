@@ -2,7 +2,7 @@
 
 import { h, icon, clear } from "../dom.js";
 import { C } from "../copy.js";
-import { film, storyDna, manifest, titleSearch, langName, yearText, runtimeText, tmdbUrl } from "../data.js";
+import { film, storyDna, manifest, titleSearch, titleNeighbours, warmWorker, langName, yearText, runtimeText, tmdbUrl } from "../data.js";
 import { poster, howChips, note, stateBlock, errorState, sheet, evKeys, disclose, filmMeta } from "../components.js";
 import { sharedTerms, linedText, linkEvidence, drawMarginRules, drawGutterLinks } from "../lining.js";
 import { flattenDna, SLOTS, verdictChip } from "../dna.js";
@@ -24,7 +24,12 @@ export default function compare({ match, path, params }) {
   const a = Number(match[1]);
   const b = match[2] ? Number(match[2]) : null;
   if (!b) {
-    const load = () => film(a).then((r) => el.replaceChildren(pickSecond(r))).catch((e) => fail(e, load));
+    warmWorker(); // the title box searches through the worker
+    // The pick list shows up to 24 neighbours; film() titles the first 10, so title the rest of those 24 first.
+    const load = () => film(a).then(async (r) => {
+      const nb = r.neighbours ? await titleNeighbours(r.neighbours.slice(0, 24)) : r.neighbours;
+      el.replaceChildren(pickSecond({ ...r, neighbours: nb }));
+    }).catch((e) => fail(e, load));
     load();
     view.title = C.pickSecond;
     return view;
@@ -210,8 +215,8 @@ function pickSecond(r) {
     if (partial) out.append(h("li", { class: "small muted" }, C.titlePartial));
     for (const n of rows.slice(0, 24)) {
       out.append(h("li", {}, h("a", { class: "pick", href: `#/compare/${fa.id}/${n.id}` },
-        poster(n, "xs"),
-        h("span", { class: "pick-id" }, h("span", { class: "pick-t" }, n.t), h("span", { class: "small faint num" }, n.l === undefined ? yearText(n.y) : `${yearText(n.y)} · ${langName(n.l)}`)),
+        poster(n.labelFailed ? { ...n, t: `Film ${n.id}` } : n, "xs"),
+        h("span", { class: "pick-id" }, h("span", { class: "pick-t" }, n.t || `Film ${n.id}`), h("span", { class: "small faint num" }, n.labelFailed ? C.detailsFailed : n.l === undefined ? yearText(n.y) : `${yearText(n.y)} · ${langName(n.l)}`)),
         isNeighbours ? h("span", { class: "small faint num" }, `#${n.rank}`) : null)));
     }
   }

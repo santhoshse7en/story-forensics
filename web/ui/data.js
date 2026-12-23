@@ -1,14 +1,15 @@
-// Data layer for the views: worker RPC to the proof-slice engine (unchanged), plus two read-only extras the
-// engine does not expose: the title cards list (for Explore) and the UI preview sidecar (posters, pilot Story DNA).
+// Data layer for the views: worker RPC to the engine, plus main-thread reads with the engine's Store for light
+// lookups the views make on their own (film records, labels rows for posters, Explore wall pages), and the dev-only
+// UI preview sidecar (pilot Story DNA).
 
-import { Store } from "../js/engine/store.js";
+import { Store, SUPPORTED_SCHEMA } from "../js/engine/store.js";
+import { filmPage, titleNeighbourRows } from "../js/engine/pages.js";
 import { posterPath } from "../js/util.js";
 
 let worker = null;
 let seq = 0;
 const pending = new Map();
 let manifestP = null;
-let cardsP = null;
 let sidecarP = null;
 const filmCache = new Map();
 
@@ -44,40 +45,89 @@ function call(type, payload = {}, onProgress) {
   });
 }
 
+// The search worker (BM25 scoring, title lookups) starts on the first search, or when a search view warms it. Pages
+// that only read records (home, film, compare, about) never start it: on a slow phone its module graph and its own
+// manifest read cost several round trips (P2B-08 phone measurements).
+let workerInitP = null;
+function workerReady() {
+  if (!workerInitP) {
+    workerInitP = call("init", { base: dataBase() });
+    workerInitP.catch(() => { workerInitP = null; });
+  }
+  return workerInitP;
+}
+// kinds: kind indexes the worker should read now (e.g. ["bm25", "labels"] on the search page), so the first query
+// does not wait a round trip for them.
+export function warmWorker(kinds) {
+  const p = workerReady();
+  if (kinds && kinds.length) p.then(() => call("warm", { kinds })).catch(() => {});
+  else p.catch(() => {});
+}
+
+// Start a route's data reads before its view module has loaded (app.js render). Same cache as the views' calls.
+export function prefetchRoute(path) {
+  const m = path.match(/^\/film\/(\d+)$/) || path.match(/^\/compare\/(\d+)(?:\/(\d+))?$/);
+  if (!m) return;
+  for (const id of m.slice(1)) if (id) film(Number(id)).catch(() => {});
+}
+
+// Manifest summary (same fields as the worker's init answer), read by the main-thread Store.
 export function manifest() {
   if (!manifestP) {
-    manifestP = call("init", { base: dataBase() });
+    manifestP = mainStore().then((s) => manifestSummary(s.manifest));
     manifestP.catch(() => { manifestP = null; });
   }
   return manifestP;
 }
 
-export async function film(id) {
-  if (filmCache.has(id)) return filmCache.get(id);
-  await manifest();
-  const p = call("film", { id });
-  filmCache.set(id, p);
-  p.catch(() => filmCache.delete(id));
-  return p;
+function manifestSummary(m) {
+  return {
+    build_id: m.build_id, schema_version: m.schema_version, snapshot_date: m.snapshot_date, attribution: m.attribution,
+    counts: m.counts || {}, public: m.public, fusion: m.pipelines && m.pipelines.fusion, scope: m.scope || null,
+    supported_schema: SUPPORTED_SCHEMA,
+  };
 }
 
-// Film record only (identity, excerpt, poster path), read with the engine's Store on the main thread. Unlike the
-// worker's "film" message it does not load neighbour lists or the title cards, so lists and the home page stay light.
-let recordStore = null;
+// Film page data (engine/pages.js filmPage) on the main thread: record, genres, pool flag, neighbour list. Only the
+// first NB_TITLED neighbour rows are titled (the rows the page shows first); titleNeighbours titles more on request.
+export const NB_TITLED = 10;
+export function film(id) {
+  if (!filmCache.has(id)) {
+    const p = mainStore().then((s) => filmPage(s, id, { titleLimit: NB_TITLED }));
+    filmCache.set(id, p);
+    p.catch(() => filmCache.delete(id));
+  }
+  return filmCache.get(id);
+}
+
+// Titles for neighbour rows without one (rows after NB_TITLED). Returns new rows in the same order.
+export async function titleNeighbours(rows) {
+  return titleNeighbourRows(await mainStore(), rows);
+}
+
+// Main-thread Store (the engine's reader, same retry rules as the worker). Unlike the worker's "film" message its
+// reads load no neighbour lists, so lists and the home page stay light. One manifest load, shared.
+let mainStoreP = null;
+function mainStore() {
+  if (!mainStoreP) {
+    const base = dataBase();
+    const s = new Store(async (rel, { noCache } = {}) => {
+      const res = await fetch(new URL(rel, base), { cache: noCache ? "no-cache" : "default", credentials: "same-origin" });
+      return { status: res.status, bytes: res.ok ? new Uint8Array(await res.arrayBuffer()) : null };
+    });
+    mainStoreP = s.loadManifest().then(() => s);
+    mainStoreP.catch(() => { mainStoreP = null; });
+  }
+  return mainStoreP;
+}
+
+// Film record (identity, excerpt `x`, director `d`, poster path `p`): one films shard.
 const recordCache = new Map();
 export function filmRecord(id) {
   if (!recordCache.has(id)) {
-    if (!recordStore) {
-      const base = dataBase();
-      recordStore = new Store(async (rel, { noCache } = {}) => {
-        const res = await fetch(new URL(rel, base), { cache: noCache ? "no-cache" : "default", credentials: "same-origin" });
-        return { status: res.status, bytes: res.ok ? new Uint8Array(await res.arrayBuffer()) : null };
-      });
-      recordStore.ready = recordStore.loadManifest();
-    }
-    const p = recordStore.ready.then(() => recordStore.film(id));
+    const p = mainStore().then((s) => s.film(id));
     recordCache.set(id, p);
-    p.catch(() => { recordCache.delete(id); recordStore = recordStore && recordStore.ready ? recordStore : null; });
+    p.catch(() => recordCache.delete(id));
   }
   return recordCache.get(id);
 }
@@ -85,13 +135,40 @@ export function filmRecord(id) {
 // Film record plus its pool flag (schema 2: films index pool_tiers; schema 1: always in the pool). Used for search
 // result rows that are filled in lazily. Shard fetches are shared: one request per films shard, however many rows.
 export function filmRow(id) {
-  return filmRecord(id).then(async (rec) => ({ rec, pool: rec ? await recordStore.inPool(rec) : null }));
+  return filmRecord(id).then(async (rec) => ({ rec, pool: rec ? await (await mainStore()).inPool(rec) : null }));
+}
+
+// Labels row {id, t, y, l, p, tr, pool} (schema 2 with labels, backend.md 2.9): one labels shard (~23 KB at full
+// scale) instead of a films shard (~100 KB). Builds without labels fall back to the films record (same t, y, l, p).
+const labelCache = new Map();
+export function labelRecord(id) {
+  if (!labelCache.has(id)) {
+    const p = mainStore().then((s) => (s.hasLabels() ? s.labelOf("labels", id) : s.film(id)));
+    labelCache.set(id, p);
+    p.catch(() => labelCache.delete(id));
+  }
+  return labelCache.get(id);
+}
+
+// Explore wall source. Schema 2 with labels: labels shard k is wall page k (its pool films), next page = next shard;
+// no file lists the whole pool, so filters and sorting apply to the pages loaded so far. Otherwise: the cards file
+// (schema 1: every published film; P2A schema 2: the pool), all at once.
+// Returns {kind: "labels", pages, poolTotal, total, page(k) -> rows} or {kind: "cards", rows, total}.
+export async function wallSource() {
+  const s = await mainStore();
+  if (s.hasLabels()) {
+    const ix = await s.kindIndex("labels");
+    return { kind: "labels", pages: ix.shards, poolTotal: ix.pool_records, total: ix.records,
+      page: async (k) => (await s.labelsPage(k)).filter((r) => r.pool) };
+  }
+  const c = await s.cards();
+  return { kind: "cards", rows: c.id.map((id, i) => ({ id, t: c.t[i], y: c.y[i], l: c.l[i] })), total: c.n };
 }
 
 // Title search: {rows: [{id, t, y, ot?, l?}], total, tooShort, minChars, partial, source} (engine/pages.js).
 // Schema 2 reads the title index (at most 2 leaves per lookup); schema 1 the cards list.
 export async function titleSearch(q) {
-  await manifest();
+  await workerReady();
   return call("titleSearch", { q });
 }
 
@@ -115,11 +192,19 @@ function measure(name, start, end) {
 // and finishes with the complete result: the head fields again and rows with x / p (engine/search.js bm25Progressive).
 // onHead gets the titles early so the list can render before snippets arrive. A final result without queryTerms (an
 // engine before the complete final result) is merged with the head.
-export async function keywordSearch(q, onHead) {
-  await manifest();
+// Schema 2 with labels: onLabels(items) gets [[row index, {t, y, l, p, tr, pool}], ...] as each labels shard arrives;
+// "sf:bm25-labelled" marks the first rows with titles.
+export async function keywordSearch(q, onHead, onLabels) {
+  await workerReady();
   let head = null;
+  let labelled = false;
   mark("sf:bm25-start", { q_len: q.length });
   const res = await call("bm25", { q }, (pg) => {
+    if (pg && pg.stage === "labels") {
+      if (!labelled) { labelled = true; mark("sf:bm25-labelled", { rows: pg.items.length }); }
+      if (onLabels) onLabels(pg.items);
+      return;
+    }
     if (pg && pg.stage === "titles") {
       const { stage, ...rest } = pg;
       head = rest;
@@ -142,44 +227,6 @@ export async function keywordSearch(q, onHead) {
   return out;
 }
 
-async function gunzipJson(res) {
-  if ("DecompressionStream" in self) {
-    const stream = res.body.pipeThrough(new DecompressionStream("gzip"));
-    return JSON.parse(await new Response(stream).text());
-  }
-  throw Object.assign(new Error("This browser cannot unpack the title list."), { code: "unsupported" });
-}
-
-// Raw manifest (the worker returns a summary without file paths).
-let rawManifestP = null;
-function rawManifest() {
-  if (!rawManifestP) {
-    rawManifestP = fetch(new URL("manifest.json", dataBase()), { cache: "no-cache" }).then((r) => {
-      if (!r.ok) throw Object.assign(new Error(`manifest HTTP ${r.status}`), { code: "fetch" });
-      return r.json();
-    });
-    rawManifestP.catch(() => { rawManifestP = null; });
-  }
-  return rawManifestP;
-}
-
-// All published films as parallel arrays {id, t, y, l}. One gzip file (~0.1 MB for the 5,000-film build).
-export function cards() {
-  if (!cardsP) {
-    cardsP = (async () => {
-      const m = await rawManifest();
-      const res = await fetch(new URL(m.kinds.cards.file, dataBase()));
-      if (!res.ok) throw Object.assign(new Error(`cards HTTP ${res.status}`), { code: "fetch" });
-      const c = await gunzipJson(res);
-      const pos = new Map();
-      c.id.forEach((id, i) => pos.set(id, i));
-      return { ...c, pos, n: c.id.length };
-    })();
-    cardsP.catch(() => { cardsP = null; });
-  }
-  return cardsP;
-}
-
 // Preview sidecar: posters + pilot Story DNA. Optional: the site works without it. It is dev-only and never deployed
 // (ADR 0004), so it is fetched only when the page URL asks for it (?preview, before the #); otherwise every film page
 // of a deployed site would log a 404 for it in the console.
@@ -196,13 +243,14 @@ export function sidecar() {
   return sidecarP;
 }
 
-// Posters are hot-linked from TMDB, never rehosted (ADR 0004); wsrv.nl is a fallback after a TMDB failure. The path
+// Posters are hot-linked from TMDB, never rehosted (ADR 0004); TMDB is the only poster source. The path
 // is the export's optional films key `p` (backend.md, films format 2). Path validation and URL building are the
 // engine's (web/js/util.js posterPath / posterSource). Returns the validated path or null.
+// Without a known path it reads the film's labels row (schema 2 with labels), else its films record.
 export async function posterPathFor(id, known) {
   let p = known;
   if (p === undefined) {
-    try { const r = await filmRecord(id); p = r ? r.p : undefined; } catch { p = undefined; }
+    try { const r = await labelRecord(id); p = r ? r.p : undefined; } catch { p = undefined; }
   }
   return posterPath(p);
 }

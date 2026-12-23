@@ -12,7 +12,7 @@ export const C = {
   nav: { home: "Home", investigate: "Investigate", explore: "Explore cinema", method: "Methodology", about: "About", cta: "Investigate a story", menu: "Menu" },
 
   testBuildStatus: (n) => `Test build: ${n.toLocaleString("en")} films. Story DNA is not published yet. Results are based on shared words and similar synopses.`,
-  testBuild: (n) => `Test build: ${n.toLocaleString("en")} films, a sample of the catalogue. Results are computed among these films only.`,
+  testBuild: (n) => `Test build: ${n.toLocaleString("en")} films, a sample of the catalogue. Similar-films lists are computed among the analysed pool of this sample only.`,
 
   modes: [
     { id: "synopsis", n: "1", label: "Synopsis", slug: "SYNOPSIS INVESTIGATION",
@@ -36,7 +36,7 @@ export const C = {
   investigating: "Investigating…",
   saveLocal: "Save to this browser",
   saved: "Saved in this browser",
-  privacy: "Your text stays in this browser. It is never sent to a server.",
+  privacy: "Your text is not sent to any server. The search runs in this browser on index files downloaded from this site.",
   words: (n) => `${n} index ${n === 1 ? "word" : "words"}`,
   readHeading: "What the engine read",
   readExplain: "Keyword search sees only these words: three letters or more, common words removed, no stemming.",
@@ -44,7 +44,7 @@ export const C = {
   sceneWarn: "Scene-level verification cannot be performed: no scene text is available. Your scene is compared with whole-film synopses.",
   nonEnglish: "Keyword search covers English synopses only. Your text is mostly in another script, so it matched nothing. Describe the story in English.",
   tooFewWords: "Your text has no searchable words yet. Use words of three or more letters; very common words are ignored.",
-  noResults: "No synopsis in this build shares these words. That does not mean no similar film exists: keyword search only finds shared words.",
+  noResults: "No indexed synopsis in this build shares these words. That does not mean no similar film exists: keyword search only finds shared words, and synopses under 40 characters are not indexed.",
   resultsSummary: (shown, total, kept) =>
     `${total.toLocaleString("en")} ${total === 1 ? "film shares" : "films share"} at least one word with your text. Showing the ${shown} that share the rarest words, from ${kept} index words.`,
   rankExplain: "Ranked by keyword overlap (BM25). The rank orders the list; it is not a similarity percentage.",
@@ -78,10 +78,10 @@ export const C = {
   howReverse: "From the other film's list",
   noNeighbours: "No similar-films list is published for this film.",
   outsidePool: "Outside the analysed pool",
-  outsidePoolNote: "This film is outside the analysed pool, so only its TMDB record is shown. No similar-films list is computed for it, and it is never listed as similar to another film. This is a data rule, not a finding about the film.",
-  poolRule: "The pool holds narrative films with a recorded runtime over 40 minutes and a synopsis of at least 150 characters. Documentaries, duplicates and boilerplate synopses are left out.",
+  outsidePoolNote: "This film is outside the analysed pool, so only its TMDB record is shown. It has no similar-films list and is not in any other film's list. Keyword search can still find it if its synopsis has 40 characters or more. This is a data rule, not a finding about the film.",
+  poolRule: "The pool holds films with a recorded runtime over 40 minutes and a TMDB synopsis of at least 150 characters. Films tagged Documentary on TMDB, concert, stand-up and similar recordings, duplicates and boilerplate synopses are left out.",
   noListOutsidePool: "Not computed (outside the analysed pool)",
-  coverageOutside: (searchable) => searchable ? "Title and keyword search (outside the analysed pool)" : "Title search only (outside the analysed pool)",
+  coverageOutside: (searchable) => searchable ? "Title search, and keyword search on English words (outside the analysed pool)" : "Title search only (outside the analysed pool)",
   compare: "Compare",
   dnaHead: "Story DNA",
   dnaPilot: "Experimental, unvalidated",
@@ -96,10 +96,12 @@ export const C = {
   outsideExcerpt: "Quote lies outside the published excerpt",
   completeness: "Data completeness",
   verdicts: { S: "Supported by the synopsis", P: "Partly supported: one added detail is not in the synopsis", U: "Not supported by the synopsis", R: "Rejected: quote not found in the synopsis" },
-  tier: { dense_dna: "Full: comparable, searchable, eligible for Story DNA", dense: "Searchable by meaning and words", lexical: "Searchable by words only (synopsis under 150 characters)" },
+  tier: { dense_dna: "In the analysed pool: similar-films list, keyword and meaning search. Story DNA planned, not yet extracted.", dense: "In the analysed pool: similar-films list, keyword and meaning search", lexical: "Searchable by words only (synopsis under 150 characters)" },
   rowLoading: "Loading film details…",
+  detailsFailed: "Details did not load.",
   loadDetailsToFilter: (n) => `Load details of all ${n} films to filter and sort`,
   lazyRowsNote: "Titles and synopses load as you scroll, from each film's record.",
+  labelRowsNote: "Titles load first. Each synopsis loads when its row comes into view.",
 
   // Compare
   compareHead: "Comparison",
@@ -146,14 +148,19 @@ export const C = {
   // Explore
   exploreHead: "Explore cinema",
   exploreLede: (n) => `Browse the ${n.toLocaleString("en")} films in this build. Filter by language and decade, or find a title.`,
-  exploreLedePool: (pool, all) => `Browse the ${pool.toLocaleString("en")} films of the analysed pool. Filter by language and decade, or find any of the ${all.toLocaleString("en")} films in this build by title.`,
+  exploreLedePool: (pool, all) => `Browse the ${pool.toLocaleString("en")} films of the analysed pool. Filter by language and decade. Title search covers the ${all.toLocaleString("en")} films in this build, except very short titles.`,
   titleTooShort: (n) => `Type at least ${n} letters or digits to search titles.`,
   titlePartial: "Many titles start this way. Only the first part of the list was searched: keep typing to narrow it.",
   titleCount: (shown, total, partial) => `${shown.toLocaleString("en")} of ${total.toLocaleString("en")}${partial ? "+" : ""} titles`,
   titleSearch: "Find a film by title",
   titlePlaceholder: "Title or original title",
-  titleNoMatch: "No film in this build has a title that matches.",
+  titleNoMatch: "No title in this build starts with these letters. Search matches the start of a title or original title, also with a leading article such as 'The', 'A', 'Le' or 'Der' skipped.",
   exploreCount: (shown, total) => `${shown.toLocaleString("en")} of ${total.toLocaleString("en")} films`,
+  exploreLedePages: (pool, all) => `Browse the ${pool.toLocaleString("en")} films of the analysed pool, a page at a time. Filters and sorting apply to the pages loaded so far. Title search covers the ${all.toLocaleString("en")} films in this build, except very short titles.`,
+  // Labels wall (schema 2, 2.9): match = films passing the filters among the loaded pages.
+  exploreCountLoaded: (match, loaded, pool) => match === loaded
+    ? `${loaded.toLocaleString("en")} of the ${pool.toLocaleString("en")} films in the analysed pool loaded`
+    : `${match.toLocaleString("en")} of ${loaded.toLocaleString("en")} loaded films match. The analysed pool has ${pool.toLocaleString("en")}.`,
   loadMore: "Show more films",
 
   // Footer
@@ -161,13 +168,13 @@ export const C = {
   footAttribution: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
   footSnapshot: (date, build) => `Data: TMDB snapshot ${date}. Build ${build}.`,
   footFonts: "Type: Bodoni Moda, Schibsted Grotesk and Courier Prime, under the SIL Open Font License.",
-  footPosters: "Posters load from TMDB's image server, or from the wsrv.nl image cache if TMDB fails; either sees your IP address. Posters remain © their rights holders.",
+  footPosters: "Posters load directly from TMDB's image server, which receives your IP address and the addresses of the posters shown. Posters remain © their rights holders.",
 };
 
 // The seven classification labels (AGENTS.md), with plain meanings for the Methodology page.
 export const LABELS = [
   ["Strong narrative similarity", "Several distinctive story elements match, quoted from both synopses, beyond shared tropes."],
-  ["Possible creative influence", "Strong similarity plus a documented external link, such as a credited remake or a cited statement. Never from text alone."],
+  ["Possible creative influence", "Strong similarity plus a documented external link, such as a remake link recorded in Wikidata or a cited statement. Never from text alone."],
   ["Structural similarity", "The stories are built the same way (roles, turns, arc) while their surface details differ. Needs plot text that gives the order of events. TMDB synopses do not, so this build cannot issue it."],
   ["Shared cinematic trope", "The overlap is a common device found in many films, such as revenge or a heist crew."],
   ["Scene resemblance", "A specific situation matches. Needs real scene text, which the catalogue does not have."],

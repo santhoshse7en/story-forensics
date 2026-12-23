@@ -30,7 +30,8 @@ class Site:
         self.fetched: list[str] = []          # every file read, for byte accounting
         self.manifest = self._json("manifest.json")
         k = self.manifest["kinds"]
-        self.ix = {name: self._json(k[name]["index"]) for name in ("films", "neighbours", "bm25")}
+        self.ix = {name: self._json(k[name]["index"]) for name in ("films", "neighbours", "bm25", "labels", "poollabels")
+                   if name in k}
         self.schema = self.manifest["schema_version"]
         self._docs = None
         self._tix = None
@@ -50,7 +51,7 @@ class Site:
         h = ix["hashes"][shard]
         if h is None:
             return None
-        ext = "json.gz" if kind == "films" else "bin.gz"
+        ext = "json.gz" if kind in ("films", "labels", "poollabels") else "bin.gz"
         d = self.manifest["kinds"][kind]["index"].rsplit("/", 1)[0]
         return f"{d}/{shard_stem(shard, ix['shards'])}.{h}.{ext}"
 
@@ -64,6 +65,19 @@ class Site:
     def neighbours(self, tmdb_id: int):
         rel = self._shard_rel("neighbours", film_shard(tmdb_id, self.ix["neighbours"]["shards"]))
         return None if rel is None else binfmt.lookup_neighbours(self._bytes(rel), tmdb_id)
+
+    def label(self, tmdb_id: int, kind: str = "labels") -> dict | None:
+        """Labels row (schema 2, P2B): {"id","t","y","l","p","tr"} from the labels shard tmdb_id mod shards;
+        kind="poollabels": {"id","t","y","l"} of a pool film (neighbour rows)."""
+        rel = self._shard_rel(kind, film_shard(tmdb_id, self.ix[kind]["shards"]))
+        if rel is None:
+            return None
+        obj = self._json(rel)
+        try:
+            j = obj["id"].index(tmdb_id)
+        except ValueError:
+            return None
+        return {k: obj[k][j] for k in obj}
 
     def in_pool(self, rec: dict) -> bool:
         return rec["tr"] in self.ix["films"].get("pool_tiers", ["dense", "dense_dna"])
@@ -100,10 +114,14 @@ class Site:
                 "results": [{"id": h[3], "t": h[4], "y": h[5]} for h in res[:limit]]}
 
     def cards(self) -> dict:
-        return self._json(self.manifest["kinds"]["cards"]["file"])
+        return self._json(self.manifest["kinds"]["cards"]["file"])     # schema 1 only
 
     # -- bm25 ---------------------------------------------------------------------------------------
+    def bm25_format(self) -> int:
+        return self.ix["bm25"]["format_version"]
+
     def docs(self) -> list[tuple[int, int]]:
+        """bm25 format 1 only (docs file)."""
         if self._docs is None:
             self._docs = binfmt.read_bm25_docs(self._bytes(self.ix["bm25"]["docs"]))
         return self._docs
@@ -119,18 +137,22 @@ class Site:
         terms = sorted(set(tokenize_v1(query, set(ix["stopwords"]))))
         if not terms:
             return []
-        docs = self.docs()
+        v2 = self.bm25_format() == 2      # format 2: postings carry (tmdb_id, tf, dl); no docs file is read
+        docs = None if v2 else self.docs()
         n, avgdl, k1, b = ix["N"], ix["avgdl"], ix["k1"], ix["b"]
         scores: dict[int, float] = {}
         for w in terms:
             p = self.postings(w)
             if p is None:
                 continue
-            df, dl_ids, tfs = p
+            if v2:
+                df, keys, tfs, dls = p
+            else:
+                df, keys, tfs = p
+                dls = [docs[d][1] for d in keys]
             idf = math.log(1 + (n - df + 0.5) / (df + 0.5))
-            for d, tf in zip(dl_ids, tfs):
-                dl = docs[d][1]
+            for d, tf, dl in zip(keys, tfs, dls):
                 scores[d] = scores.get(d, 0.0) + idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * dl / avgdl))
-        res = [(docs[d][0], s) for d, s in scores.items() if s > 0]
+        res = [(d if v2 else docs[d][0], s) for d, s in scores.items() if s > 0]
         res.sort(key=lambda x: (-x[1], x[0]))
         return res

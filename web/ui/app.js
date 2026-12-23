@@ -2,7 +2,7 @@
 
 import { h, $, icon, markGlyph, clear } from "./dom.js";
 import { C } from "./copy.js";
-import { manifest } from "./data.js";
+import { manifest, prefetchRoute } from "./data.js";
 import { stateBlock } from "./components.js";
 
 const routes = [
@@ -93,6 +93,7 @@ async function render() {
     document.title = `Not found · ${C.brand}`;
     return;
   }
+  prefetchRoute(path); // data reads start while the view module loads
   const mod = await hit.load();
   const token = (render.token = (render.token || 0) + 1);
   const view = mod.default({ match: hit.m, params, path });

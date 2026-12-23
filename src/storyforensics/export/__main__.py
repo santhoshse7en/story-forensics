@@ -2,7 +2,9 @@
 
     all --slice proof-s5000 --allow-test    S8 export -> S9 validate (+E9) -> S10 promote
     all --slice proof-s50000 --allow-test   schema 2 with the slice's profile (build.PROFILES)
-    Partition overrides (schema 2 only): --films-mod 2048 --nb-mod 512 --bm25-shards 4096 --title-cap 65536
+    all --slice proof-s50000-2026-12-22 --allow-test   same profile, snapshot 2026-12-22 inputs
+    Partition overrides (schema 2 only): --films-mod 2048 --nb-mod 512 --bm25-shards 2048 --labels-mod 2048 --pool-labels-mod 512
+                                         --title-cap 65536
 """
 from __future__ import annotations
 
@@ -31,14 +33,17 @@ def main(argv=None) -> int:
     ap.add_argument("--nb-mod", type=int)
     ap.add_argument("--bm25-shards", type=int)
     ap.add_argument("--title-cap", type=int)
+    ap.add_argument("--labels-mod", type=int)
+    ap.add_argument("--pool-labels-mod", type=int)
     a = ap.parse_args(argv)
     root = a.root.resolve()
     params = default_params(a.slice)
     over = {k: v for k, v in (("films_mod", a.films_mod), ("nb_mod", a.nb_mod), ("bm25_shards", a.bm25_shards),
-                              ("title_cap_bytes", a.title_cap)) if v is not None}
+                              ("title_cap_bytes", a.title_cap), ("labels_mod", a.labels_mod),
+                              ("pool_labels_mod", a.pool_labels_mod)) if v is not None}
     if over:
         if params.schema == 1:
-            ap.error("partition overrides need a schema-2 slice (schema 1 is fixed at 512/512/4096)")
+            ap.error("partition overrides need a schema-2 slice (schema 1 is fixed at 512/512/4096, no labels)")
         params = Params(**{**params.as_dict(), **over})
     bid = build_identity(Inputs(root, a.slice), params)["build_id"]
     staging = root / "data" / "staging" / bid

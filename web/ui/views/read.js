@@ -19,30 +19,35 @@ const p = (...k) => h("p", {}, ...k);
 
 export default function read({ path }) {
   const count = h("span", { class: "num" }, "a sample");
-  manifest().then((m) => { count.textContent = `a sample of ${(m.counts.published_films || 0).toLocaleString("en")} films`; }).catch(() => {});
+  // Schema 2: lists cover the analysed pool only (counts.pool_films), not every published film (06 P2B S4).
+  const listScope = h("span", {}, "; lists are computed among them only.");
+  manifest().then((m) => {
+    count.textContent = `a sample of ${(m.counts.published_films || 0).toLocaleString("en")} films`;
+    if (m.schema_version >= 2 && m.counts.pool_films) listScope.textContent = `. Similar-films lists cover the ${m.counts.pool_films.toLocaleString("en")} films of the analysed pool and are computed among them only.`;
+  }).catch(() => {});
   if (path === "/about") {
     const snap = h("span", {}, "…");
     manifest().then((m) => { snap.textContent = `${m.snapshot_date}, build ${String(m.build_id).replace(/-dirty$/, "")}`; }).catch(() => {});
     return { title: C.nav.about, el: article("About Story Forensics", C.tagline, [
       ["what", "What it is",
-        p("Story Forensics investigates narrative similarity across film. It finds films whose synopses tell similar stories and shows the evidence: the shared text, the differences, and what the data cannot show."),
+        p("Story Forensics investigates narrative similarity across film. It finds films whose synopses share words or describe similar things, and shows the evidence: the shared words, quoted from both synopses, the documented facts, and what the data cannot show."),
         p("It is a research instrument, not a judge. It never claims that one film took its story from another.")],
       ["data", "Data",
         p("Film records and synopses come from The Movie Database (TMDB). ", C.footAttribution),
         p("Snapshot: ", snap, ". Synopses are published as excerpts of up to 600 characters, each with a link to its TMDB page."),
         p(C.footPosters)],
       ["models", "Models",
-        p("Similar-films lists were computed offline with BM25 keyword search and the Qwen3-Embedding-0.6B model (Apache-2.0). Pilot Story DNA was extracted offline with qwen2.5:7b (Apache-2.0). No model runs on a server, and no text you type leaves your browser.")],
+        p("Similar-films lists were computed offline with BM25 keyword search and the Qwen3-Embedding-0.6B model (Apache-2.0). Pilot Story DNA was extracted offline with qwen2.5:7b (Apache-2.0). No model runs on a server, and the text you type is not sent anywhere.")],
       ["type", "Type",
         p(C.footFonts, " The fonts are served from this site; no font service is contacted.")],
       ["privacy", "Privacy",
-        p("There are no accounts, cookies, analytics or trackers. Your text is kept in the page address after the # sign, which browsers do not send to servers. Saved investigations are stored in your browser only, and you can clear them at any time."),
-        p("Posters are loaded from TMDB's image servers, which therefore see your IP address when a poster loads. If a poster fails to load from TMDB, it and later posters in the same visit load through the wsrv.nl image cache instead, which then sees your IP address and the poster address.")],
+        p("There are no accounts, cookies, analytics or trackers. Your text is kept in the page address after the # sign, which browsers do not send to servers. Saved investigations are stored in your browser only, and you can clear them at any time. The text stays in your browser history, and a link you copy contains it. Searching downloads index files whose names depend on your words, so the host's logs could show roughly which words or title letters were searched, never the text itself."),
+        p("This site is hosted on GitHub Pages. GitHub receives your IP address and the files your browser requests, as for any website. Posters load directly from TMDB's image servers, which receive your IP address, your browser type and the poster addresses, so they can tell which films you looked at. No referrer is sent. If a poster does not load, a title card is shown instead.")],
     ]) };
   }
   return { title: C.nav.method, el: article("Methodology", "How Story Forensics finds similar stories, what counts as evidence, and where the data stops.", [
     ["find", "1. Finding candidates",
-      p("Every synopsis in the published set was indexed two ways. Keyword search (BM25) rewards rare words that two synopses share. Search by meaning (a local embedding model) finds synopses that say similar things in different words. The two lists are merged; each similar film is marked with how it was found."),
+      p("Films in the analysed pool were indexed two ways. Keyword search (BM25) rewards rare words that two synopses share. Search by meaning (a local embedding model) finds synopses that say similar things in different words. The two rankings are merged into each pool film's similar-films list, and each film in it is marked with how it was found. Films outside the pool have no such list."),
       p("When you investigate your own text, keyword search runs in your browser. All three modes run the same search; the mode changes the guidance, not the method.")],
     ["dna", "2. Story DNA",
       p("A local language model reads a synopsis and records its story elements: premise, characters and their roles, relationships, motivations, central conflict, inciting incident, key events, turning points, setting, distinctive devices and resolution."),
@@ -63,6 +68,6 @@ export default function read({ path }) {
         h("li", {}, "A detail missing from a synopsis is not a difference between films."),
         h("li", {}, "There is no scene text in the catalogue. Scene-level verification cannot be performed."),
         h("li", {}, "Keyword search reads English only. Titles in other scripts can be found, but their synopses in other languages are not keyword-searchable."),
-        h("li", {}, "This build is ", count, "; lists are computed among them only."))],
+        h("li", {}, "This build is ", count, listScope))],
   ]) };
 }

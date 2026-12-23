@@ -44,3 +44,34 @@ export function scoreBm25(terms, postings, docs, params, limit = 20) {
     results: cand.slice(0, limit).map((d) => ({ id: docs.ids[d], score: sc[d], matched: hit.get(d) })),
   };
 }
+
+// bm25 format 2 (backend.md 2.9): postings carry the tmdb_id and the document length, so no docs table is needed.
+// postings: Map term -> {df, ids, tfs, dls}. Same formula, same term order (sorted), same output and tie rule
+// (score desc, tmdb_id asc) as scoreBm25.
+export function scoreBm25Ids(terms, postings, params, limit = 20) {
+  const { N, avgdl, k1, b } = params;
+  const sc = new Map(); // tmdb_id -> score
+  const hit = new Map(); // tmdb_id -> matched terms
+  const used = [];
+  for (const w of terms) {
+    const p = postings.get(w);
+    if (!p) continue;
+    used.push({ term: w, df: p.df });
+    const i = idf(N, p.df);
+    for (let j = 0; j < p.ids.length; j++) {
+      const id = p.ids[j], tf = p.tfs[j];
+      sc.set(id, (sc.get(id) || 0) + i * tf * (k1 + 1) / (tf + k1 * (1 - b + b * p.dls[j] / avgdl)));
+      let m = hit.get(id);
+      if (!m) hit.set(id, (m = []));
+      m.push(w);
+    }
+  }
+  const cand = [];
+  for (const [id, s] of sc) if (s > 0) cand.push(id);
+  cand.sort((x, y) => (sc.get(y) - sc.get(x)) || (x - y));
+  return {
+    terms: used,
+    scored: cand.length,
+    results: cand.slice(0, limit).map((id) => ({ id, score: sc.get(id), matched: hit.get(id) })),
+  };
+}

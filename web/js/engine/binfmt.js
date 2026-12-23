@@ -113,10 +113,15 @@ export function parseDocs(u8, maxFormat) {
   return { header: h, ids, dl };
 }
 
-// ---- bm25 term shard (kind 2): per term, sorted by bytes: term UTF-8, 0x00, varint df,
-// df x (varint doc_gap, u8 tf). First gap is the doc id itself (gap from 0). ----
+// ---- bm25 term shard (kind 2): per term, sorted by bytes: term UTF-8, 0x00, varint df, then
+// format 1: df x (varint doc_gap, u8 tf); first gap is the doc id itself (gap from 0). Doc id -> tmdb_id, dl via docs.
+//   Posting = {df, docs: Uint32Array (doc ids), tfs: Uint8Array}.
+// format 2 (backend.md 2.9): three columns of df values: varint tmdb_id gap (first absolute, ids strictly ascend),
+//   u8 tf, varint dl (document length in tokens). No docs file. The file ends exactly after the last term.
+//   Posting = {df, ids: Uint32Array (tmdb ids), tfs: Uint8Array, dls: Uint32Array}. ----
 export function parseTermShard(u8, maxFormat) {
   const h = readHeader(u8, KIND_BM25_SHARD, maxFormat);
+  const v2 = h.formatVersion >= 2;
   const terms = new Map();
   const cur = { pos: HEADER_BYTES };
   for (let t = 0; t < h.count; t++) {
@@ -126,6 +131,24 @@ export function parseTermShard(u8, maxFormat) {
     const term = dec.decode(u8.subarray(start, cur.pos));
     cur.pos++;
     const df = varint(u8, cur);
+    if (v2) {
+      const ids = new Uint32Array(df);
+      const tfs = new Uint8Array(df);
+      const dls = new Uint32Array(df);
+      let id = 0;
+      for (let i = 0; i < df; i++) {
+        const gap = varint(u8, cur);
+        if (i > 0 && gap < 1) throw new FormatError("tmdb_id gap 0 (ids must strictly ascend)");
+        id += gap;
+        ids[i] = id;
+      }
+      if (cur.pos + df > u8.length) throw new FormatError("truncated tf column");
+      tfs.set(u8.subarray(cur.pos, cur.pos + df));
+      cur.pos += df;
+      for (let i = 0; i < df; i++) dls[i] = varint(u8, cur);
+      terms.set(term, { df, ids, tfs, dls });
+      continue;
+    }
     const docs = new Uint32Array(df);
     const tfs = new Uint8Array(df);
     let doc = 0;
@@ -137,5 +160,6 @@ export function parseTermShard(u8, maxFormat) {
     }
     terms.set(term, { df, docs, tfs });
   }
+  if (v2 && cur.pos !== u8.length) throw new FormatError(`${u8.length - cur.pos} bytes after the last term`);
   return { header: h, terms };
 }

@@ -3,7 +3,7 @@
 //
 // Usage:
 //   node tests/e2e/p2a_50k.mjs <scenario> <baseURL> <out.json> [profile=none] [runs=5] [opts-json]
-// scenarios: probe | landing | film | explore | title-cold | title-typed | bm25-cold | bm25-warm
+// scenarios: probe | compare | landing | film | explore | title-cold | title-typed | bm25-cold | bm25-warm
 // profiles:  none (laptop, unthrottled) | lan4g (10 Mbit/s, 80 ms, CPU 4x) | slow4g (1.44 Mbit/s, 562.5 ms, CPU 4x)
 // opts-json: {"ids":[578,2856], "golden":"<path>", "titles":[...], "queries":[...], "limit":n}
 // Viewport 1280x900 (same as 08's P2A check). Every context is fresh (empty HTTP cache) unless the scenario is warm.
@@ -63,7 +63,8 @@ export const EXTRA_QUERIES = [
 const WATCH = `(() => {
   const W = { form: "#main form[role=search] textarea", ws: ".ws-input form[role=search] textarea",
     film_title: "h1.profile-title", nb10: "section[aria-labelledby=sim-h] ol.strips > li:nth-child(10)",
-    outside: "#main [data-pool=outside]", tile1: "ul.wall li a.tile" };
+    outside: "#main [data-pool=outside]", tile1: "ul.wall li a.tile",
+    facts: "#facts-h", pick24: "ul.pick-list li:nth-child(24) a.pick" };
   const qa = window.__qa = { t: {} };
   function check() { for (const [k, s] of Object.entries(W)) if (!(k in qa.t) && document.querySelector(s)) qa.t[k] = performance.now(); }
   new MutationObserver(check).observe(document, { childList: true, subtree: true });
@@ -448,6 +449,49 @@ async function bm25Warm() {
   return out;
 }
 
+// ---------- compare (P2B, 2026-12-23) ----------
+// Two films: #/compare/a/b, done when the facts table (#facts-h) is in the page. Pick list: #/compare/a, done when
+// the 24th pick row is titled (or the list shows a state). Selectors from web/ui/views/compare.js on 2026-12-23.
+async function compare() {
+  const pairs = OPTS.pairs || [[578, 9360]];
+  const picks = OPTS.picks || [578];
+  const out = { pairs: {}, picks: {}, console: [] };
+  // The pick list renders only after its 24 rows are titled (compare.js), so li:nth-child(24) means "titled".
+  const one = async (b, hash, key) => {
+    const ctx = await newCtx(b);
+    await ctx.navigate(`${BASE}#${hash}`);
+    await ctx.waitFor(`window.__qa && (window.__qa.t.${key} || document.querySelector('#main .state'))`, { timeout: 120000 });
+    await ctx.idle({ quiet: QUIET, timeout: 120000 });
+    const t = await ctx.eval(`({done_ms: __qa.t.${key} ?? null, h1: document.querySelector('#main h1')?.textContent ?? null,
+      picks: document.querySelectorAll('ul.pick-list a.pick').length,
+      state: document.querySelector('#main .state')?.textContent?.slice(0,120) ?? null})`);
+    const r = { ...t, req: sumReq(ctx.since(0)) };
+    out.console.push(...ctx.console, ...ctx.exceptions);
+    await ctx.close();
+    return r;
+  };
+  await withBrowser(async (b) => {
+    out.chrome = b.version.product;
+    for (const [a, c] of pairs) {
+      out.pairs[`${a}/${c}`] = [];
+      for (let i = 0; i < RUNS; i++) out.pairs[`${a}/${c}`].push(await one(b, `/compare/${a}/${c}`, "facts"));
+    }
+    for (const a of picks) {
+      out.picks[a] = [];
+      for (let i = 0; i < RUNS; i++) out.picks[a].push(await one(b, `/compare/${a}`, "pick24"));
+    }
+  });
+  const sum = (rs) => ({ h1: rs[0].h1, picks: rs[0].picks, state: rs[0].state, done_ms: stats(rs.map((x) => x.done_ms)),
+    wire_at_idle: stats(rs.map((x) => x.req.wire_bytes)), requests_at_idle: stats(rs.map((x) => x.req.network_requests)),
+    data_requests: stats(rs.map((x) => Object.entries(x.req.by_category).filter(([k]) => !["js", "fonts", "css-svg", "html-other"].includes(k)).reduce((a, [, v]) => a + v.n, 0))),
+    data_wire: stats(rs.map((x) => Object.entries(x.req.by_category).filter(([k]) => !["js", "fonts", "css-svg", "html-other"].includes(k)).reduce((a, [, v]) => a + v.bytes, 0))),
+    by_category: rs[0].req.by_category, failed: rs.flatMap((x) => x.req.failed) });
+  out.summary = { pairs: Object.fromEntries(Object.entries(out.pairs).map(([k, rs]) => [k, sum(rs)])),
+    picks: Object.fromEntries(Object.entries(out.picks).map(([k, rs]) => [k, sum(rs)])),
+    console_count: out.console.length, console: out.console.slice(0, 5) };
+  return out;
+}
+
 // ---------- probe: layout facts used to design the scenarios ----------
 async function probe() {
   const out = {};
@@ -463,7 +507,7 @@ async function probe() {
   return out;
 }
 
-const scenarios = { probe, landing, film, explore, "title-cold": titleCold, "title-typed": titleTyped, "bm25-cold": bm25Cold, "bm25-warm": bm25Warm };
+const scenarios = { probe, compare, landing, film, explore, "title-cold": titleCold, "title-typed": titleTyped, "bm25-cold": bm25Cold, "bm25-warm": bm25Warm };
 if (!scenarios[scenario]) { console.error(`unknown scenario ${scenario}`); process.exit(2); }
 const t0 = Date.now();
 const result = await scenarios[scenario]();

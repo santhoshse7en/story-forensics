@@ -339,3 +339,44 @@ The "hide posters" toggle, if built, must also stop wsrv.nl requests; the site n
 **Completed.** CSP check, tests, deployment.md privacy, licensing.md question.
 **Pending.** 08's CSP line change; 06 review of the notice wording.
 **Blocked.** TMDB image terms and wsrv.nl logging policy: Unverified (Zscaler).
+
+## Addendum 2026-12-23 (2): wsrv.nl poster fallback disabled (owner decision)
+
+**Objective.** Owner decision 2026-12-23: the wsrv.nl fallback is off by default behind a build-time flag, removed from
+the production CSP; any activation needs explicit owner approval after the licensing assessment. This is not licensing
+approval. 08 changed `web/` in parallel (flag in `web/js/poster-proxy.js`); 10 did not edit `web/`.
+
+**Files modified.** `config/site.toml`, `infra/pages/check_site.py`, `infra/pages/test_check_site.py`,
+`docs/architecture/deployment.md` (header, §6, §9, §9a, §12.5), `docs/architecture/licensing.md` (§3a, §8.1 row,
+§8.3 item 9). `docs/architecture/security.md` does not exist; nothing to change there.
+
+**Changes.**
+- `[csp] img_src_allowed = ["'self'", "https://image.tmdb.org", "data:"]`; `third_party_origins.img-src` = TMDB only.
+  `data:` kept: it was allowed before the wsrv.nl change (P1S-10) and the checker tolerates it; the site does not use it.
+- `[features] poster_proxy = false`, `poster_proxy_owner_approved = ""`; `[poster_proxy] img_src_extra =
+  ["https://wsrv.nl"]`, `proxy_hosts` (wsrv.nl, weserv.nl, i0-i3.wp.com, statically.io, imagekit.io, cloudinary.com,
+  imgix.net, imgproxy.net, corsproxy.io, allorigins.win), `source_flag = "POSTER_PROXY_ENABLED"`.
+- `check_site.py`, flag off: (a) any CSP directive naming a proxy host (or subdomain, any port, any case, with or
+  without scheme) fails with a named error, in addition to the allow-list; (b) every shipped `.js/.mjs/.cjs/.html/.htm/
+  .json` outside `data/` is scanned for assignment-like uses of the flag (`=`, `||=`, `&&=`, `??=`, `:`, quoted keys,
+  `x["flag"] =`, destructuring defaults); any value other than the literal `false` fails (fails closed: `!0`, `1`,
+  `Boolean(1)`, `(true)` all fail). Comparisons and `=>` are not assignments; HTML comments and whole-line JS comments
+  are ignored; a trailing `//` comment is cut from the value. (c) A shipped file that names a proxy host while no
+  `POSTER_PROXY_ENABLED = false` exists anywhere fails. Flag on: `https://wsrv.nl` allowed in `img-src` only
+  (look-alikes and other directives fail as before), a warning is always emitted, and `--mode public` fails without
+  `poster_proxy_owner_approved` (YYYY-MM-DD).
+- Docs: fallback stated as disabled; privacy: only TMDB's CDN receives IP, User-Agent and poster URLs; activation path =
+  licensing answer (8.3 item 9) + owner approval (ADR amendment) + config flag and date + CSP + source change and notice.
+
+**Tests (Measured, 2026-12-23, after 08's change landed; `web/index.html` img-src = `'self' https://image.tmdb.org`).**
+- `python3 -m unittest infra/pages/test_check_site.py`: Ran 57, OK (12 new in `PosterProxyTest`; the old
+  "wsrv passes" test now asserts wsrv fails by default; the real `web/index.html` CSP test passes with proxy hosts on).
+- `python3 -m unittest infra/pages/test_serve.py`: Ran 6, OK. `infra/pages/test_synth_site.py`: Ran 14, OK.
+- `bash infra/pages/test_publish_branch.sh web data/site/2026-12-15-8150f71e-s5000 config/site.toml`: passed 89, failed 0.
+- Flag scan over current `web/` (non-test files): one assignment, `web/js/poster-proxy.js` = `false`.
+
+**Outstanding / notes for 08 and 00.** Do not write `POSTER_PROXY_ENABLED = true` in a trailing (same-line) comment or in
+a block comment line that does not start with `/*` or `*`: the scan would fail the build (by design). Not covered:
+runtime overrides such as `Object.defineProperty` or a URL parameter that turns the proxy on without assigning the
+flag; the CSP still blocks wsrv.nl in that case. No commits made.
+Completed: items 1-4. Pending: none. Blocked: none.

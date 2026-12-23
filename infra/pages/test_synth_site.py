@@ -27,6 +27,7 @@ from test_check_site import make_build, make_web  # noqa: E402
 CFG = tomllib.loads((ROOT / "config" / "site.toml").read_text())
 REAL = ROOT / "data" / "site" / "2026-12-15-8150f71e-s5000"
 REAL50 = ROOT / "data" / "site" / "2026-12-15-d19561ee-s50000-dirty"  # 07's local 50K schema-2 build (P2A-07)
+REAL50B = ROOT / "data" / "site" / "2026-12-22-1ab339b2-s50000-dirty"  # 07's P2B 50K build (backend.md 2.9)
 TITLES = {"id": [11, 12], "t": ["Synthetic A", "Synthetic B"], "ot": [None, "Original B"], "y": [1990, 1991]}
 
 
@@ -260,6 +261,9 @@ class SynthSiteTest(unittest.TestCase):
             self.assertTrue(recs and all(r["id"] % fix["shards"] == i and r["id"] >= 10**9 for r in recs))
             pool |= {r["id"] for r in recs if r["tr"] in fix["pool_tiers"]}
         self.assertEqual(len(pool), s["pool"])
+        real_counts = json.loads((REAL50 / "manifest.json").read_text())["counts"]
+        self.assertEqual((s["films"], s["pool"]), (real_counts["published_films"], real_counts["pool_films"]))  # P2A fix
+        self.assertIn("cards", man["kinds"])  # P2A build: cards + bm25 format 1 kept
         nix = json.loads((data / man["kinds"]["neighbours"]["index"]).read_text())
         lists = {}
         for i, h in enumerate(nix["hashes"]):
@@ -276,6 +280,112 @@ class SynthSiteTest(unittest.TestCase):
         self.assertEqual((tix_obj["leaf_rule"], tix_obj["norm"]), (tix.LEAF_RULE, tix.NORM_VERSION))
         n = sum(r[2] for r in tix_obj["leaves"])  # a film with two keys in two leaves counts twice
         self.assertTrue(n == tix_obj["entries"] and n >= s["films"] == tix_obj["films"])
+
+
+class SynthP2BTest(unittest.TestCase):
+    """--faithful and the shape mirror on a P2B build (backend.md 2.9): labels, poollabels, bm25 format 2, no cards."""
+    setUp, tearDown = SynthSiteTest.setUp, SynthSiteTest.tearDown
+
+    def test_faithful_counts_scaling_and_overrides(self):
+        man = {"counts": {"published_films": 50000, "pool_films": 11472}}
+        self.assertEqual(synth_site.faithful_counts(man, 84, 84, None, None), (50000, 11472))
+        self.assertEqual(synth_site.faithful_counts(man, 84, 2048, None, None), (1219048, 279698))
+        self.assertEqual(synth_site.faithful_counts(man, 84, 2048, 1222899, 280123), (1222899, 280123))
+        self.assertEqual(synth_site.faithful_counts({"counts": {"published_films": 50000, "neighbour_lists": 11485}},
+                                                    84, 84, None, None), (50000, 11485))
+        for bad in [(10, None), (50000, 0), (100, 101)]:
+            with self.assertRaises(SystemExit):
+                synth_site.faithful_counts(man, 84, 84, *bad)
+
+    def test_films_pool_flags_need_faithful(self):
+        r = subprocess.run([sys.executable, str(HERE / "synth_site.py"), str(REAL), str(self.tmp / "o"), "--films", "9"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("need --faithful", r.stderr)
+
+    @unittest.skipUnless((REAL50B / "manifest.json").is_file(), "local P2B 50K build not present")
+    def test_faithful_p2b_formats_and_exact_counts(self):
+        sys.path.insert(0, str(ROOT / "src"))
+        from storyforensics.export import binfmt  # noqa: PLC0415
+        out = self.tmp / "f"
+        s = synth_site.build_faithful(REAL50B, out, {}, 5, CFG["deploy"]["max_overview_chars"])
+        self.assertEqual(check_site.check(out, CFG, "test")[0], [])
+        rman = json.loads((REAL50B / "manifest.json").read_text())
+        data = out / "data"
+        man = json.loads((data / "manifest.json").read_text())
+        self.assertEqual((s["films"], s["pool"]), (rman["counts"]["published_films"], rman["counts"]["pool_films"]))
+        self.assertTrue(man["build_id"].startswith(rman["snapshot_date"] + "-synth"))
+        self.assertEqual(set(man["kinds"]), set(rman["kinds"]))
+        self.assertNotIn("cards", man["kinds"])
+        self.assertFalse((data / "v2" / "cards").exists())
+        for k in man["kinds"]:
+            self.assertEqual(man["kinds"][k]["format_version"], rman["kinds"][k]["format_version"], k)
+        self.assertEqual((man["counts"]["labels"], man["counts"]["poollabels"]), (s["films"], s["pool"]))
+        fix = json.loads((data / man["kinds"]["films"]["index"]).read_text())
+        films = {}
+        for i, hh in enumerate(fix["hashes"]):
+            for r in json.loads(gzip.decompress((data / f"v2/films/{i:02d}.{hh}.json.gz").read_bytes())):
+                films[r["id"]] = r
+        pool = {i for i, r in films.items() if r["tr"] in fix["pool_tiers"]}
+        self.assertEqual((len(films), len(pool)), (s["films"], s["pool"]))
+        for kind, keys, members in (("labels", ["id", "t", "y", "l", "p", "tr"], set(films)),
+                                    ("poollabels", ["id", "t", "y", "l"], pool)):
+            ix = json.loads((data / man["kinds"][kind]["index"]).read_text())
+            self.assertEqual(ix["shards"], json.loads((REAL50B / rman["kinds"][kind]["index"]).read_text())["shards"])
+            seen = set()
+            for n, hh in enumerate(ix["hashes"]):
+                if not hh:
+                    continue
+                obj = json.loads(gzip.decompress((data / f"v2/{kind}/{n:02d}.{hh}.json.gz").read_bytes()))
+                self.assertEqual(list(obj), keys)
+                self.assertEqual(obj["id"], sorted(obj["id"]))
+                for j, fid in enumerate(obj["id"]):
+                    self.assertEqual(fid % ix["shards"], n)
+                    self.assertEqual([obj[k][j] for k in ("t", "y", "l")], [films[fid][k] for k in ("t", "y", "l")])
+                if kind == "labels":
+                    self.assertEqual(set(obj["p"]), {None})
+                seen |= set(obj["id"])
+            self.assertEqual(seen, members, kind)
+        bix = json.loads((data / man["kinds"]["bm25"]["index"]).read_text())
+        self.assertEqual((bix["format_version"], bix["doc_key"]), (2, "tmdb_id"))
+        self.assertNotIn("docs", bix)
+        self.assertEqual([p for p in (data / "v2" / "bm25").iterdir() if p.name.startswith("docs.")], [])
+        n_post, dls = 0, {}
+        for n, hh in enumerate(bix["hashes"]):
+            if hh:
+                for term, e in binfmt.read_bm25_shard(gzip.decompress(
+                        (data / f"v2/bm25/{n:02d}.{hh}.bin.gz").read_bytes())).items():
+                    ids, dl = e[1], e[3]
+                    self.assertTrue(set(ids) <= set(films))
+                    for i, d in zip(ids, dl):
+                        self.assertEqual(dls.setdefault(i, d), d)  # one dl per document across terms
+                    n_post += len(ids)
+        self.assertEqual(n_post, bix["postings"])
+        self.assertLessEqual(len(dls), bix["N"])
+
+    @unittest.skipUnless((REAL50B / "manifest.json").is_file(), "local P2B 50K build not present")
+    def test_faithful_p2b_full_shape_shard_counts(self):
+        """--kind sets labels/poollabels/bm25 shard counts (E1 shape uses 2048/512/2048); small films to stay fast."""
+        out = self.tmp / "e1"
+        s = synth_site.build_faithful(REAL50B, out, {"labels": (128, 0), "poollabels": (32, 0), "bm25": (64, 0)}, 2,
+                                      120, n_films=3000, n_pool=700)
+        self.assertEqual(check_site.check(out, CFG, "test")[0], [])
+        self.assertEqual((s["films"], s["pool"]), (3000, 700))
+        man = json.loads((out / "data" / "manifest.json").read_text())
+        for kind, n in (("labels", 128), ("poollabels", 32), ("bm25", 64)):
+            self.assertEqual(json.loads((out / "data" / man["kinds"][kind]["index"]).read_text())["shards"], n)
+
+    @unittest.skipUnless((REAL50B / "manifest.json").is_file(), "local P2B 50K build not present")
+    def test_mirror_p2b_shape_passes_and_has_no_poster_paths(self):
+        out = self.tmp / "m"
+        synth_site.build(REAL50B, out, {}, 1, 600)
+        self.assertEqual(check_site.check(out, CFG, "test")[0], [])
+        rk, sk = per_kind(build_files(REAL50B)), per_kind(data_files(out))
+        self.assertEqual({k: v[0] for k, v in rk.items()}, {k: v[0] for k, v in sk.items()})
+        _, keys = strings_and_keys(out)
+        self.assertIn("p", keys)  # the labels column exists ...
+        for p in (out / "data" / "v2" / "labels").glob("*.json.gz"):
+            self.assertEqual(set(check_site.load_json(p)["p"]), {None})  # ... and is always null
 
 
 if __name__ == "__main__":

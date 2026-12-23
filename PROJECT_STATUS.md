@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-22 by 00. Phase: **P2A 50K engineering proof done; gate report waiting for the owner** (plan and owner decisions:
+Last updated: 2026-12-22 by 00. Phase: **P2B licensing-independent engineering, in progress** (owner approval 2026-12-23) (plan and owner decisions:
 `docs/agents/reports/P2A-00-chief-orchestrator.md`). P1 proof slice is on `main`.
 
 ## P2A (owner approval 2026-12-22)
@@ -73,12 +73,100 @@ Last updated: 2026-12-22 by 00. Phase: **P2A 50K engineering proof done; gate re
 - **New TMDB snapshot 2026-12-22** (owner, 2026-12-23): `cinematic.sqlite` replaced; old 2026-12-15 kept as
   `cinematic.previous.sqlite`. 00 diff (read-only, by tmdb_id): films 1,290,468 (+4,133 new, −895 removed), 1,483
   overviews changed (1,107 ≥ 150 chars), 878 titles, 4,604 posters; E1 1,222,899. Existing builds stay on
-  2026-12-15. 02 refreshing: snapshot read from `_meta`, pool flags rebuilt, new 50K sample, eval-pair impact.
+  2026-12-15. 02 done (`SNAPSHOT_2026-12-22.md`): pool 279,624 → 280,123 (+726 / −227;
+  305 pool overviews changed); E1 with poster 944,187. Eval pairs: no member removed or text-changed (1 title, 1
+  year edit). New sample `data/corpus/proof-s50000-2026-12-22/` (49,706 shared with old; 11,472 pool); pool flags
+  one file per snapshot; checkers read `_meta`; old samples rebuild identically from `cinematic.previous.sqlite`.
+  00 re-checked counts, snapshot tag, 59 vectors needed, checker ALL PASS. 03 running.
+  02 committed a531795 (owner request). **07 re-export paused** (owner, 2026-12-23): the owner's parallel P2B
+  session has uncommitted edits in src/storyforensics/export/, web/, infra/ and docs; 00 commits only its own
+  agents' files by name until that work settles.
+  03 done (`P2A_SNAPSHOT_REGRESSION.md`, sample-only, not sfb-v1): 57 vectors embedded + 2 reused from P1 (11,413
+  from cache); 11,472 lists; BM25 N 40,472. **No regression** on the same 140 pairs: strict P@10/R@10/NDCG@10
+  0.0735/0.7007/0.5470 both; lenient NDCG 0.4265 → 0.4262 (CI includes 0); remakes 18/20 both; hard negatives 2/3
+  both; golden top-5 10/10 identical. No improvement either (same misses). List overlap median Jaccard@50 0.96 (not
+  quality). 00 re-checked lists (50 each, no self, all in new pool, tagged 2026-12-22); old outputs untouched
+  (mtimes 2026-12-22). Found: the vector-cache loader matched tmdb_id only, so after 03's append an old-slice re-run
+  would have taken new vectors; the owner's P2B session fixed it (match tmdb_id + text_md5).
   Then 03 (incremental vectors via text-MD5 cache, neighbours, BM25) and 07 (re-export).
+  Owner approved this order (2026-12-23) with restrictions: old snapshot and builds untouched; no mixing of
+  snapshots; no full-pool embedding, no full 1.22 M export, no publishing real data; keep reproducibility and the
+  eval benchmarks. 03 also compares retrieval vs the previous sample; 07 puts the snapshot date in build id and
+  manifest. Then a consolidated old-vs-new report; full-pool processing waits for owner approval.
+  Added (owner, 2026-12-23): 03 writes a retrieval-quality regression report, old vs new 50K, where labels allow:
+  P@10, R@10, NDCG@10, false positives (hard negatives), cross-language, search latency, list overlap (not a quality
+  metric by itself), expected top results. Final report separates Measured from Estimate and names any regression
+  before recommending the next phase.
 - Poster 4 s timer (08, `POSTER_TIMEOUT_MS` in web/js/util.js; session switch after a real error or 2 timeouts):
   web 1062 passed, UI 14 (re-run by 00). Owner confirmed in their Chrome (Zscaler): posters in about 4 s.
 - Gate report: `P2A-00` "Gate report". Full export not started; waiting for the owner.
 - Poster URL loading: Unverified here (Zscaler blocks image.tmdb.org).
+
+## P2B (owner approval 2026-12-23)
+Approved: steps 3-6 of the gate report (payload fixes A/B/C, desktop+mobile benchmarks, 09 independent re-measure,
+06 wording review, 03 scalable neighbour builder, full-pool embedding PLAN only). Restrictions: no full-pool
+embedding run, no full 1.22M export, no real data published, no production `deploy` branch, no wsrv.nl or other
+image proxy until licensing is resolved, source data read-only, keep the two-branch architecture, no duplicate P1S
+work. No commit or push until the visible-Chrome timer check (owner's Chrome, Claude in Chrome) and QA are done.
+- wsrv.nl: owner chose "off by default" (ADR 0004 Amendment 2): build-time flag, off everywhere, CSP without
+  wsrv.nl, checker rejects activation without an owner-approved config flag. Not a licensing approval.
+- Running: 07 payload fixes A/B/C; 03 blocked top-k builder + embedding plan; 06 full wording review; 08 proxy flag
+  + timer without fallback; 10 checker/CSP for the flag. Then 08 reader for A/B/C, phone fixes; 09 re-measure.
+- Local commit 61842f1 (MIT licence, README) is the owner's, not pushed.
+- 06 wording review: 3 must-fix, 9 should-fix (`docs/research/evidence/P2B_UI_WORDING_REVIEW.md`); 08 applied all;
+  06 re-review: all 12 pass; N1 leftover (`investigate.js:56` "in no indexed synopsis") for 08.
+- 08 flag: `POSTER_PROXY_ENABLED = false` in `web/js/poster-proxy.js`; CSP `img-src 'self' https://image.tmdb.org`;
+  timer marks `data-poster-state=slow` and `sf:poster-timeout`, no switch. web 1088, UI 14 (00 re-ran).
+- 10 flag: `[features] poster_proxy = false`; checker rejects proxy hosts in CSP and any non-false flag assignment;
+  public mode needs an owner approval date. test_check_site 57, serve 6, synth 14, publish 89 (10).
+- 07 A/B/C: build `2026-12-15-c8467f76-s50000-dirty` (301 files, 18,651,356 B; 00 re-counted), BM25 format 2 (no
+  docs file), `labels` kind (2,048 shards full), cards removed. Validation 54/54, s5000 46/46 byte-identical, unit
+  26 OK (00 re-ran in `.venv-embed`). Full E1 ≈ 438 MB (≤ 455), ≈ 7,294 files (Estimate). Full-scale cold: Explore
+  6.1 MB → 66 KB; 3-term query + 10 labels 4.79 MB → 426 KB; pool film page 4.50 MB → ≈ 550 KB (10 rows titled).
+  00 chose option B2 (pool-only labels, +512 files) to cut 50-row titling from ≈ 1.45 MB to ≈ 0.5 MB; 07 building.
+  Web tests fail on the newest build until 08 implements the new reader (expected).
+- 07 B2 done: build `2026-12-15-8f9d318f-s50000-dirty` (323 files, 18,866,622 B), validation 57/57 (P2B-07 addendum).
+- Vector-loader fix committed alone as 69a63b7 (owner-approved, SESSION_SPLIT order 1; not pushed). Measured before
+  commit: 10 films have two rows in the Qwen3 cache `10eadc5018d5`; `load_vecs` returns the exact row for all 11,544
+  (tmdb_id, text_md5) pairs. SNAP may now rebuild 2026-12-15 slices.
+- **50K re-export on snapshot 2026-12-22 done** (P2B, 2026-12-23): profile `proof-s50000-2026-12-22` (same moduli
+  84/21/80/84/21, re-derived from 50,000/1,222,899 and 11,472/280,123). Build `2026-12-22-1ab339b2-s50000-dirty`:
+  manifest `snapshot_date` 2026-12-22, corpus `2026-12-22-1ec7b2b5-s50000-dirty`; 323 files, 18,858,598 B + manifest;
+  50,000 films, 11,472 pool / lists / poollabels, bm25 N 40,472, 38,597 with poster. Validation 57/57 incl. 03's new
+  golden (G1) and E9 in-process repeat; separate-process repeat byte-identical over all 323 files (Measured).
+  Export unit tests take `SF_TEST_SLICE50`: 22 OK on this build, 5 s5000 tests skipped (no s5000 build for the
+  current commit). Old 2026-12-15 builds untouched. Next: 08 reader + 10 checker for labels/poollabels/bm25 2; 09.
+- 10 done (`P2B-10`): site.toml labels/poollabels fields; check_site rules for labels/poollabels shards, index-hash
+  files, bm25 format 2, no cards; synth `--faithful` emits P2B kinds with exact real counts (fixes 14,746/49,328).
+  00 re-ran: test_check_site 76 OK, serve 6 OK, synth 19 OK, publish 89/89; check_site on the assembled
+  2026-12-22 build (`--noindex`): only error is the dirty build id (expected). Proxy flag unchanged (false).
+  10's synthetic scratch sites (~493 MB, incl. the E1 shape) deleted from the session scratchpad (owner, 2026-12-23).
+- 08 done (`P2B-08`): reader for bm25 format 2, labels, poollabels, no cards; Explore pages through labels shards;
+  N1 applied; phone fixes (modulepreload, film page without worker, early data reads). 00 re-ran: web 1227 passed
+  (golden 10/10 on 8f9d318f and 1ab339b2, max diff 4.98e-7), UI 14 pass; flag false, CSP `img-src 'self'
+  https://image.tmdb.org`; check_site on assembled 1ab339b2 + new web: only the dirty build id. 08's own slow4g
+  emulation (local HTTP/1.1): landing 4.2 s and search p95 4.0 s pass, Jaws film page 9.2 s fails (target 2 s;
+  needs a 07/00 data or target decision). 4 new strings need 06 review. 09 re-measure started.
+- 09 re-measure done (`docs/qa/P2B_50K_RESULTS.md`, `P2B-09`; emulated, 1280x900): landing passes both profiles; cold
+  Jaws film page fails both (laptop 1,400 ms vs 1 s, phone 9,182 ms vs 2 s); phone search row 1 p95 misses 4,000 ms
+  narrowly (pooled 4,018 ms, 6 of 7 passes miss), laptop passes. Owner: the search miss does not hold the commit.
+  Golden 10/10, no wsrv.nl request. Phone film page: ~3.45 s is bandwidth floor, ~5.2 s round trips (09).
+  **Regression vs P2A** (no target): ranked list for a new query in a session that already searched, median 134 → 197
+  ms laptop, 840 → 1,280 ms phone; larger term shards suspected (Unverified). Remaining repeats skipped (owner).
+- 06 reviewed 08's new strings (`P2B_UI_WORDING_REVIEW.md` §7-8): U1 title-search claim, U2 words that failed to load,
+  U3 details that failed to load. 08 fixed all three plus the Explore title-search race; 06 re-checked in the source:
+  pass, nothing blocks the commit. Before any deploy: R1 words typed during a running search are struck as "in no
+  indexed synopsis" (from code, not reproduced), R2 "1 words" plural; R3 optional.
+- Owner (2026-12-23) approved the P2B commit and push of `main` with the repeat-search slowdown as a known issue.
+- Pre-commit checks by 00 (2026-12-23, Measured): web 1236, UI 21, check_site 76, serve 6, synth 19, publish 89/89,
+  export 27 (none skipped), s5_blocked and s3_cache OK. Fresh local builds `2026-12-15-f8782704-s5000-dirty` (46/46)
+  and `2026-12-22-119f20bf-s50000-dirty` (57/57); the latter's data files equal the build 09 measured, except the
+  audit file named after the build id. No secrets, emails or bulk catalogue data found in the files to commit.
+- Owner (2026-12-23): after 09 finishes, 08 applies U1-U3 and the "Show more" fix; commit P2B once 06 has re-checked
+  them. This replaces the earlier rule that the commit waits for the owner's Chrome timer check; that check stays
+  open. Owner then approved pushing `main` to origin after that commit (includes 69a63b7). P2B files by name; SNAP's own files stay out (`SESSION_SPLIT.md`).
+- SNAP (from `SNAP-00-cleanup-2026-12-23.md`): owner accepted ADR 0005 Amendment 1. GitHub Pages disabled,
+  `pages-test` branches and `data/synth/` removed (owner-approved).
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.

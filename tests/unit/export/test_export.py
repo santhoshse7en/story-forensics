@@ -10,6 +10,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import os
 import shutil
 import tempfile
 import unittest
@@ -44,9 +45,13 @@ def _current_site_v2(slice_name="proof-s50000"):
         return None
 
 
-SITE50 = _current_site_v2()
-IDX50 = ROOT / "data" / "index" / "proof-s50000"
-GOLDEN50 = ROOT / "experiments" / "retrieval" / "p1s" / "golden" / "bm25_proof_s50000.json"
+# 50K slice under test: SF_TEST_SLICE50=proof-s50000-2026-12-22 runs the same tests on the 2026-12-22 snapshot build.
+SLICE50 = os.environ.get("SF_TEST_SLICE50", "proof-s50000")
+# (pool films, bm25 N) per slice: 02/03 manifests (P2A-02, P2A-03; SNAPSHOT_2026-12-22, P2A_SNAPSHOT_REGRESSION).
+EXPECT50 = {"proof-s50000": (11485, 40478), "proof-s50000-2026-12-22": (11472, 40472)}[SLICE50]
+SITE50 = _current_site_v2(SLICE50)
+IDX50 = ROOT / "data" / "index" / SLICE50
+GOLDEN50 = ROOT / "experiments" / "retrieval" / "p1s" / "golden" / f"bm25_{SLICE50.replace('-', '_')}.json"
 TITLE_GOLDEN = Path(__file__).resolve().parent / "golden" / "title_norm_v1.json"
 IDX = ROOT / "data" / "index" / "proof-s5000"
 GOLDEN = ROOT / "experiments" / "retrieval" / "p1s" / "golden" / "bm25_proof_s5000.json"
@@ -83,6 +88,32 @@ class Format(unittest.TestCase):
         docs = [(3, 10), (70000, 65535)]
         self.assertEqual(binfmt.read_bm25_docs(binfmt.write_bm25_docs(docs)), docs)
 
+    def test_bm25_v2_roundtrip_and_layout(self):
+        """Format 2 (backend.md 2.9): per term df, then tmdb_id gaps, then u8 tfs, then varint doc lengths."""
+        terms = [("caf", [2, 300, 1887664], [1, 2, 300], [5, 200, 127]), ("zebra", [7], [1], [128])]
+        buf = binfmt.write_bm25_shard_v2(12, terms)
+        self.assertEqual(binfmt.read_header(buf), {"kind": 2, "format_version": 2, "flags": 0, "count": 2,
+                                                   "shard": 12})
+        self.assertEqual(binfmt.read_bm25_shard(buf), {"caf": (3, [2, 300, 1887664], [1, 2, 255], [5, 200, 127]),
+                                                       "zebra": (1, [7], [1], [128])})
+        body = buf[16:]
+        exp = (b"caf\x00\x03" + b"\x02" + binfmt.varint(298) + binfmt.varint(1887364) + bytes([1, 2, 255])
+               + b"\x05" + binfmt.varint(200) + b"\x7f" + b"zebra\x00\x01\x07\x01" + binfmt.varint(128))
+        self.assertEqual(body, exp)
+        with self.assertRaises(ValueError):
+            binfmt.write_bm25_shard_v2(0, [("x", [5, 5], [1, 1], [1, 1])])     # ids must strictly ascend
+        with self.assertRaises(ValueError):
+            binfmt.write_bm25_shard_v2(0, [("x", [5], [1], [])])               # ragged columns
+
+    def test_labels_obj(self):
+        from storyforensics.export.build import LABEL_KEYS, label_of, labels_obj
+        a = {"id": 9, "t": "B", "l": "en", "x": "", "m": "0", "tr": "none"}
+        b = {"id": 2, "t": "A", "y": 1999, "l": "fr", "x": "y", "m": "1", "tr": "dense", "p": "/a.jpg"}
+        self.assertEqual(labels_obj([label_of(a), label_of(b)]),
+                         {"id": [2, 9], "t": ["A", "B"], "y": [1999, None], "l": ["fr", "en"],
+                          "p": ["/a.jpg", None], "tr": ["dense", "none"]})
+        self.assertEqual(LABEL_KEYS, ["id", "t", "y", "l", "p", "tr"])
+
     def test_gzip_deterministic(self):
         a, b = gz(b"hello" * 100), gz(b"hello" * 100)
         self.assertEqual(a, b)
@@ -112,8 +143,15 @@ class Format(unittest.TestCase):
         self.assertEqual(term_shard("shark", 160), __import__("zlib").crc32(b"shark") % 160)
         from storyforensics.export.build import FULL_V2, PROFILES, V1
         self.assertEqual((V1.schema, V1.films_mod, V1.nb_mod, V1.bm25_shards), (1, 512, 512, 4096))
-        self.assertEqual((FULL_V2.films_mod, FULL_V2.nb_mod, FULL_V2.bm25_shards), (2048, 512, 4096))
+        self.assertEqual((FULL_V2.films_mod, FULL_V2.nb_mod, FULL_V2.bm25_shards, FULL_V2.labels_mod,
+                          FULL_V2.pool_labels_mod), (2048, 512, 2048, 2048, 512))
+        self.assertEqual((V1.labels_mod, V1.pool_labels_mod), (0, 0))
+        self.assertEqual(PROFILES["proof-s50000"].pool_labels_mod, round(512 * 11485 / 279624))
         self.assertEqual(PROFILES["proof-s50000"].films_mod, round(2048 * 50000 / 1219849))
+        self.assertEqual(PROFILES["proof-s50000"].labels_mod, PROFILES["proof-s50000"].films_mod)
+        self.assertEqual(PROFILES["proof-s50000-2026-12-22"].pool_labels_mod, round(512 * 11472 / 280123))
+        self.assertEqual(PROFILES["proof-s50000-2026-12-22"].films_mod, round(2048 * 50000 / 1222899))
+        self.assertEqual(PROFILES["proof-s50000-2026-12-22"], PROFILES["proof-s50000"])
 
     def test_title_norm_golden(self):
         g = json.loads(TITLE_GOLDEN.read_text())
@@ -245,26 +283,32 @@ class ProofSlice(unittest.TestCase):
             self.assertTrue(any(c.startswith("E2/E3 no denied keys") for c in failed), failed)
 
 
-@unittest.skipUnless(SITE50 and IDX50.is_dir(), "proof-s50000 export or 03 index not present")
+@unittest.skipUnless(SITE50 and IDX50.is_dir(), f"{SLICE50} export or 03 index not present")
 class P2A50K(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import pyarrow.parquet as pq
         cls.site = Site(SITE50)
         cls.corpus = {r["id"]: r for r in pq.read_table(
-            ROOT / "data/corpus/proof-s50000/corpus.parquet",
+            ROOT / "data" / "corpus" / SLICE50 / "corpus.parquet",
             columns=["id", "title", "original_title", "year", "overview", "poster_path", "in_pool", "tier"]).to_pylist()}
 
     def test_manifest_schema2_partition(self):
         m = self.site.manifest
         self.assertEqual(m["schema_version"], 2)
-        self.assertEqual((m["partition"]["films_mod"], m["partition"]["nb_mod"], m["partition"]["bm25_shards"]),
-                         (84, 21, 160))
+        self.assertEqual((m["partition"]["films_mod"], m["partition"]["nb_mod"], m["partition"]["bm25_shards"],
+                          m["partition"]["labels_mod"], m["partition"]["pool_labels_mod"]), (84, 21, 80, 84, 21))
+        self.assertEqual(m["kinds"]["poollabels"]["format_version"], 1)
+        self.assertEqual(m["counts"]["poollabels"], EXPECT50[0])
+        self.assertNotIn("cards", m["kinds"])
+        self.assertEqual(m["kinds"]["labels"]["format_version"], 1)
+        self.assertEqual(m["kinds"]["bm25"]["format_version"], 2)
+        self.assertNotIn("docs", self.site.ix["bm25"])
         self.assertEqual(m["partition"]["full_scale"]["films_mod"], 2048)
         self.assertEqual(self.site.ix["films"]["shards"], 84)
         self.assertEqual(m["counts"]["published_films"], 50000)
-        self.assertEqual(m["counts"]["pool_films"], 11485)
-        self.assertEqual(self.site.ix["bm25"]["N"], 40478)
+        self.assertEqual(m["counts"]["pool_films"], EXPECT50[0])
+        self.assertEqual(self.site.ix["bm25"]["N"], EXPECT50[1])
         self.assertTrue(m["kinds"]["films"]["index"].startswith("v2/films/index."))
         self.assertIs(m["public"], False)
         self.assertIs(m["test_only"], True)
@@ -306,6 +350,62 @@ class P2A50K(unittest.TestCase):
                 self.assertLessEqual(abs(r[1] - e["score"]), g["score_tolerance"])
             self.assertEqual(len(res), q["n_scored"])
 
+    def test_labels_match_corpus(self):
+        for i, r in list(self.corpus.items())[::499]:
+            lab = self.site.label(i)
+            self.assertEqual((lab["id"], lab["t"], lab["y"], lab["p"]), (i, r["title"], r["year"], r["poster_path"] or None))
+            self.assertEqual(lab["tr"], r["tier"])
+            self.assertEqual(lab["tr"] in self.site.ix["labels"]["pool_tiers"], bool(r["in_pool"]))
+            rec = self.site.film(i)
+            self.assertEqual((lab["t"], lab["y"], lab["l"], lab["p"], lab["tr"]),
+                             (rec["t"], rec.get("y"), rec["l"], rec.get("p"), rec["tr"]))
+        self.assertIsNone(self.site.label(3))                   # not a published id
+
+    def test_poollabels_title_every_neighbour(self):
+        """Option B2: every neighbour row of a pool film is titled from poollabels (t, y, l = films record)."""
+        s = Site(SITE50)
+        for film in (578, 238):
+            for nid, _, _ in s.neighbours(film):
+                pl = s.label(nid, "poollabels")
+                rec = s.film(nid)
+                self.assertEqual(pl, {"id": nid, "t": rec["t"], "y": rec.get("y"), "l": rec["l"]})
+        nonpool = next(i for i, r in self.corpus.items() if not r["in_pool"])
+        self.assertIsNone(s.label(nonpool, "poollabels"))
+
+    def test_bm25_v2_needs_no_docs_file(self):
+        """A cold query reads only the bm25 index and the query terms' shards (format 2)."""
+        s = Site(SITE50)
+        s.fetched.clear()
+        res = s.search("shark beach town")
+        self.assertTrue(res and all(f.startswith("v2/bm25/") and "docs" not in f for f in s.fetched), s.fetched)
+        self.assertLessEqual(len(s.fetched), 3)
+        df, ids, tfs, dls = s.postings("shark")
+        self.assertEqual(ids, sorted(set(ids)))
+        self.assertTrue(set(ids) <= set(self.corpus))
+        self.assertTrue(all(len(self.corpus[i]["overview"] or "") >= 40 for i in ids))
+
+    def test_validator_catches_labels_tampering(self):
+        from storyforensics.export.validate import validate
+        with tempfile.TemporaryDirectory() as d:
+            tree = Path(d) / "t"
+            shutil.copytree(self.site.dir, tree)
+            files = sorted((tree / "v2" / "labels").glob("0*.json.gz"))
+            obj = json.loads(gzip.decompress(files[3].read_bytes()))
+            obj["t"][0] = obj["t"][0] + " (changed)"            # value tamper -> L2
+            files[3].write_bytes(gz(dumps(obj)))
+            obj = json.loads(gzip.decompress(files[5].read_bytes()))
+            obj["x"] = [""] * len(obj["id"])                    # extra key -> E1, L1
+            files[5].write_bytes(gz(dumps(obj)))
+            g = sorted((tree / "v2" / "poollabels").glob("*.json.gz"))[2]
+            obj = json.loads(gzip.decompress(g.read_bytes()))
+            obj["y"][0] = 1800                                  # value tamper -> PL2
+            g.write_bytes(gz(dumps(obj)))
+            rep = validate(ROOT, SLICE50, tree, determinism=False)
+            failed = {c["id"] for c in rep.checks if not c["ok"]}
+            self.assertFalse(rep.ok)
+            for prefix in ("E7 audit bytes", "E1 labels keys", "L1 labels", "L2 labels", "PL2 poollabels"):
+                self.assertTrue(any(c.startswith(prefix) for c in failed), (prefix, failed))
+
     def test_validator_catches_title_tampering(self):
         from storyforensics.export.validate import validate
         with tempfile.TemporaryDirectory() as d:
@@ -315,7 +415,7 @@ class P2A50K(unittest.TestCase):
             obj = json.loads(gzip.decompress(f.read_bytes()))
             obj["vote_count"] = [1] * len(obj["id"])
             f.write_bytes(gz(json.dumps(obj).encode()))
-            rep = validate(ROOT, "proof-s50000", tree, determinism=False)
+            rep = validate(ROOT, SLICE50, tree, determinism=False)
             failed = {c["id"] for c in rep.checks if not c["ok"]}
             self.assertFalse(rep.ok)
             self.assertTrue(any(c.startswith("E7 audit bytes") for c in failed), failed)

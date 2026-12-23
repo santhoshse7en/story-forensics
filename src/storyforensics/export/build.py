@@ -8,6 +8,8 @@ Two schemas (backend.md 2.8):
   2  ADR 0005 families: film records for every film of the slice (non-pool films included), title index for every
      film, neighbours for pool films, bm25 over films with overview >= min chars; shard counts are build
      parameters (Params) recorded in the kind indexes and the manifest; paths v2/.
+     P2B revision (backend.md 2.9): labels kind (id -> t, y, l, p, tr; every film; tmdb_id mod labels_mod) replaces
+     the pool-only cards file; bm25 format 2 puts tmdb_id and doc length into the postings (no docs file).
 """
 from __future__ import annotations
 
@@ -33,7 +35,10 @@ SCHEMA_VERSION = 1  # schema of the default (proof-s5000) profile; Params.schema
 FORMATS = {"cards": 1, "films": 2, "neighbours": 1, "bm25": 1, "lookup": 1}
 # Schema 2 (backend.md 2.8): films 3 = records for non-pool films too (tr "lexical"/"none", x may be ""), pool flag
 # defined by films index `pool_tiers`; new kind titles 1.
-FORMATS_V2 = {"cards": 1, "films": 3, "neighbours": 1, "bm25": 1, "lookup": 1, "titles": 1}
+# P2B (backend.md 2.9): bm25 2 = postings (tmdb_id gap, tf, dl), no docs file; new kind labels 1; no cards kind.
+FORMATS_V2 = {"films": 3, "neighbours": 1, "bm25": 2, "lookup": 1, "titles": 1, "labels": 1, "poollabels": 1}
+POOL_LABEL_KEYS = ["id", "t", "y", "l"]   # poollabels (P2B option B2): pool films only, titles for neighbour rows
+LABEL_KEYS = ["id", "t", "y", "l", "p", "tr"]   # columnar labels (backend.md 2.9); every key is a films key
 POOL_TIERS = ["dense", "dense_dna"]
 E1_FILMS = 1_219_849          # 02, P2A-02 (Measured): full explorable set the schema-2 moduli are scaled against
 
@@ -46,18 +51,24 @@ class Params:
     nb_mod: int = N_SHARDS
     bm25_shards: int = N_TERM_SHARDS
     title_cap_bytes: int = 65_536
+    labels_mod: int = 0           # schema 2 only (P2B): labels shards; 0 = no labels kind (schema 1)
+    pool_labels_mod: int = 0      # schema 2 only (P2B option B2): poollabels shards (pool films); 0 = none
 
     def as_dict(self) -> dict:
         return asdict(self)
 
 
 V1 = Params()
-FULL_V2 = Params(schema=2, films_mod=2048, nb_mod=512, bm25_shards=4096)
+# P2B: bm25 4,096 -> 2,048 term shards and labels 2,048 shards, so the full E1 file count stays ~7,300 (P2B-07).
+FULL_V2 = Params(schema=2, films_mod=2048, nb_mod=512, bm25_shards=2048, labels_mod=2048, pool_labels_mod=512)
 # proof-s50000: moduli scaled so per-shard bytes match the full E1 build (P2A-07):
 #   films 2048 x 50,000 / 1,219,849 = 83.9 -> 84; neighbours 512 x 11,485 / 279,624 = 21.0 -> 21;
-#   bm25 4,096 x 1,006,939 postings / ~25.8 M (03's Heaps Estimate at 1,036,958 docs) = 159.9 -> 160.
-PROFILES = {"proof-s5000": V1,
-            "proof-s50000": Params(schema=2, films_mod=84, nb_mod=21, bm25_shards=160)}
+#   bm25 2,048 x 1,006,939 postings / ~25.8 M (03's Heaps Estimate at 1,036,958 docs) = 79.9 -> 80;
+#   labels as films (every film, tmdb_id mod): 84; poollabels as neighbours (pool films): 512 x 11,485 / 279,624 -> 21.
+S50000_V2 = Params(schema=2, films_mod=84, nb_mod=21, bm25_shards=80, labels_mod=84, pool_labels_mod=21)
+# proof-s50000-2026-12-22 (snapshot 2026-12-22, 02 SNAPSHOT_2026-12-22): same moduli. Re-derived: films
+#   2048 x 50,000 / 1,222,899 = 83.7 -> 84; neighbours and poollabels 512 x 11,472 / 280,123 = 21.0 -> 21.
+PROFILES = {"proof-s5000": V1, "proof-s50000": S50000_V2, "proof-s50000-2026-12-22": S50000_V2}
 
 
 def default_params(slice_name: str) -> Params:
@@ -213,6 +224,18 @@ def film_record(r, p_re: re.Pattern, deny_res=()) -> tuple[dict, bool]:
     return rec, was_cut
 
 
+def label_of(rec: dict) -> tuple:
+    """Labels row (backend.md 2.9) from a films record: same values as the record, null where the record omits a key."""
+    return (rec["id"], rec["t"], rec.get("y"), rec["l"], rec.get("p"), rec["tr"])
+
+
+def labels_obj(rows: list[tuple], keys: list[str] = LABEL_KEYS) -> dict:
+    """Columnar labels shard, sorted by id: {"id","t","y","l","p","tr"} (poollabels: {"id","t","y","l"});
+    y and p are null when unknown/absent."""
+    rows = sorted(rows)
+    return {k: [r[j] for r in rows] for j, k in enumerate(keys)}
+
+
 def kind_index(tree: Tree, kind: str, params: dict, hashes: list, fmts: dict = FORMATS) -> str:
     obj = {"kind": kind, "format_version": fmts[kind], **params, "hashes": hashes}
     return tree.add(kind, "index", "json", dumps(obj), compress=False)
@@ -251,14 +274,20 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
     withheld = [r["id"] for r in films if x_withheld(r, deny_res)]
     n_poster = sum(1 for r in films if r["poster_path"])
     cards = {"id": [], "t": [], "y": [], "l": []}
+    lab_shards: dict[int, list] = {}
+    pl_shards: dict[int, list] = {}
     for r in films:
         rec, was_cut = film_record(r, p_re, deny_res)
         n_cut += was_cut
         written_keys |= rec.keys()
         shards.setdefault(film_shard(rec["id"], fm), []).append(rec)
-        if r["in_pool"]:  # cards: pool films only (schema 1: all published films are pool films)
+        if params.schema == 1:  # cards (schema 1 only): every published film is a pool film
             cards["id"].append(rec["id"]); cards["t"].append(rec["t"])
             cards["y"].append(rec.get("y")); cards["l"].append(rec["l"])
+        else:                   # labels (schema 2, P2B): every film, columnar, tmdb_id mod labels_mod
+            lab_shards.setdefault(film_shard(rec["id"], params.labels_mod), []).append(label_of(rec))
+            if r["in_pool"]:    # poollabels (option B2): id, t, y, l of pool films, tmdb_id mod pool_labels_mod
+                pl_shards.setdefault(film_shard(rec["id"], params.pool_labels_mod), []).append(label_of(rec)[:4])
     film_hashes = [None] * fm
     for s in sorted(shards):
         rel = tree.add("films", shard_stem(s, fm), "json", dumps(shards[s]), compress=True)
@@ -274,8 +303,34 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
     elif withheld:
         raise ValueError(f"schema 1 build has overviews with denied strings: {withheld[:5]}")
     films_ix = kind_index(tree, "films", fix, film_hashes, fmts)
-    cards_rel = tree.add("cards", "cards", "json", dumps(cards), compress=True)
-    written_keys |= set(cards)
+    cards_rel = labels_ix = pl_ix = None
+    if params.schema == 1:
+        cards_rel = tree.add("cards", "cards", "json", dumps(cards), compress=True)
+        written_keys |= set(cards)
+    else:
+        lm = params.labels_mod
+        lab_hashes = [None] * lm
+        for sh in sorted(lab_shards):
+            obj = labels_obj(lab_shards[sh])
+            rel = tree.add("labels", shard_stem(sh, lm), "json", dumps(obj), compress=True)
+            lab_hashes[sh] = rel.split(".")[1]
+        labels_ix = kind_index(tree, "labels", {
+            "shards": lm, "key": f"tmdb_id mod {lm}",
+            "pattern": f"{v}/labels/{{{'s' * shard_width(lm)}}}.{{h16}}.json.gz",
+            "columns": LABEL_KEYS, "records": len(ids), "pool_tiers": POOL_TIERS,
+            "pool_records": len(pool_ids), "p_published": sum(1 for vv in lab_shards.values() for x in vv if x[4]),
+            "p_url": "https://image.tmdb.org/t/p/{size}{p}"}, lab_hashes, fmts)
+        pm = params.pool_labels_mod
+        pl_hashes = [None] * pm
+        for sh in sorted(pl_shards):
+            obj = labels_obj(pl_shards[sh], POOL_LABEL_KEYS)
+            rel = tree.add("poollabels", shard_stem(sh, pm), "json", dumps(obj), compress=True)
+            pl_hashes[sh] = rel.split(".")[1]
+        pl_ix = kind_index(tree, "poollabels", {
+            "shards": pm, "key": f"tmdb_id mod {pm}",
+            "pattern": f"{v}/poollabels/{{{'s' * shard_width(pm)}}}.{{h16}}.json.gz",
+            "columns": POOL_LABEL_KEYS, "records": len(pool_ids),
+            "use": "titles of neighbour-list rows (every neighbour is a pool film)"}, pl_hashes, fmts)
 
     # --- titles (schema 2) --------------------------------------------------------------------------
     titles_ix, n_title_entries, title_leaves = None, 0, {}
@@ -328,8 +383,12 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
     doc_ids = bm25_doc_ids(films, inp.bm25_meta, params)
     if docs["tmdb_id"].tolist() != doc_ids or docs["doc"].tolist() != list(range(len(doc_ids))):
         raise ValueError("bm25 docs do not match the published films in its scope, in tmdb_id order")
-    docs_rel = tree.add("bm25", "docs", "bin", binfmt.write_bm25_docs(
-        list(zip(docs.tmdb_id.astype(int).tolist(), docs.doc_length.astype(int).tolist()))), compress=True)
+    doc_tid = docs.tmdb_id.astype(int).tolist()
+    doc_len = docs.doc_length.astype(int).tolist()
+    bm_fmt = fmts["bm25"]
+    docs_rel = None
+    if bm_fmt == 1:   # format 1: separate docs file (doc id -> tmdb_id, dl); format 2 puts both in the postings
+        docs_rel = tree.add("bm25", "docs", "bin", binfmt.write_bm25_docs(list(zip(doc_tid, doc_len))), compress=True)
     post = pd.read_parquet(bdir / "postings.parquet")
     by_term: dict[str, tuple[list, list]] = {}
     denied_terms = {w for w in set(post.term.tolist()) if any(d.search(w) for d in deny_res)}
@@ -346,7 +405,12 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
         term_shards.setdefault(term_shard(term, bs), []).append((term, dl, tl))
     bm_hashes = [None] * bs
     for s in sorted(term_shards):
-        rel = tree.add("bm25", shard_stem(s, bs), "bin", binfmt.write_bm25_shard(s, term_shards[s]), compress=True)
+        if bm_fmt == 1:
+            raw = binfmt.write_bm25_shard(s, term_shards[s])
+        else:
+            raw = binfmt.write_bm25_shard_v2(s, [(w, [doc_tid[d] for d in dl], tl, [doc_len[d] for d in dl])
+                                                 for w, dl, tl in term_shards[s]])
+        rel = tree.add("bm25", shard_stem(s, bs), "bin", raw, compress=True)
         bm_hashes[s] = rel.split(".")[1]
     bmeta = inp.bm25_meta
     total_dl = int(docs.doc_length.astype(int).sum())
@@ -354,7 +418,11 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
     bix = {"shards": bs, "key": f"crc32(term utf-8) mod {bs}",
            "pattern": f"{v}/bm25/{{{'t' * shard_width(bs)}}}.{{h16}}.bin.gz",
            "empty_shard": "hash null: no term of the index falls in this shard; do not fetch, treat as no match",
-           "docs": docs_rel, "N": nd, "total_dl": total_dl, "avgdl": total_dl / nd,
+           **({"docs": docs_rel} if docs_rel else {
+               "doc_key": "tmdb_id",
+               "posting_layout": "per term: varint df; df x varint tmdb_id gap (first absolute); df x u8 tf; "
+                                 "df x varint dl"}),
+           "N": nd, "total_dl": total_dl, "avgdl": total_dl / nd,
            "k1": bmeta["k1"], "b": bmeta["b"], "tokenizer": bmeta["tokenizer"], "stopwords": bmeta["stopwords"],
            "terms": len(by_term), "postings": len(post), "idf": bmeta["idf"], "score": bmeta["score"]}
     if params.schema != 1:
@@ -385,7 +453,7 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
     counts = {"published_films": len(ids), "neighbour_lists": sum(len(vv) for vv in nb_shards.values()),
               "dna_films": 0, "pairs": 0, "overview_cut": n_cut, "films_with_p": n_p}
     kinds = {
-        "cards": {"format_version": fmts["cards"], "file": cards_rel},
+        "cards": {"format_version": FORMATS["cards"], "file": cards_rel},
         "films": {"format_version": fmts["films"], "index": films_ix},
         "neighbours": {"format_version": fmts["neighbours"], "index": nb_ix},
         "bm25": {"format_version": fmts["bm25"], "index": bm_ix},
@@ -394,13 +462,17 @@ def export(root: Path, slice_name: str, out_dir: Path, created: str | None = Non
     extra = {}
     if params.schema != 1:
         counts.update({"pool_films": len(pool_ids), "bm25_docs": nd, "title_entries": n_title_entries,
-                       "title_leaves": len(title_leaves), "cards": len(cards["id"])})
+                       "title_leaves": len(title_leaves), "labels": len(ids), "poollabels": len(pool_ids)})
         kinds["titles"] = {"format_version": fmts["titles"], "index": titles_ix}
+        kinds["labels"] = {"format_version": fmts["labels"], "index": labels_ix}
+        kinds["poollabels"] = {"format_version": fmts["poollabels"], "index": pl_ix}
+        del kinds["cards"]
         extra = {"partition": {**params.as_dict(), "full_scale": FULL_V2.as_dict(),
                                "scale_note": "proof moduli scaled so per-shard bytes match the full E1 build"
                                              if params != FULL_V2 else "full scale"},
                  "scope": {"films": "every film of the slice", "titles": "every film of the slice",
-                           "cards": "pool films only", "neighbours": "pool films only",
+                           "labels": "every film of the slice", "poollabels": "pool films only",
+                           "neighbours": "pool films only",
                            "bm25": f"films with overview >= {bmeta['min_overview_chars']} characters",
                            "pool_tiers": POOL_TIERS}}
     manifest = {

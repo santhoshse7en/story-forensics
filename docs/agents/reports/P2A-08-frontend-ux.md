@@ -174,3 +174,106 @@ after the request, never before it is near the screen.
 - **Completed:** timer, evidence-based session switch, wiring, tests, frontend.md §4.5.
 - **Pending:** browser check on a network that reaches image.tmdb.org (slow-network emulation).
 - **Blocked:** none.
+
+## P2B poster proxy flag (2026-12-23)
+
+Objective: owner decision 2026-12-23. wsrv.nl fallback behind a build-time flag, off everywhere; no wsrv.nl URL
+generated or requested when off; wsrv.nl out of the CSP; timer works without the proxy; tests. Then 06's P2B wording
+review (`docs/research/evidence/P2B_UI_WORDING_REVIEW.md`, M1-M3, S1-S9, accepted by 00). Nothing committed. No
+git command that changes files was run.
+
+### Flag
+- `web/js/poster-proxy.js` (new): `export const POSTER_PROXY_ENABLED = false;` (one line, one assignment), plus
+  the isolated proxy code (`POSTER_PROXY_BASE`, `proxyPosterUrl`). It is the only shipped file that names wsrv.nl.
+  `util.js` imports it (only importer) and re-exports the flag.
+- `web/js/util.js`: `createPosterSource(storage, opts)` takes the flag as default; `opts.proxy` is a test-only
+  override that shipped code never passes (checked by a source scan). Flag off: `src` is always TMDB, `next` is
+  always null, no session switch, no timeout count, sessionStorage never touched; `posterSource()` reads
+  sessionStorage only when the flag is on. `POSTER_FALLBACK_BASE` removed (now `POSTER_PROXY_BASE` in poster-proxy.js).
+- Enabling needs a source edit of that line, a CSP edit, 10's `config/site.toml` `[features] poster_proxy = true`
+  with an owner approval date, and new notices reviewed by 06 (frontend.md §4.5). Note for 10: `config/site.toml`
+  says the flag is in `web/js/util.js`; it is in `web/js/poster-proxy.js` (util.js only re-exports it, no assignment).
+- `web/index.html:7` CSP `img-src 'self' https://image.tmdb.org`.
+
+### Timer, flag off
+- Timeout (4,000 ms after the lazy img nears the viewport): state `slow`, src unchanged, title card stays (img
+  opacity 0); late TMDB load -> `done` (fades in); TMDB error -> `gone` (img removed, card stays). Timer cleared on
+  load, error, dispose, or img no longer in the page.
+- Observable: `data-poster-state` on the `.poster` box (`tmdb` / `slow` / `done` / `gone`; `fallback` only with the
+  flag on) and User Timing mark `sf:poster-timeout` with `detail {path, size}` (`web/ui/components.js`).
+- Headless Chrome 159 via `tests/e2e/cdp.mjs` (Measured; not the built-in browser). Site:
+  `infra/pages/assemble.sh web data/site/2026-12-15-d19561ee-s50000-dirty <scratch>/site50 --noindex`, served by
+  `infra/pages/serve.py` on port 8761, page `#/film/578`, TMDB requests held with CDP `Fetch.enable`:
+  - held then fulfilled: initial `tmdb`; after 5 s `slow`, one mark `{"path":"/lxM6kqilAdpdhqUl2biYp5frUxE.jpg","size":"w500"}`,
+    img opacity 0; after release `done`, img `.ready`.
+  - held then failed: `tmdb` -> `slow` -> `gone`, img removed, title cards present.
+  - Both runs: 0 wsrv requests, 0 exceptions, 0 console errors.
+
+### 06 P2B wording (final text; line numbers in the current working tree)
+- M1 `web/index.html:46` and `web/ui/copy.js:164` (`footPosters`): "Posters load directly from TMDB's image server,
+  which receives your IP address and the addresses of the posters shown. Posters remain © their rights holders."
+  `web/js/strings.js:77` (`posterNotice`): same first sentence. `web/ui/views/read.js:45` (About, Privacy): "This
+  site is hosted on GitHub Pages. GitHub receives your IP address and the files your browser requests, as for any
+  website. Posters load directly from TMDB's image servers, which receive your IP address, your browser type and the
+  poster addresses, so they can tell which films you looked at. No referrer is sent. If a poster does not load, a
+  title card is shown instead." (06 text, unchanged.)
+- M2 `web/ui/views/read.js:50`: "Films in the analysed pool were indexed two ways. Keyword search (BM25) rewards rare
+  words that two synopses share. Search by meaning (a local embedding model) finds synopses that say similar things
+  in different words. The two rankings are merged into each pool film's similar-films list, and each film in it is
+  marked with how it was found. Films outside the pool have no such list." `web/ui/views/home.js:139`: "Candidates
+  come from two searches run offline over the synopses of the analysed pool: shared words (BM25) and similar meaning
+  (a local embedding model). In your browser, keyword search runs live on your own text."
+- M3 `web/ui/views/read.js:33`: "... It finds films whose synopses share words or describe similar things, and shows
+  the evidence: the shared words, quoted from both synopses, the documented facts, and what the data cannot show."
+- S1 `web/ui/copy.js:39`: "Your text is not sent to any server. The search runs in this browser on index files
+  downloaded from this site." `read.js:40`: "... No model runs on a server, and the text you type is not sent
+  anywhere." `read.js:44` appended: "The text stays in your browser history, and a link you copy contains it.
+  Searching downloads index files whose names depend on your words, so the host's logs could show roughly which
+  words or title letters were searched, never the text itself."
+- S2 `copy.js:81`: "This film is outside the analysed pool, so only its TMDB record is shown. It has no similar-films
+  list and is not in any other film's list. Keyword search can still find it if its synopsis has 40 characters or
+  more. This is a data rule, not a finding about the film."
+- S3 `copy.js:82`: "The pool holds films with a recorded runtime over 40 minutes and a TMDB synopsis of at least 150
+  characters. Films tagged Documentary on TMDB, concert, stand-up and similar recordings, duplicates and boilerplate
+  synopses are left out."
+- S4 (counts from the manifest, not hard-coded) `copy.js:15` `testBuild`: "Test build: N films, a sample of the
+  catalogue. Similar-films lists are computed among the analysed pool of this sample only." `read.js:23-27,71`:
+  schema >= 2 with `counts.pool_films`: "This build is a sample of 50,000 films. Similar-films lists cover the 11,485
+  films of the analysed pool and are computed among them only." (schema 1 keeps "...; lists are computed among them
+  only."). `home.js:176-185`: schema >= 2 appends " Similar-films lists cover the 11,485 films of the analysed pool."
+- S5 `web/ui/views/investigate.js:59`: "Struck words appear in no indexed synopsis of this build." `copy.js:47`: "No
+  indexed synopsis in this build shares these words. That does not mean no similar film exists: keyword search only
+  finds shared words, and synopses under 40 characters are not indexed."
+- S6 `copy.js:155`: "No title in this build starts with these letters. Search matches the start of a title or original
+  title, also with a leading article such as 'The', 'A', 'Le' or 'Der' skipped." Differs from 06's text: the
+  manifest's article list has 22 entries in several languages (the, a, an, le, la, les, l, el, los, las, der, die,
+  das, il, lo, gli, un, una, une, o, os, as; `v2/titles/index.*.json` of the s50000 build), so I named two non-English
+  ones. 06 to re-review.
+- S7 `copy.js:99`: `dense_dna` "In the analysed pool: similar-films list, keyword and meaning search. Story DNA
+  planned, not yet extracted."; `dense` "In the analysed pool: similar-films list, keyword and meaning search".
+- S8 `copy.js:170`: "Strong similarity plus a documented external link, such as a remake link recorded in Wikidata
+  or a cited statement. Never from text alone."
+- S9 `copy.js:84`: "Title search, and keyword search on English words (outside the analysed pool)".
+- Optional items (cost note on "Load details", UTF-16 count) not done.
+
+### Tests (Measured)
+- `node web/test/run.mjs` -> 1088 passed, 0 failed (was 1062 before this work, per 06's review run). New: flag value
+  and single assignment; shipped-file scan (only `js/poster-proxy.js` names wsrv; no other assignment; only util.js
+  imports it; no `opts` passed to `createPosterSource`); default source over 8 paths x 6 sizes x 11 event sequences x
+  3 storages (incl. a stored `sf-poster-fallback=1`) produces no proxy URL, never switches, never touches storage;
+  flag off: TMDB load, error keeps card, timeout -> slow, late load, error after slow, many timeouts switch nothing,
+  cleared on load/error/dispose/detach, real setTimeout path; flag forced on: the earlier fallback tests; CSP
+  exactly `'self' https://image.tmdb.org`; footer/notice/About texts (06 M1) and pins for M2, M3, S4.
+- `node --test web/ui/test/ui.test.mjs` -> 14 pass, 0 fail.
+
+### Outstanding / dependencies
+- 06: re-review the strings above (S6 differs from the proposed text).
+- 10: `config/site.toml` comment names `web/js/util.js` as the flag location; it is `web/js/poster-proxy.js`.
+  `check_site.py` must allow the string "wsrv.nl" inside that JS file (it only checks CSP and the assignment, per
+  the config comment). Measured: 10's current working-tree `check_site.py` on the assembled scratch site gives 1
+  error, the known dirty build id; no CSP, proxy or flag error.
+- 10: `deployment.md` §9a/§6 and `licensing.md` still describe wsrv.nl as active (10 owns them).
+- Not checked: built-in browser, real TMDB loads on another network.
+
+Completed: flag, isolation, CSP, timer state + mark, tests, frontend.md §4.5, 06 M1-M3 and S1-S9.
+Pending: 06 re-review; 10 checker/config alignment. Blocked: none.

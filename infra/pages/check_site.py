@@ -2,7 +2,12 @@
 """Pre-deploy gate for an assembled GitHub Pages tree (_site/). Owner: 10 devops-security.
 
 Repeats backend.md checks E6, E7, E10 and the licence checks E1-E4, E11 on the tree that would be uploaded.
-Also checks the poster field `p` against [validate], the page CSP against [csp], and that no test, doc, tooling or
+Schema 2 P2B kinds (backend.md 2.9): labels/poollabels shards have exactly the [fields] keys, aligned arrays, y int
+or null, labels p on film_p_pattern; bm25 format 2 has no docs file; a labels build has no cards; every hash in a
+kind index names an existing file. Schema 1 and P2A schema 2 builds stay checkable.
+Also checks the poster field `p` against [validate], the page CSP against [csp], the poster image proxy switch
+([features] poster_proxy, default off: no proxy host in any CSP, source flag POSTER_PROXY_ENABLED only ever false),
+and that no test, doc, tooling or
 dot file is published ([deny] dir_names/file_globs; P1S-09 N-1), and no dev-only UI preview sidecar
 (ui-preview/, tools/, *.py, *sidecar*, [deny] json_kinds; 06 M7) (config/site.toml).
 Stdlib only (Python >= 3.11 for tomllib). Exit 0 = pass, 1 = fail, 2 = usage error.
@@ -96,8 +101,41 @@ def parse_csp(policy: str) -> dict[str, list[str]]:
     return out
 
 
-def check_csp(html: str, csp_cfg: dict, name: str, required: bool) -> tuple[list[str], list[str]]:
-    """Return (errors, warnings) for the CSP and referrer meta tags of one HTML page."""
+def csp_host(tok: str) -> str:
+    """Host named by a CSP source token ("" for keywords, nonces, hashes and bare schemes)."""
+    t = tok.strip().lower()
+    if not t or t.startswith("'") or re.fullmatch(r"[a-z][a-z0-9+.-]*:", t):
+        return ""
+    t = re.sub(r"^[a-z][a-z0-9+.-]*://", "", t)
+    t = re.split(r"[/?#]", t, maxsplit=1)[0]
+    t = re.sub(r":(\d+|\*)$", "", t)
+    return t.lstrip("*.").rstrip(".")
+
+
+def is_proxy_host(host: str, proxy_hosts) -> bool:
+    return bool(host) and any(host == p or host.endswith("." + p) for p in (h.lower() for h in proxy_hosts))
+
+
+def proxy_enabled(cfg: dict) -> bool:
+    return (cfg.get("features") or {}).get("poster_proxy") is True
+
+
+def effective_csp(cfg: dict) -> dict:
+    """[csp] plus [poster_proxy].img_src_extra in img-src when [features] poster_proxy = true."""
+    csp = {k: (dict(v) if isinstance(v, dict) else list(v)) for k, v in cfg["csp"].items()}
+    if proxy_enabled(cfg):
+        extra = list((cfg.get("poster_proxy") or {}).get("img_src_extra", []))
+        csp["img_src_allowed"] = csp["img_src_allowed"] + extra
+        csp["third_party_origins"]["img-src"] = list(csp["third_party_origins"].get("img-src", [])) + extra
+    return csp
+
+
+def check_csp(html: str, csp_cfg: dict, name: str, required: bool,
+              proxy_hosts=()) -> tuple[list[str], list[str]]:
+    """Return (errors, warnings) for the CSP and referrer meta tags of one HTML page.
+
+    proxy_hosts: with the poster proxy off, a source naming one of these hosts (or a subdomain) in any directive
+    fails with its own message (on top of the allow-list errors)."""
     errors: list[str] = []
     warnings: list[str] = []
     scan = _MetaScan()
@@ -108,6 +146,11 @@ def check_csp(html: str, csp_cfg: dict, name: str, required: bool) -> tuple[list
         errors.append(f"{name}: {len(scan.csp)} CSP meta tags; use exactly one")
     else:
         d = parse_csp(scan.csp[0])
+        for directive, toks in d.items():
+            for t in toks:
+                if is_proxy_host(csp_host(t), proxy_hosts):
+                    errors.append(f"{name}: CSP {directive} names image proxy {t!r} but [features] poster_proxy is "
+                                  "false (owner 2026-12-23; enabling needs owner approval after licensing)")
         third = {k: {o.lower().rstrip("/") for o in v} for k, v in csp_cfg["third_party_origins"].items()}
         for directive, toks in d.items():
             if not (directive.endswith("-src") or directive in SOURCE_LIST_DIRECTIVES):
@@ -134,6 +177,50 @@ def check_csp(html: str, csp_cfg: dict, name: str, required: bool) -> tuple[list
         warnings.append(f"{name}: no <meta name=\"referrer\" content=\"no-referrer\">; poster requests would carry "
                         "the page URL unless every <img> sets referrerpolicy=\"no-referrer\"")
     return errors, warnings
+
+
+SOURCE_SUFFIXES = (".js", ".mjs", ".cjs", ".html", ".htm", ".json")
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_LINE_COMMENT = re.compile(r"^\s*(//|/\*|\*)")
+
+
+def flag_assignments(text: str, flag: str) -> list[str]:
+    """Right-hand sides of every assignment-like use of `flag`: `flag = v`, `flag ||= v`, `flag: v`, `"flag": v`,
+    `x["flag"] = v`. Comparisons (==, ===) and arrows (=>) are not assignments. HTML comments and whole-line JS
+    comments are ignored; a trailing // comment is cut from the value. Anything else (e.g. a ternary using the flag
+    after ':') is reported and fails closed."""
+    text = _HTML_COMMENT.sub("", text)
+    text = "\n".join(ln for ln in text.splitlines() if not _LINE_COMMENT.match(ln))
+    pat = re.compile(r"\b" + re.escape(flag) + r"\b[\"'`]?\]?\s*(?:\|\||&&|\?\?)?(?:=(?![=>])|:)\s*([^;,\n\r})\]]*)")
+    return [re.split(r"//|/\*", m.group(1), maxsplit=1)[0].strip() for m in pat.finditer(text)]
+
+
+def source_flag_errors(site: Path, cfg: dict) -> list[str]:
+    """Poster proxy off: every shipped .js/.html/.json outside data/ may assign the source flag only the literal
+    false, and a file that names a proxy host needs the flag set to false somewhere in the site."""
+    pp = cfg.get("poster_proxy") or {}
+    flag = pp.get("source_flag", "POSTER_PROXY_ENABLED")
+    hosts = [h.lower() for h in pp.get("proxy_hosts", [])]
+    errors: list[str] = []
+    off_seen = False
+    naming: list[str] = []
+    for p in sorted(site.rglob("*")):
+        rel = p.relative_to(site).as_posix()
+        if rel.startswith("data/") or not p.is_file() or p.is_symlink() or not p.name.lower().endswith(SOURCE_SUFFIXES):
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for v in flag_assignments(text, flag):
+            if v == "false":
+                off_seen = True
+            else:
+                errors.append(f"{rel}: {flag} set to {v[:40]!r} but [features] poster_proxy is false "
+                              "(only the literal false is allowed; owner 2026-12-23)")
+        low = text.lower()
+        if any(h in low for h in hosts):
+            naming.append(rel)
+    if naming and not off_seen:
+        errors.append(f"image proxy host named in {naming[:5]} but no {flag} = false found in the shipped source")
+    return errors
 
 
 def non_site_reason(rel: str, deny: dict) -> str:
@@ -174,14 +261,15 @@ SYNTH_ID_MIN = 1_000_000_000  # synth_site.py ids; above every TMDB id today
 
 def synthetic_id_errors(obj, rel: str) -> list[str]:
     """For a manifest that says synthetic: every "id" value (scalar or list, any depth) must be >= SYNTH_ID_MIN and
-    no record may carry a poster path "p". A real build relabelled synthetic fails here (P2A-10, 00 review)."""
+    no record may carry a poster path "p". A real build relabelled synthetic fails here (P2A-10, 00 review).
+    A "p" key whose value is null, or a list of nulls (schema 2 labels column, backend.md 2.9), carries no path."""
     bad_ids, has_p = 0, False
     stack = [obj]
     while stack:
         o = stack.pop()
         if isinstance(o, dict):
             for k, v in o.items():
-                if k == "p":
+                if k == "p" and any(x is not None for x in (v if isinstance(v, list) else [v])):
                     has_p = True
                 if k == "id":
                     for i in (v if isinstance(v, list) else [v]):
@@ -196,6 +284,137 @@ def synthetic_id_errors(obj, rel: str) -> list[str]:
     if has_p:
         out.append(f"synthetic manifest but poster path 'p' present in data/{rel}")
     return out
+
+
+COLUMNAR_EXACT = ("labels", "poollabels")  # schema 2, P2B (backend.md 2.9): keys must equal [fields].<kind>
+
+
+def _is_int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def columnar_errors(obj, kind: str, allowed: list[str], poster_re: re.Pattern, rel: str) -> list[str]:
+    """labels / poollabels shard (backend.md 2.9): a JSON object whose keys are exactly the allow-list, every value a
+    list, all lists the same length, ids ints strictly ascending, t and l strings, y int or null, and (labels) every
+    non-null p a string matching [validate] film_p_pattern. Extra keys (e.g. p in poollabels) are reported by the
+    allow-list check in check(); missing keys here."""
+    where = f"data/{rel}"
+    if not isinstance(obj, dict):
+        return [f"{kind} shard is not a columnar JSON object: {where}"]
+    errors: list[str] = []
+    missing = [k for k in allowed if k not in obj]
+    if missing:
+        errors.append(f"{kind} shard lacks allow-listed keys {missing} (keys must be exactly {allowed}): {where}")
+    cols = {k: v for k, v in obj.items() if k in allowed}
+    bad = sorted(k for k, v in cols.items() if not isinstance(v, list))
+    if bad:
+        return errors + [f"{kind} columns {bad} are not arrays: {where}"]
+    lens = {k: len(v) for k, v in cols.items()}
+    if len(set(lens.values())) > 1:
+        errors.append(f"{kind} arrays differ in length {lens}: {where}")
+    ids = cols.get("id", [])
+    if not all(_is_int(i) for i in ids):
+        errors.append(f"{kind} id values must be integers: {where}")
+    elif any(b <= a for a, b in zip(ids, ids[1:])):
+        errors.append(f"{kind} ids not strictly ascending: {where}")
+    if not all(isinstance(x, str) for x in cols.get("t", [])):
+        errors.append(f"{kind} t values must be strings: {where}")
+    if not all(isinstance(x, str) for x in cols.get("l", [])):
+        errors.append(f"{kind} l values must be strings: {where}")
+    bad_y = [y for y in cols.get("y", []) if y is not None and not _is_int(y)]
+    if bad_y:
+        errors.append(f"{kind} y values must be int or null, got {str(bad_y[0])[:40]!r} ({len(bad_y)} bad): {where}")
+    if "p" in allowed:
+        for i, pv in enumerate(cols.get("p", [])):
+            if pv is not None and not (isinstance(pv, str) and poster_re.fullmatch(pv)):
+                fid = ids[i] if i < len(ids) else "?"
+                errors.append(f"poster path 'p' fails [validate].film_p_pattern: id {fid} value {str(pv)[:80]!r} "
+                              f"in {where}")
+    return errors
+
+
+_PATTERN_FIELD = re.compile(r"\{([a-z])\1*\}")
+
+
+def index_paths(ix: dict) -> list[str] | None:
+    """Data paths an index references: pattern ("v2/labels/{ss}.{h16}.json.gz") filled with each non-null hash and
+    its shard number (zero-padded to the placeholder width), or the titles index's leaves. None = not derivable."""
+    pat = ix.get("pattern")
+    if not isinstance(pat, str) or "{h16}" not in pat:
+        return None
+    fields = [m for m in _PATTERN_FIELD.finditer(pat) if m.group(0) != "{h16}"]
+    if len(fields) != 1:
+        return None
+    width = len(fields[0].group(0)) - 2
+    if isinstance(ix.get("hashes"), list):
+        pairs = [(i, hh) for i, hh in enumerate(ix["hashes"]) if hh]
+    elif isinstance(ix.get("leaves"), list):  # titles: [low key, h16, entries]
+        pairs = [(i, row[1]) for i, row in enumerate(ix["leaves"]) if isinstance(row, list) and len(row) > 1 and row[1]]
+    else:
+        return None
+    return [pat.replace(fields[0].group(0), f"{i:0{width}d}").replace("{h16}", str(hh)) for i, hh in pairs]
+
+
+def kind_errors(man: dict, data: Path, on_disk: dict) -> list[str]:
+    """Manifest kinds against the files (backend.md 2.8, 2.9; E7 'every hash referenced by an index exists'):
+    every referenced file exists; every hash in a patterned kind index names an existing file; bm25 format 1 has a
+    docs file and format 2 has none (no docs key, no v<N>/bm25/docs.* file); a build with the labels kind (P2B) has
+    no cards kind and no cards files; poollabels needs labels. Schema 1 and P2A schema 2 builds (cards, bm25
+    format 1) stay valid."""
+    errors: list[str] = []
+    kinds = man.get("kinds")
+    if not isinstance(kinds, dict):
+        return ["manifest.kinds missing or not an object"]
+    for kind, entry in sorted(kinds.items()):
+        if not isinstance(entry, dict):
+            errors.append(f"manifest.kinds.{kind} is not an object")
+            continue
+        for key in ("index", "file", "genres"):
+            ref = entry.get(key)
+            if ref is not None and str(ref) not in on_disk:
+                errors.append(f"manifest.kinds.{kind}.{key} names a missing file: {ref}")
+        ref = entry.get("index")
+        if ref is None or str(ref) not in on_disk:
+            continue
+        try:
+            ix = load_json(on_disk[str(ref)])
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"unreadable {kind} index: {e}")
+            continue
+        if not isinstance(ix, dict):
+            errors.append(f"{kind} index is not an object: data/{ref}")
+            continue
+        if "format_version" in entry and ix.get("format_version") not in (None, entry["format_version"]):
+            errors.append(f"{kind} index format_version {ix.get('format_version')} != manifest "
+                          f"{entry['format_version']}")
+        missing = [p for p in (index_paths(ix) or []) if p not in on_disk]
+        if missing:
+            errors.append(f"{kind} index references {len(missing)} missing file(s), e.g. data/{missing[0]}")
+        if kind == "bm25":
+            fv = ix.get("format_version", entry.get("format_version"))
+            docs_files = [r for r in on_disk if re.fullmatch(r"v\d+/bm25/docs\.[0-9a-f]{16}\.bin(\.gz)?", r)]
+            if fv == 1:
+                if not ix.get("docs") or str(ix["docs"]) not in on_disk:
+                    errors.append(f"bm25 format 1 needs its docs file (index docs = {ix.get('docs')!r})")
+            elif fv == 2:
+                if "docs" in ix or docs_files:
+                    errors.append(f"bm25 format 2 has no docs file (backend.md 2.9) but found "
+                                  f"{ix.get('docs') or docs_files[0]}")
+                if ix.get("doc_key") != "tmdb_id":
+                    errors.append("bm25 format 2 index needs doc_key = tmdb_id")
+            else:
+                errors.append(f"bm25 format_version {fv!r} unknown (1 or 2)")
+    if "labels" in kinds:
+        cards_files = [r for r in on_disk if re.match(r"v\d+/cards/", r)]
+        if "cards" in kinds or cards_files:
+            errors.append("build has the labels kind, so cards must be absent (backend.md 2.9) but found "
+                          f"{'kinds.cards' if 'cards' in kinds else 'data/' + cards_files[0]}")
+    if "poollabels" in kinds and "labels" not in kinds:
+        errors.append("kinds.poollabels without kinds.labels (backend.md 2.9)")
+    for kind in COLUMNAR_EXACT:
+        if kind not in kinds and any(re.match(rf"v\d+/{kind}/", r) for r in on_disk):
+            errors.append(f"{kind} files present but no manifest.kinds.{kind}")
+    return errors
 
 
 def _is_synthetic(man_path: Path) -> bool:
@@ -219,12 +438,23 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
         html = index.read_text(encoding="utf-8", errors="replace").lower()
         if not re.search(r'<meta[^>]+name=["\']robots["\'][^>]+noindex', html):
             errors.append("test deploy: index.html lacks <meta name=\"robots\" content=\"noindex\">")
-    # --- CSP: img-src 'self' + image.tmdb.org (primary) + wsrv.nl (fallback, owner 2026-12-23) + data: ---
+    # --- CSP: img-src 'self' + image.tmdb.org (+ data:); wsrv.nl only with [features] poster_proxy = true ---
+    proxy_on = proxy_enabled(cfg)
+    csp_cfg = effective_csp(cfg)
+    proxy_hosts = () if proxy_on else (cfg.get("poster_proxy") or {}).get("proxy_hosts", [])
     for page in sorted(site.glob("*.html")):
-        e, w = check_csp(page.read_text(encoding="utf-8", errors="replace"), cfg["csp"], page.name,
-                         required=page.name == "index.html")
+        e, w = check_csp(page.read_text(encoding="utf-8", errors="replace"), csp_cfg, page.name,
+                         required=page.name == "index.html", proxy_hosts=proxy_hosts)
         errors += e
         stats["warnings"] += w
+    if proxy_on:
+        approved = str((cfg.get("features") or {}).get("poster_proxy_owner_approved", "")).strip()
+        stats["warnings"].append("[features] poster_proxy = true: needs owner approval after the licensing "
+                                 "assessment (licensing.md 8.3 item 9)")
+        if mode == "public" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", approved):
+            errors.append("public deploy with poster_proxy = true needs [features] poster_proxy_owner_approved date")
+    else:
+        errors += source_flag_errors(site, cfg)
     robots = site / "robots.txt"
     if mode == "test" and (not robots.is_file() or "disallow: /" not in robots.read_text().lower()):
         errors.append("test deploy: robots.txt missing or not 'Disallow: /'")
@@ -331,6 +561,7 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
     tot = audit.get("totals") or {}
     if tot and (tot.get("files") != len(listed) or tot.get("bytes") != sum(e.get("bytes", 0) for e in listed.values())):
         errors.append("audit totals do not match its file list")
+    errors += kind_errors(man, data, on_disk)
 
     # --- Field checks on every JSON file under data/ (E1-E4) ----------------------------------
     poster_re = re.compile(cfg["validate"]["film_p_pattern"])
@@ -364,6 +595,8 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
             if extra:
                 errors.append(f"keys not on the {kind} allow-list in data/{rel}: {sorted(extra)}")
             published |= keys
+            if kind in COLUMNAR_EXACT:
+                errors += columnar_errors(obj, kind, list(fields[kind]), poster_re, rel)
             if kind == "films":
                 records = obj if isinstance(obj, list) else []
                 for r in records:
@@ -378,7 +611,7 @@ def check(site: Path, cfg: dict, mode: str) -> tuple[list[str], dict]:
     film_keys = published & set(fields["films"])
     if film_keys - declared:
         errors.append(f"manifest.fields_published misses {sorted(film_keys - declared)}")
-    unknown = declared - set(fields["films"]) - set(fields["cards"])
+    unknown = declared - set().union(*(set(fields.get(k, [])) for k in ("films", "cards", *COLUMNAR_EXACT)))
     if unknown:
         errors.append(f"manifest.fields_published has fields not on the allow-list: {sorted(unknown)}")
     return errors, stats

@@ -428,12 +428,16 @@ class PosterAndCspTest(unittest.TestCase):
                 errors, _ = self.site(csp=GOOD_CSP.replace("https://image.tmdb.org", f"https://image.tmdb.org {src}"))
                 self.assertTrue(errors, src)
 
-    def test_csp_owner_policy_with_wsrv_fallback_passes(self):
-        # Owner decision 2026-12-23: exactly 'self' https://image.tmdb.org https://wsrv.nl data:
-        errors, stats = self.site(csp=GOOD_CSP.replace("https://image.tmdb.org",
-                                                       "https://image.tmdb.org https://wsrv.nl data:"))
+    def test_csp_owner_policy_passes_and_wsrv_fails_by_default(self):
+        # Owner decision 2026-12-23 (second): poster proxy off; img-src 'self' https://image.tmdb.org (data: tolerated).
+        errors, stats = self.site(csp=GOOD_CSP.replace("https://image.tmdb.org", "https://image.tmdb.org data:"))
         self.assertEqual(errors, [])
         self.assertEqual(stats["warnings"], [])
+        shutil.rmtree(self.tmp)
+        self.tmp.mkdir()
+        errors, _ = self.site(csp=GOOD_CSP.replace("https://image.tmdb.org", "https://image.tmdb.org https://wsrv.nl"))
+        self.assertTrue(any("names image proxy 'https://wsrv.nl'" in e for e in errors), errors)
+        self.assertTrue(any("not in [csp].img_src_allowed" in e for e in errors), errors)
 
     def test_csp_wsrv_lookalikes_fail(self):
         for src in ["http://wsrv.nl", "wsrv.nl", "https://*.wsrv.nl", "https://images.weserv.nl",
@@ -480,8 +484,121 @@ class PosterAndCspTest(unittest.TestCase):
         page = ROOT / "web" / "index.html"
         if not page.is_file():
             self.skipTest("web/index.html not present")
-        errors, warnings = check_site.check_csp(page.read_text(), CFG["csp"], "web/index.html", required=True)
+        errors, warnings = check_site.check_csp(page.read_text(), check_site.effective_csp(CFG), "web/index.html",
+                                                required=True, proxy_hosts=CFG["poster_proxy"]["proxy_hosts"])
         self.assertEqual(errors, [], warnings)
+
+
+def cfg_with(proxy: bool, approved: str = "") -> dict:
+    cfg = json.loads(json.dumps(CFG))
+    cfg["features"]["poster_proxy"] = proxy
+    cfg["features"]["poster_proxy_owner_approved"] = approved
+    return cfg
+
+
+WSRV_CSP = GOOD_CSP.replace("https://image.tmdb.org", "https://image.tmdb.org https://wsrv.nl")
+UTIL_OFF = ('// Set POSTER_PROXY_ENABLED = true only after owner approval.\n'
+            'export const POSTER_PROXY_ENABLED = false; // owner 2026-12-23\n'
+            'export const POSTER_FALLBACK_BASE = "https://wsrv.nl/?url=";\n'
+            'if (POSTER_PROXY_ENABLED === true) { load(); }\n')
+
+
+class PosterProxyTest(unittest.TestCase):
+    """[features] poster_proxy (owner 2026-12-23: wsrv.nl fallback off by default; on only after licensing + owner)."""
+    setUp, tearDown = CheckSiteTest.setUp, CheckSiteTest.tearDown
+
+    def run_site(self, cfg, csp=GOOD_CSP, files=None, mode="test"):
+        shutil.rmtree(self.tmp)
+        self.tmp.mkdir()
+        web = make_web(self.tmp, csp=csp)
+        for rel, text in (files or {}).items():
+            (web / rel).parent.mkdir(parents=True, exist_ok=True)
+            (web / rel).write_text(text)
+        out = self.tmp / "_site"
+        r = subprocess.run(["bash", str(HERE / "assemble.sh"), str(web), str(make_build(self.tmp / "b")), str(out),
+                            "--noindex"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return check_site.check(out, cfg, mode)
+
+    def test_repo_config_defaults_off(self):
+        self.assertIs(CFG["features"]["poster_proxy"], False)
+        self.assertNotIn("https://wsrv.nl", CFG["csp"]["img_src_allowed"])
+        self.assertEqual(CFG["csp"]["third_party_origins"]["img-src"], ["https://image.tmdb.org"])
+
+    def test_off_clean_site_with_flag_false_passes(self):
+        errors, _ = self.run_site(cfg_with(False), files={"js/util.js": UTIL_OFF})
+        self.assertEqual(errors, [])
+
+    def test_off_proxy_hosts_in_csp_fail_in_any_directive(self):
+        for src in ["https://wsrv.nl", "https://WSRV.NL/", "wsrv.nl", "https://wsrv.nl:443", "https://*.wsrv.nl",
+                    "https://evil.wsrv.nl", "https://images.weserv.nl", "https://i0.wp.com", "https://res.cloudinary.com"]:
+            for d in ["img-src 'self'", "connect-src 'self'", "default-src 'self'"]:
+                with self.subTest(src=src, d=d):
+                    errors, _ = self.run_site(cfg_with(False), csp=GOOD_CSP.replace(d, f"{d} {src}"))
+                    self.assertTrue(any("names image proxy" in e for e in errors), errors)
+
+    def test_off_lookalike_non_proxy_hosts_still_fail(self):
+        for src in ["https://wsrv.nl.evil.example", "https://notwsrv.nl", "https://wsrv.net"]:
+            with self.subTest(src=src):
+                errors, _ = self.run_site(cfg_with(False), csp=GOOD_CSP.replace("img-src 'self'", f"img-src 'self' {src}"))
+                self.assertTrue(any("not in [csp].img_src_allowed" in e for e in errors), errors)
+
+    def test_off_truthy_source_flag_fails(self):
+        cases = ["export const POSTER_PROXY_ENABLED = true;", "const POSTER_PROXY_ENABLED=!0;",
+                 "export let POSTER_PROXY_ENABLED = false;\nPOSTER_PROXY_ENABLED = 1;",
+                 "var POSTER_PROXY_ENABLED; POSTER_PROXY_ENABLED ||= true;", "const c = {POSTER_PROXY_ENABLED: true};",
+                 'window["POSTER_PROXY_ENABLED"] = "yes";', "const POSTER_PROXY_ENABLED = Boolean(1);",
+                 "const {POSTER_PROXY_ENABLED = true} = cfg;"]
+        for src in cases:
+            with self.subTest(src=src):
+                errors, _ = self.run_site(cfg_with(False), files={"js/util.js": src})
+                self.assertTrue(any("POSTER_PROXY_ENABLED set to" in e for e in errors), errors)
+
+    def test_off_truthy_flag_in_html_and_json_fails(self):
+        for rel, text in [("extra.html", "<script>window.POSTER_PROXY_ENABLED = true</script>"),
+                          ("config.json", '{"POSTER_PROXY_ENABLED": true}')]:
+            with self.subTest(rel=rel):
+                errors, _ = self.run_site(cfg_with(False), files={rel: text, "js/util.js": UTIL_OFF})
+                self.assertTrue(any(e.startswith(rel) and "POSTER_PROXY_ENABLED set to" in e for e in errors), errors)
+
+    def test_off_comments_and_comparisons_ignored(self):
+        src = ("/* POSTER_PROXY_ENABLED = true needs approval\n * POSTER_PROXY_ENABLED = true */\n"
+               "export const POSTER_PROXY_ENABLED = false;\nif (POSTER_PROXY_ENABLED == true) {}\n"
+               "if (POSTER_PROXY_ENABLED !== false) {}\n")
+        errors, _ = self.run_site(cfg_with(False), files={"js/util.js": src,
+                                                          "x.html": "<!-- POSTER_PROXY_ENABLED = true -->"})
+        self.assertEqual(errors, [])
+
+    def test_off_proxy_url_without_flag_fails(self):
+        errors, _ = self.run_site(cfg_with(False), files={"js/util.js": 'const B = "https://wsrv.nl/?url=";'})
+        self.assertTrue(any("no POSTER_PROXY_ENABLED = false found" in e for e in errors), errors)
+
+    def test_on_allows_wsrv_in_img_src_only(self):
+        files = {"js/util.js": "export const POSTER_PROXY_ENABLED = true;"}
+        errors, stats = self.run_site(cfg_with(True), csp=WSRV_CSP, files=files)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("needs owner approval" in w for w in stats["warnings"]))
+        errors, _ = self.run_site(cfg_with(True), csp=WSRV_CSP.replace("connect-src 'self'",
+                                                                       "connect-src 'self' https://wsrv.nl"))
+        self.assertTrue(any("connect-src allows third-party origin 'https://wsrv.nl'" in e for e in errors), errors)
+
+    def test_on_lookalikes_fail(self):
+        for src in ["http://wsrv.nl", "wsrv.nl", "https://*.wsrv.nl", "https://images.weserv.nl",
+                    "https://wsrv.nl.evil.example", "https://evil.wsrv.nl", "https://wsrv.nl:8443"]:
+            with self.subTest(src=src):
+                errors, _ = self.run_site(cfg_with(True), csp=WSRV_CSP.replace("https://wsrv.nl", f"https://wsrv.nl {src}"))
+                self.assertTrue(errors, src)
+
+    def test_on_public_needs_owner_approval_date(self):
+        errors, _ = self.run_site(cfg_with(True), csp=WSRV_CSP, mode="public")
+        self.assertTrue(any("poster_proxy_owner_approved" in e for e in errors), errors)
+        errors, _ = self.run_site(cfg_with(True, "2027-01-15"), csp=WSRV_CSP, mode="public")
+        self.assertFalse(any("poster_proxy_owner_approved" in e for e in errors), errors)
+
+    def test_effective_csp_does_not_mutate_config(self):
+        cfg = cfg_with(True)
+        check_site.effective_csp(cfg)
+        self.assertEqual(cfg["csp"]["img_src_allowed"], CFG["csp"]["img_src_allowed"])
 
 
 class Schema2Test(unittest.TestCase):
@@ -525,6 +642,201 @@ class Schema2Test(unittest.TestCase):
         for rel in ["v2/titles/00.0123456789abcdef.json.gz", "builds/x.json", "vx/builds/x.json",
                     "v2/films/builds/x.json", "v2/films/reindex.json", "xv2/builds/x.json"]:
             self.assertFalse(check_site.is_meta_path(rel), rel)
+
+
+GOOD_LABELS = {"id": [12, 96], "t": ["Synthetic B", "Synthetic C"], "y": [1991, None], "l": ["hi", "en"],
+               "p": ["/abcDEF123.jpg", None], "tr": ["dense", "none"]}
+GOOD_POOLLABELS = {"id": [12], "t": ["Synthetic B"], "y": [1991], "l": ["hi"]}
+REAL_P2B = ROOT / "data" / "site" / "2026-12-22-1ab339b2-s50000-dirty"   # 07's 50K build, snapshot 2026-12-22
+REAL_B2 = ROOT / "data" / "site" / "2026-12-15-8f9d318f-s50000-dirty"    # 07's 50K build with poollabels (B2)
+
+
+def make_p2b_build(root: Path, labels=None, poollabels=None, bm25_fmt=2, bm25_docs_file=False, bm25_ix_extra=None,
+                   cards=False, kinds_drop=(), drop_hash_file=None, synthetic=False, ids_base=0) -> Path:
+    """Schema 2, P2B layout (backend.md 2.9): films (mod 84), labels (mod 84), poollabels (mod 21), bm25 format 2
+    term shard (no docs file), no cards. Arguments break one rule at a time. Generated data only."""
+    bid = "2026-12-22-0000abcd-s3"
+    d = root / bid
+    labels = GOOD_LABELS if labels is None else labels
+    poollabels = GOOD_POOLLABELS if poollabels is None else poollabels
+    files: dict[str, bytes] = {}
+
+    def put(kind, stem, payload, suffix):
+        name = f"v2/{kind}/{stem}.{h(payload)[:16]}{suffix}"
+        files[name] = payload
+        return name
+
+    def gzj(obj):
+        return gzip.compress(json.dumps(obj).encode(), mtime=0)
+
+    def index(kind, mod, width, sfx, shard_hashes, **extra):
+        hs = [None] * mod
+        for n, name in shard_hashes.items():
+            hs[n] = name.split(".")[1]
+        obj = {"kind": kind, "format_version": extra.pop("format_version", 1), "shards": mod,
+               "pattern": f"v2/{kind}/{{{'s' * width}}}.{{h16}}{sfx}", **extra, "hashes": hs}
+        return put(kind, "index", json.dumps(obj).encode(), ".json")
+
+    films = [{"id": 12 + ids_base, "t": "Synthetic B", "y": 1991, "l": "hi", "tr": "dense", "x": "A test overview."}]
+    kinds = {"films": {"format_version": 3, "index": index("films", 84, 2, ".json.gz",
+                                                          {12: put("films", "12", gzj(films), ".json.gz")},
+                                                          format_version=3, pool_tiers=["dense"])}}
+    kinds["labels"] = {"format_version": 1, "index": index(
+        "labels", 84, 2, ".json.gz", {12: put("labels", "12", gzj(labels), ".json.gz")},
+        columns=["id", "t", "y", "l", "p", "tr"], pool_tiers=["dense"])}
+    kinds["poollabels"] = {"format_version": 1, "index": index(
+        "poollabels", 21, 2, ".json.gz", {12: put("poollabels", "12", gzj(poollabels), ".json.gz")},
+        columns=["id", "t", "y", "l"])}
+    shard = put("bm25", "07", gzip.compress(b"SFD1" + bytes(12), mtime=0), ".bin.gz")
+    bix = {"format_version": bm25_fmt, "N": 1, "total_dl": 3}
+    if bm25_fmt == 2:
+        bix["doc_key"] = "tmdb_id"
+    if bm25_docs_file or bm25_fmt == 1:
+        bix["docs"] = put("bm25", "docs", gzip.compress(b"SFD1" + bytes(12), mtime=0), ".bin.gz")
+    bix.update(bm25_ix_extra or {})
+    kinds["bm25"] = {"format_version": bm25_fmt, "index": index("bm25", 80, 2, ".bin.gz", {7: shard}, **bix)}
+    if cards:
+        kinds["cards"] = {"format_version": 1, "file": put("cards", "cards", gzj(GOOD_POOLLABELS), ".json.gz")}
+    for k in kinds_drop:
+        kinds.pop(k)
+    if drop_hash_file:
+        files.pop(next(n for n in files if n.startswith(drop_hash_file)))
+    listing = [{"path": n, "bytes": len(b), "sha256": h(b)} for n, b in sorted(files.items())]
+    audit = json.dumps({"build_id": bid, "files": listing,
+                        "totals": {"files": len(listing), "bytes": sum(e["bytes"] for e in listing)}}).encode()
+    files[f"v2/builds/{bid}.json"] = audit
+    for n, b in files.items():
+        (d / n).parent.mkdir(parents=True, exist_ok=True)
+        (d / n).write_bytes(b)
+    man = {"schema_version": 2, "build_id": bid, "public": False, "synthetic": synthetic,
+           "licence_review": {"doc": "docs/architecture/licensing.md", "accepted_by_owner": None},
+           "fields_published": ["id", "t", "y", "l", "x", "tr", "p"], "kinds": kinds,
+           "audit": {"file": f"v2/builds/{bid}.json", "sha256": h(audit)}}
+    (d / "manifest.json").write_text(json.dumps(man))
+    return d
+
+
+class P2BKindsTest(unittest.TestCase):
+    """Schema 2, P2B (backend.md 2.9; P2B-07 "What 10 must change" + addendum): labels, poollabels, bm25 format 2,
+    no cards. Each negative test breaks one rule of an otherwise passing build."""
+    setUp, tearDown = CheckSiteTest.setUp, CheckSiteTest.tearDown
+    assemble, run_check = CheckSiteTest.assemble, CheckSiteTest.run_check
+
+    def errs(self, **kw):
+        """Build, assemble and check in a fresh sub-directory (several calls per test)."""
+        self.n = getattr(self, "n", 0) + 1
+        sub = self.tmp / f"c{self.n}"
+        sub.mkdir()
+        out = sub / "_site"
+        r = subprocess.run(["bash", str(HERE / "assemble.sh"), str(make_web(sub)),
+                            str(make_p2b_build(sub / "b", **kw)), str(out), "--noindex"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return self.run_check(out)[0]
+
+    def assertErr(self, errors, *parts):
+        self.assertTrue(any(all(p in e for p in parts) for e in errors), errors)
+
+    def test_config_allow_lists(self):
+        self.assertEqual(CFG["fields"]["labels"], ["id", "t", "y", "l", "p", "tr"])
+        self.assertEqual(CFG["fields"]["poollabels"], ["id", "t", "y", "l"])
+        self.assertIn("cards", CFG["fields"])  # schema 1 builds stay checkable
+
+    def test_valid_p2b_build_passes(self):
+        self.assertEqual(self.errs(), [])
+
+    def test_labels_extra_key_fails(self):
+        self.assertErr(self.errs(labels=dict(GOOD_LABELS, ot=["a", "b"])), "keys not on the labels allow-list", "'ot'")
+
+    def test_labels_missing_key_fails(self):
+        bad = {k: v for k, v in GOOD_LABELS.items() if k != "tr"}
+        self.assertErr(self.errs(labels=bad), "labels shard lacks allow-listed keys ['tr']")
+
+    def test_poollabels_p_or_tr_fails_allow_list(self):
+        self.assertErr(self.errs(poollabels=dict(GOOD_POOLLABELS, p=[None])), "keys not on the poollabels allow-list",
+                       "'p'")
+        self.assertErr(self.errs(poollabels=dict(GOOD_POOLLABELS, tr=["dense"])),
+                       "keys not on the poollabels allow-list", "'tr'")
+
+    def test_poollabels_missing_key_fails(self):
+        bad = {k: v for k, v in GOOD_POOLLABELS.items() if k != "l"}
+        self.assertErr(self.errs(poollabels=bad), "poollabels shard lacks allow-listed keys ['l']")
+
+    def test_unaligned_arrays_fail(self):
+        self.assertErr(self.errs(labels=dict(GOOD_LABELS, t=["only one"])), "labels arrays differ in length")
+        self.assertErr(self.errs(poollabels=dict(GOOD_POOLLABELS, y=[1991, 1992])), "poollabels arrays differ")
+
+    def test_y_must_be_int_or_null(self):
+        self.assertErr(self.errs(labels=dict(GOOD_LABELS, y=["1991", None])), "labels y values must be int or null")
+        self.assertErr(self.errs(poollabels=dict(GOOD_POOLLABELS, y=[1991.0])), "poollabels y values")
+        self.assertErr(self.errs(poollabels=dict(GOOD_POOLLABELS, y=[True])), "poollabels y values")
+        self.assertEqual(self.errs(poollabels=dict(GOOD_POOLLABELS, y=[None])), [])
+
+    def test_labels_bad_poster_paths_fail(self):
+        for bad in ["https://evil.example/a.jpg", "/../a.jpg", "/a/b.jpg", "/a.gif", 5, ""]:
+            with self.subTest(bad=bad):
+                self.assertErr(self.errs(labels=dict(GOOD_LABELS, p=[bad, None])),
+                               "poster path 'p' fails [validate].film_p_pattern: id 12")
+
+    def test_labels_ids_types_and_order(self):
+        self.assertErr(self.errs(labels=dict(GOOD_LABELS, id=[96, 12])), "labels ids not strictly ascending")
+        self.assertErr(self.errs(labels=dict(GOOD_LABELS, id=[12, "96"])), "labels id values must be integers")
+        self.assertErr(self.errs(labels=dict(GOOD_LABELS, t=["a", None])), "labels t values must be strings")
+
+    def test_labels_shard_must_be_object_of_arrays(self):
+        self.assertErr(self.errs(labels=[{"id": 12, "t": "a", "y": 1, "l": "x", "p": None, "tr": "dense"}]),
+                       "labels shard is not a columnar JSON object")
+        self.assertErr(self.errs(labels=dict(GOOD_LABELS, t="Synthetic")), "labels columns ['t'] are not arrays")
+
+    def test_bm25_format2_rejects_docs(self):
+        self.assertErr(self.errs(bm25_docs_file=True), "bm25 format 2 has no docs file")
+        self.assertErr(self.errs(bm25_ix_extra={"doc_key": "doc"}), "bm25 format 2 index needs doc_key = tmdb_id")
+
+    def test_bm25_format1_needs_docs_and_unknown_format_fails(self):
+        self.assertEqual(self.errs(bm25_fmt=1, kinds_drop=()), [])  # format 1 with its docs file is valid (2.8)
+        self.assertErr(self.errs(bm25_fmt=1, bm25_ix_extra={"docs": "v2/bm25/docs.0000000000000000.bin.gz"}),
+                       "bm25 format 1 needs its docs file")
+        self.assertErr(self.errs(bm25_fmt=3), "bm25 format_version 3 unknown")
+
+    def test_cards_absent_with_labels(self):
+        self.assertErr(self.errs(cards=True), "cards must be absent", "kinds.cards")
+
+    def test_poollabels_needs_labels_and_files_need_kind(self):
+        errors = self.errs(kinds_drop=("labels",))
+        self.assertErr(errors, "kinds.poollabels without kinds.labels")
+        self.assertErr(errors, "labels files present but no manifest.kinds.labels")
+
+    def test_index_hash_without_file_fails(self):
+        errors = self.errs(drop_hash_file="v2/poollabels/12.")
+        self.assertErr(errors, "poollabels index references 1 missing file(s)", "data/v2/poollabels/12.")
+
+    def test_index_paths_pattern_and_titles_leaves(self):
+        self.assertEqual(check_site.index_paths({"pattern": "v2/x/{sss}.{h16}.bin.gz", "hashes": [None, "ab"]}),
+                         ["v2/x/001.ab.bin.gz"])
+        self.assertEqual(check_site.index_paths({"pattern": "v2/titles/{nn}.{h16}.json.gz",
+                                                 "leaves": [["", "cd", 3], ["m", "ef", 2]]}),
+                         ["v2/titles/00.cd.json.gz", "v2/titles/01.ef.json.gz"])
+        self.assertIsNone(check_site.index_paths({"hashes": ["ab"]}))  # no pattern: not derivable, skipped
+
+    def test_synthetic_labels_null_p_ok_real_p_fails(self):
+        nullp = dict(GOOD_LABELS, id=[10**9 + 12, 10**9 + 96], p=[None, None])
+        pl = dict(GOOD_POOLLABELS, id=[10**9 + 12])
+        errors = self.errs(labels=nullp, poollabels=pl, synthetic=True, ids_base=10**9)
+        self.assertEqual([e for e in errors if "synthetic" in e], [])
+        errors = self.errs(labels=dict(nullp, p=["/abc.jpg", None]), poollabels=pl, synthetic=True, ids_base=10**9)
+        self.assertErr(errors, "synthetic manifest but poster path 'p' present in data/v2/labels/")
+
+    @unittest.skipUnless((REAL_P2B / "manifest.json").is_file(), "local 2026-12-22 50K build not present")
+    def test_real_p2b_build_only_dirty_id_fails(self):
+        for real in (REAL_P2B, REAL_B2):
+            if not (real / "manifest.json").is_file():
+                continue
+            with self.subTest(build=real.name):
+                site = self.tmp / ("site-" + real.name)
+                (self.tmp / real.name).mkdir()
+                r = subprocess.run(["bash", str(HERE / "assemble.sh"), str(make_web(self.tmp / real.name)), str(real),
+                                    str(site), "--noindex"], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.run_check(site)[0], [f"build_id missing or dirty: '{real.name}'"])
 
 
 if __name__ == "__main__":

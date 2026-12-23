@@ -17,14 +17,18 @@ export function poster({ id, t, y, p }, size = "md", imgSize) {
   const show = () => posterPathFor(id, p).then((path) => {
     if (!path) return;
     let img = null;
-    // TMDB slow (util.js timeout constant) or failed: retry once through wsrv.nl; wsrv.nl failed too: keep the title
-    // card. When the whole session switches to wsrv.nl is decided in util.js createPosterSource.
+    // TMDB only (the poster proxy is off; util.js createPosterSource). The title card shows until the img loads.
+    // TMDB slow: the load is not cut off; the box gets data-poster-state="slow" and a performance mark
+    // "sf:poster-timeout" so the timer can be seen in a real browser. TMDB error: the img is removed, the card stays.
     const ctl = posterSource().load(path, want, {
       set: (u) => img.setAttribute("src", u),
       remove: () => img.remove(),
       alive: () => img.isConnected,
+      state: (st) => box.setAttribute("data-poster-state", st),
+      timeout: () => markPosterTimeout(path, want),
     });
     if (!ctl) return;
+    box.setAttribute("data-poster-state", ctl.state);
     img = h("img", { src: ctl.url, alt: `Poster for ${t || "this film"}`, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", width: 342, height: 513 });
     const cur = () => img.getAttribute("src");
     img.addEventListener("load", () => {
@@ -43,6 +47,12 @@ export function poster({ id, t, y, p }, size = "md", imgSize) {
   if (p === undefined) whenVisible(box, () => setTimeout(() => { if (box.isConnected) show(); }, 400));
   else show();
   return box;
+}
+
+// Performance mark for a poster timer that fired (DevTools Performance panel, or
+// performance.getEntriesByName("sf:poster-timeout") in the console). Never throws.
+function markPosterTimeout(path, size) {
+  try { performance.mark("sf:poster-timeout", { detail: { path, size } }); } catch { /* no User Timing */ }
 }
 
 // Run fn once when el comes within 300 px of the viewport (at once where IntersectionObserver is missing).

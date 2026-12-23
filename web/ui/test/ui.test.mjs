@@ -128,3 +128,10 @@ test("S-items: hard-coded sample size, present-tense rejection, label-styled sta
   assert.equal(C.sharedCount(30, true), "First 30 shared words");
   assert.equal(C.sharedCount(1, false), "1 shared word");
 });
+
+test("U1: the Explore ledes name the title-search exception (06 P2B review 7.2)", () => {
+  assert.equal(C.exploreLedePages(11472, 50000), "Browse the 11,472 films of the analysed pool, a page at a time. Filters and sorting apply to the pages loaded so far. Title search covers the 50,000 films in this build, except very short titles.");
+  assert.equal(C.exploreLedePool(11472, 50000), "Browse the 11,472 films of the analysed pool. Filter by language and decade. Title search covers the 50,000 films in this build, except very short titles.");
+});
+
+await import("./views.mjs"); // views rendered with failed and slow shards

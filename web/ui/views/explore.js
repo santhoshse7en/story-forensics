@@ -2,7 +2,7 @@
 
 import { h, icon, clear } from "../dom.js";
 import { C } from "../copy.js";
-import { cards, titleSearch, langName, yearText, manifest } from "../data.js";
+import { wallSource, titleSearch, warmWorker, langName, yearText, manifest } from "../data.js";
 import { poster, errorState, stateBlock, note } from "../components.js";
 import { CASEBOOK } from "../casebook.js";
 
@@ -24,12 +24,16 @@ export default function explore() {
   const body = h("div", { class: "wall-wrap" }, h("div", { class: "skeleton", style: { height: "20rem" } }));
   const hint = h("div", { class: "title-hint", "aria-live": "polite" });
   let all = [], list = [], shown = 0, t = 0;
+  // Labels wall (schema 2, backend.md 2.9): pages are labels shards, loaded one at a time; src.pages total.
+  let src = null, nextPage = 0, searching = false;
+  const morePages = () => src && src.kind === "labels" && nextPage < src.pages;
 
   const tile = (f) => h("li", {}, h("a", { class: "tile", href: `#/film/${f.id}` },
     poster(f, "md", "w185"),
     h("span", { class: "tile-t" }, f.t),
     f.ot && f.ot !== f.t ? h("span", { class: "tile-m small faint" }, f.ot) : null,
     // Title-index rows carry no language (f.l undefined): show the year only rather than "not recorded".
+    // Labels rows carry the poster path (p string or null), so the tile needs no further file for it.
     h("span", { class: "tile-m small faint num" }, f.l === undefined ? yearText(f.y) : `${yearText(f.y)} · ${langName(f.l)}`)));
 
   function paint(reset) {
@@ -37,9 +41,37 @@ export default function explore() {
     const next = list.slice(shown, shown + PAGE);
     next.forEach((f) => grid.append(tile(f)));
     shown += next.length;
-    count.textContent = C.exploreCount(list.length, all.length);
-    more.hidden = shown >= list.length;
-    if (!list.length) grid.replaceChildren(h("li", { class: "wall-empty" }, stateBlock({ title: C.filteredEmpty })));
+    count.textContent = src && src.kind === "labels"
+      ? C.exploreCountLoaded(list.length, all.length, src.poolTotal || 0)
+      : C.exploreCount(list.length, all.length);
+    more.hidden = searching || (shown >= list.length && !morePages());
+    if (!list.length && !morePages()) grid.replaceChildren(h("li", { class: "wall-empty" }, stateBlock({ title: C.filteredEmpty })));
+  }
+
+  // Labels wall: read the next labels shard(s) until there is at least one new page of films to show.
+  async function loadPages() {
+    let added = 0;
+    while (morePages() && added < PAGE) {
+      const rows = await src.page(nextPage);
+      nextPage++;
+      all.push(...rows);
+      added += rows.length;
+    }
+    addOptions(all);
+  }
+
+  const seenFilms = new Map();
+  function addOptions(films) {
+    // Options list what is loaded; counts are of the loaded films (labels wall) or of all films (cards).
+    for (const f of films) if (!seenFilms.has(f.id)) seenFilms.set(f.id, f);
+    const langs = new Map(), decs = new Set();
+    for (const f of seenFilms.values()) { langs.set(f.l, (langs.get(f.l) || 0) + 1); if (f.y) decs.add(Math.floor(f.y / 10) * 10); }
+    const keepL = langSel.value, keepD = decSel.value;
+    langSel.replaceChildren(h("option", { value: "all" }, C.filters.all),
+      ...[...langs.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => h("option", { value: l }, `${langName(l)} (${n.toLocaleString("en")})`)));
+    decSel.replaceChildren(h("option", { value: "all" }, C.filters.all), ...[...decs].sort((a, b) => b - a).map((d) => h("option", { value: d }, `${d}s`)));
+    langSel.value = [...langSel.options].some((o) => o.value === keepL) ? keepL : "all";
+    decSel.value = [...decSel.options].some((o) => o.value === keepD) ? keepD : "all";
   }
 
   function apply() {
@@ -59,7 +91,9 @@ export default function explore() {
   q.addEventListener("input", () => {
     const my = ++t;
     const v = q.value.trim();
-    if (v.length < 2) { apply(); return; }
+    searching = v.length >= 2;
+    if (!searching) { apply(); return; }
+    more.hidden = true; // it belongs to the wall, not to title results
     titleSearch(v).then((res) => {
       if (my !== t) return;
       if (res.tooShort) {
@@ -79,20 +113,35 @@ export default function explore() {
       if (!res.rows.length) grid.replaceChildren(h("li", { class: "wall-empty" }, stateBlock({ title: res.partial ? C.titlePartial : C.titleNoMatch })));
     }).catch((e) => { if (my === t) grid.replaceChildren(h("li", { class: "wall-empty" }, errorState(e))); });
   });
-  for (const s of [langSel, decSel, sortSel]) s.addEventListener("change", () => { q.value = ""; apply(); });
-  more.addEventListener("click", () => paint(false));
+  for (const s of [langSel, decSel, sortSel]) s.addEventListener("change", () => { t++; q.value = ""; searching = false; apply(); });
+  more.addEventListener("click", () => {
+    if (shown < list.length) { paint(false); return; }
+    if (!morePages()) return;
+    more.disabled = true;
+    const keep = shown;
+    // A title typed in the meantime owns the grid: the new page waits in `all` until the search is cleared.
+    loadPages().then(() => { if (searching) return; apply(); while (shown < Math.min(keep + PAGE, list.length)) paint(false); })
+      .catch((e) => { if (!searching) grid.append(h("li", { class: "wall-empty" }, errorState(e))); })
+      .finally(() => { more.disabled = false; });
+  });
 
-  const load = () => Promise.all([cards(), manifest()]).then(([c, m]) => {
-    all = c.id.map((id, i) => ({ id, t: c.t[i], y: c.y[i], l: c.l[i] }));
-    const langs = new Map();
-    const decs = new Set();
-    for (const f of all) { langs.set(f.l, (langs.get(f.l) || 0) + 1); if (f.y) decs.add(Math.floor(f.y / 10) * 10); }
-    [...langs.entries()].sort((a, b) => b[1] - a[1]).forEach(([l, n]) => langSel.append(h("option", { value: l }, `${langName(l)} (${n.toLocaleString("en")})`)));
-    [...decs].sort((a, b) => b - a).forEach((d) => decSel.append(h("option", { value: d }, `${d}s`)));
-    // Schema 2: the wall is the analysed pool (cards); title search covers every published film (title index).
-    lede.textContent = m.schema_version >= 2 ? C.exploreLedePool(all.length, (m.counts && m.counts.published_films) || all.length) : C.exploreLede(all.length);
+  const load = () => Promise.all([wallSource(), manifest()]).then(async ([w, m]) => {
+    src = w;
+    const published = (m.counts && m.counts.published_films) || 0;
+    if (w.kind === "labels") {
+      all = []; nextPage = 0;
+      await loadPages();
+      // Schema 2 (2.9): the wall is the analysed pool, read page by page from the labels files; title search covers
+      // every published film (title index).
+      lede.textContent = C.exploreLedePages(w.poolTotal || 0, published || w.total || 0);
+    } else {
+      all = w.rows;
+      addOptions(all);
+      // Schema 2 (2.8): the wall is the analysed pool (cards); title search covers every published film (title index).
+      lede.textContent = m.schema_version >= 2 ? C.exploreLedePool(all.length, published || all.length) : C.exploreLede(all.length);
+    }
     body.replaceChildren(hint, grid, h("div", { class: "more-row" }, more));
-    apply();
+    if (!searching) apply();
   }).catch((e) => body.replaceChildren(errorState(e, load)));
 
   const lede = h("p", { class: "lede" }, C.loading);
@@ -105,5 +154,6 @@ export default function explore() {
       h("label", { class: "field" }, h("span", { class: "field-label" }, C.filters.sort), sortSel)),
     count, body);
   load();
+  warmWorker(); // title search runs in the worker
   return { el, title: C.exploreHead };
 }

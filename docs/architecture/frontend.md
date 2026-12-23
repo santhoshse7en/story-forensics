@@ -5,6 +5,7 @@ Proof slice (2026-12-22): a minimal page is **In progress** in `web/` (plain ES 
 only; see `docs/agents/reports/P1S-08-frontend-ux.md`). It departs from §2.1 (TypeScript + esbuild) for the proof
 slice only, as the brief asked for no build step.
 Claim labels: **Measured** (command shown), **Sourced** (citation), **Estimate**, **Unverified**.
+P2B (2026-12-23): the reader also reads backend.md §2.9 (labels, poollabels, bm25 format 2, no cards); see §2.4b.
 P2A (2026-12-22): the reader reads schema 1 (s5000) and schema 2 (50K proof, backend.md §2.8); see §2.4a and
 `docs/agents/reports/P2A-08-frontend-ux.md`.
 
@@ -274,6 +275,28 @@ Contract: backend.md §2.8. Code: `web/js/engine/store.js`, `titles.js`, `pages.
 5. Posters without a known `p` (Explore tiles, title results, neighbour rows) load the films record only when the
    tile is near the screen and still there 400 ms later.
 
+### 2.4b Schema 2, P2B revision (backend.md §2.9; Implemented in `web/`, not committed)
+
+Report: `docs/agents/reports/P2B-08-frontend-ux.md`. 2.4a still holds except where this changes it.
+1. `MAX_FORMAT` bm25 2, labels 1, poollabels 1. Schema 2 requires films, neighbours, bm25, titles, and labels or
+   cards (a P2A 2.8 build with pool-only cards still reads). Schema 1 is unchanged.
+2. **bm25 format 2**: postings are (tmdb_id gap, tf, dl) columns; no docs file is read. Scoring
+   (`scoreBm25Ids`) is the same formula, term order and tie rule as format 1. Golden files pass on both
+   formats (report).
+3. **Neighbour rows** read `poollabels` (else `labels`, else cards). The film page titles only the 10 rows it shows
+   first; "Show more" titles the rest; the compare pick list titles the 24 it shows.
+4. **Search rows** (labels builds): ranked ids first; then the labels shards of the top 4 rows, then the rest; each
+   shard's rows are titled as it arrives. A row's films record (snippet, director) is read when the row is near
+   the screen and has its labels. Filters and sort work once every row has labels (no "load details" button).
+5. **Explore wall**: labels shard k is wall page k (its pool films). "Show more films" reads the next shard.
+   Filters and sorting apply to the pages loaded so far, and the page says so.
+6. **Posters without a known `p`** (title results, neighbour rows, compare picks) read the film's labels row
+   (one labels shard, ~23 KB at full scale) instead of its films record (~100 KB).
+7. **Main thread vs worker**: the manifest and film pages are read by a main-thread `Store`; the worker starts on
+   the first search, on the search views, or when someone focuses the home search box. `index.html` lists the
+   static module graph of `ui/app.js` as `modulepreload` (tested against the imports). `app.js` starts a film or
+   compare route's data reads before the view module loads.
+
 ### 2.5 Dense inference: WebGPU, WASM fallback, memory
 
 - Try WebGPU first (`navigator.gpu.requestAdapter()`), q4f16 weights. q4f16 needs fp16 shader support
@@ -398,35 +421,47 @@ whether anonymous CORS fetches succeed. Results go into this file as Measured or
 - "How it works" page: what each mode does, the data limits (premise-level synopses, endings rarely present,
   English-only keyword search, 22% of films comparable at most, 04 §5), and the privacy notes.
 
-### 4.5 Poster sources: TMDB first, wsrv.nl fallback (owner decision 2026-12-23; Implemented in `web/`, not committed)
+### 4.5 Poster sources: TMDB only; proxy fallback off behind a build-time flag (owner decisions 2026-12-23; Implemented in `web/`, not committed)
 
-- Primary: `https://image.tmdb.org/t/p/<size><path>` (`util.js posterUrl`). Fallback only after a TMDB load fails:
-  `https://wsrv.nl/?url=` + `encodeURIComponent("image.tmdb.org/t/p/<size><path>")`, no scheme inside `url=`
-  (`util.js posterFallbackUrl`; same form as the owner's cinematic-universe site, `data.js posterProxyURL`).
-  Example: `/gix9thDBXfjJ8M7rYbihqbQGBcP.jpg` at w342 gives
-  `https://wsrv.nl/?url=image.tmdb.org%2Ft%2Fp%2Fw342%2Fgix9thDBXfjJ8M7rYbihqbQGBcP.jpg`.
-- Both URLs are built only from a path that passes `POSTER_PATH_RE` and a size in `POSTER_SIZES`; anything else
-  gives no image.
-- `util.js posterSource()` is one session-wide state. Per image (`createPosterSource(...).load`, a pure state
-  machine with an injectable timer): when a TMDB request starts, a timer of `POSTER_TIMEOUT_MS` (4,000 ms, in
-  `web/js/util.js`) runs; if the image has neither loaded nor errored by then, that image switches to wsrv.nl. The
-  timer starts when the lazy `<img>` comes within 300 px of the viewport (`whenVisible`, inside every browser's
-  lazy-load margin), not at element creation; it is cleared on load, error, or when the img has left the page. A late
-  TMDB load or error after the switch is ignored (no flicker).
-- Session switch only on evidence (owner decision 2026-12-23): a real TMDB load error, or
-  `POSTER_TIMEOUTS_TO_SWITCH` (2) consecutive TMDB timeouts, sets a flag (memory, and
-  `sessionStorage["sf-poster-fallback"] = "1"` when storage works), so later posters go straight to wsrv.nl. A
-  successful TMDB load resets the timeout count; one slow load alone does not switch the session. wsrv.nl loads have
-  no timer. If the wsrv.nl copy fails too, the `<img>` is removed and the title card stays. The flag lasts for the tab
-  session; it is never cleared mid-session (TMDB is not retried).
+- Only source: `https://image.tmdb.org/t/p/<size><path>` (`util.js posterUrl`), built only from a path that passes
+  `POSTER_PATH_RE` and a size in `POSTER_SIZES`; anything else gives no image.
+- **Flag.** `export const POSTER_PROXY_ENABLED = false;` in `web/js/poster-proxy.js` (re-exported by `util.js`). It
+  is false in every environment. There is no runtime, URL, storage or environment switch. With it false:
+  `createPosterSource` never calls `posterFallbackUrl`, so no wsrv.nl URL is built or requested; `next()` always
+  returns null; sessionStorage is never read or written (`posterSource()` does not even look it up). The wsrv.nl
+  code is kept for possible future use, isolated in `poster-proxy.js` (`POSTER_PROXY_BASE`, `proxyPosterUrl`) and
+  the flag-guarded branches of `createPosterSource`. `web/test/run.mjs` checks that `poster-proxy.js` is the only
+  shipped file naming wsrv.nl, the only one assigning the flag, and imported only by `util.js`, and that shipped
+  code never passes `opts.proxy` (a test-only override).
+- **Enabling it needs all four, on purpose:** (1) a source edit of that one line to `true`; (2) a CSP edit adding
+  `https://wsrv.nl` to `img-src` in `web/index.html` (without it the browser blocks the request and the title card
+  shows); (3) 10's checker config (`config/site.toml` `[features] poster_proxy = true` with an owner approval date);
+  `check_site.py` fails any site whose shipped JS assigns the flag anything but `false` or whose CSP names an image
+  proxy host unless that is set; (4) privacy notices rewritten for two recipients and reviewed by 06, and the
+  licensing item resolved (licensing.md §8.3 item 9). The `run.mjs` CSP and source-scan tests fail on (1) or (2)
+  alone, so the change cannot slip in unnoticed.
+- **Timer (independent of the proxy).** `util.js createPosterSource(...).load` is a pure per-image state machine
+  with an injectable clock. When the lazy `<img>` comes within 300 px of the viewport (`whenVisible`), a
+  `POSTER_TIMEOUT_MS` (4,000 ms) timer starts. Flag off: if TMDB has neither loaded nor errored by then, nothing is
+  cut off and nothing switches; the state becomes `slow` and the title card stays visible (img opacity 0) until TMDB
+  loads (`done`, fade in) or errors (`gone`, img removed, card stays). The timer is cleared on load, error, or when
+  the img has left the page (no `slow` then).
+- **Observing it in a browser.** `components.js poster()` sets `data-poster-state` on the `.poster` box:
+  `tmdb` (loading) → `slow` (timer fired) → `done` or `gone`. A timer that fires also records a User Timing mark
+  `sf:poster-timeout` with `detail: {path, size}` (DevTools Performance panel, or
+  `performance.getEntriesByName("sf:poster-timeout")` in the console). Checked in headless Chrome 159 with
+  TMDB requests held by CDP `Fetch` (§ "P2B poster proxy flag" in `P2A-08`).
+- Flag on (tests only today): the earlier behaviour. A TMDB timeout switches that image to
+  `https://wsrv.nl/?url=` + `encodeURIComponent("image.tmdb.org/t/p/<size><path>")`; a real TMDB error, or
+  `POSTER_TIMEOUTS_TO_SWITCH` (2) consecutive timeouts, switches the session (`sessionStorage["sf-poster-fallback"]`);
+  a TMDB success resets the count; a late TMDB answer after a switch is ignored; a failed proxy copy removes the img.
+  States add `fallback`.
 - `components.js poster()` is the only place posters are rendered; it keeps `loading="lazy"`,
-  `referrerpolicy="no-referrer"`, `decoding="async"` and the 2:3 box. `posterSrcset` is unused by the UI and still
-  TMDB-only.
-- Needs `https://wsrv.nl` in CSP `img-src` (10, in parallel); until then the fallback request is blocked by CSP and
-  the title card shows, as before.
-- Privacy: wsrv.nl sees the visitor's IP and the poster path when the fallback is used. The footer, `strings.js`
-  `posterNotice` and the "How it works" privacy note now say so (06 to review the wording; 10 for `deployment.md`
-  and `licensing.md`).
+  `referrerpolicy="no-referrer"`, `decoding="async"` and the 2:3 box. `posterSrcset` is unused by the UI and TMDB-only.
+- CSP `img-src` is `'self' https://image.tmdb.org` (no wsrv.nl, no `data:`).
+- Privacy (06 P2B M1 wording): the footer and `strings.js posterNotice` say TMDB's image server receives the IP
+  address and the poster addresses; the About privacy note names GitHub (host: IP and requested files) and TMDB
+  (IP, browser type, poster addresses, so which films were viewed). No proxy is named.
 
 ## 5. Asset budget, frontend share
 

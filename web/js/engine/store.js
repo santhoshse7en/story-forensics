@@ -3,20 +3,28 @@
 
 import { maybeGunzip, decodeJson, parseNeighbourShard, neighboursOf, parseDocs, parseTermShard } from "./binfmt.js";
 import { termShard } from "./crc32.js";
-import { queryTerms, scoreBm25 } from "./bm25.js";
+import { queryTerms, scoreBm25, scoreBm25Ids } from "./bm25.js";
 import { TOKENIZER_VERSION } from "./tokenizer.js";
 import { resilientFetcher } from "./net.js";
 import { TITLE_NORM, titleNorm, minTitleChars, findLeaves, prepareLeaf, matchLeaves, cmpCodePoints } from "./titles.js";
 
 // Schema 1: v1/ paths, pool films only (proof-s5000). Schema 2 (backend.md 2.8): every film of the slice has a films
-// record and title entries; cards, neighbour lists and the analysed pool stay pool-only; new kind "titles".
+// record and title entries; neighbour lists and the analysed pool stay pool-only; new kind "titles".
+// Schema 2, P2B revision (backend.md 2.9): no cards; new kinds "labels" (every film: t, y, l, p, tr) and "poollabels"
+// (pool films: t, y, l); bm25 format 2 (postings carry tmdb_id and dl, no docs file). A schema-2 build from P2A (2.8:
+// pool-only cards, bm25 format 1) still reads: neighbour titles from cards, search rows filled lazily from films.
 export const SUPPORTED_SCHEMA = [1, 2];
 // Highest format_version this reader understands, per kind. Kinds not listed are ignored.
 // films 2 = films 1 plus the optional poster path key `p` (backend.md 2.6; owner decision 2026-12-22). 1 still reads.
 // films 3 = same keys, records for non-pool films too; pool flag = films index pool_tiers includes rec.tr (2.8).
-export const MAX_FORMAT = { cards: 1, films: 3, neighbours: 1, bm25: 1, lookup: 1, titles: 1 };
+// bm25 2 = postings (tmdb_id gap, tf, dl), no docs file (2.9). 1 still reads.
+export const MAX_FORMAT = { cards: 1, films: 3, neighbours: 1, bm25: 2, lookup: 1, titles: 1, labels: 1, poollabels: 1 };
 export const REQUIRED_KINDS = ["cards", "films", "neighbours", "bm25"];
-export const REQUIRED_KINDS_V2 = ["titles"];
+export const REQUIRED_KINDS_V2 = ["films", "neighbours", "bm25", "titles"];
+// Schema 2 also needs row titles from one of these: labels (2.9) or the pool-only cards file (2.8).
+export const ROW_TITLE_KINDS_V2 = ["labels", "cards"];
+// Columns of the columnar label kinds (2.9), in file order.
+export const LABEL_COLUMNS = { labels: ["id", "t", "y", "l", "p", "tr"], poollabels: ["id", "t", "y", "l"] };
 // Title search reads at most this many leaves per lookup; a range spanning more is reported as partial.
 export const TITLE_MAX_LEAVES = 2;
 
@@ -50,10 +58,20 @@ export class Store {
     this.genresP = null;
   }
 
-  // True when the cards file lists every published film (schema 1). In schema 2 cards hold pool films only, so
-  // search result rows take their titles from films records instead.
+  // True when the cards file lists every published film (schema 1). In schema 2 there are no all-film cards: rows
+  // take their titles from labels (2.9), or are filled lazily from films records (2.8 builds without labels).
   cardsCoverAll() { return !this.manifest || this.manifest.schema_version < 2; }
-  hasTitleIndex() { return !!(this.manifest && this.manifest.kinds && this.manifest.kinds.titles); }
+  hasKind(kind) { return !!(this.manifest && this.manifest.kinds && this.manifest.kinds[kind]); }
+  hasTitleIndex() { return this.hasKind("titles"); }
+  hasLabels() { return this.manifest && this.manifest.schema_version >= 2 && this.hasKind("labels"); }
+  // Kind that titles neighbour rows: poollabels (2.9 option B2), else labels, else cards (schema 1 and 2.8).
+  neighbourTitleKind() {
+    if (this.manifest && this.manifest.schema_version >= 2) {
+      if (this.hasKind("poollabels")) return "poollabels";
+      if (this.hasKind("labels")) return "labels";
+    }
+    return "cards";
+  }
 
   // ---------- manifest ----------
   async loadManifest() {
@@ -146,6 +164,59 @@ export class Store {
     const c = await this.cards();
     const i = c.pos.get(id);
     return i == null ? null : { id, t: c.t[i], y: c.y[i], l: c.l[i] };
+  }
+
+  // ---------- labels, poollabels (schema 2, backend.md 2.9) ----------
+  // Shard n of a label kind, decoded: {kind, n, id, t, y, l, p?, tr?, pos: Map id -> index, len}. Null = empty shard.
+  async labelShard(kind, n) {
+    return this.withRetry(async () => {
+      const ix = await this.kindIndex(kind);
+      const path = this.shardPath(kind, ix, n, ".json.gz");
+      if (!path) return null;
+      return this.getFile(path, (u8) => buildLabelShard(kind, n, decodeJson(u8)));
+    });
+  }
+
+  // One film's labels row: {id, t, y, l, p?, tr?, pool}, or null when the film is not in the kind (not published;
+  // for poollabels: not a pool film). pool: labels -> tr in the labels index pool_tiers; poollabels -> true.
+  async labelOf(kind, id) {
+    const ix = await this.kindIndex(kind);
+    const sh = await this.labelShard(kind, id % ix.shards);
+    return sh ? labelRow(sh, sh.pos.get(id), ix) : null;
+  }
+
+  // Labels for many ids at once; each shard is fetched once. Returns Map id -> row (missing ids absent). A shard that
+  // fails to load leaves its ids out and is listed in failed (ids), so the caller can say what is missing. A 404 counts
+  // as failed too: labelShard has already refetched the manifest and tried once more.
+  async labelsFor(kind, ids) {
+    const ix = await this.kindIndex(kind);
+    const byShard = new Map();
+    for (const id of ids) {
+      const n = id % ix.shards;
+      if (!byShard.has(n)) byShard.set(n, []);
+      byShard.get(n).push(id);
+    }
+    const out = new Map();
+    const failed = [];
+    await Promise.all([...byShard.entries()].map(async ([n, list]) => {
+      try {
+        const sh = await this.labelShard(kind, n);
+        if (!sh) return;
+        for (const id of list) { const r = labelRow(sh, sh.pos.get(id), ix); if (r) out.set(id, r); }
+      } catch { failed.push(...list); }
+    }));
+    return { rows: out, failed };
+  }
+
+  // Explore wall page k (2.9): the films of labels shard k, as rows {id, t, y, l, p, tr, pool}; empty shard -> [].
+  async labelsPage(k) {
+    const ix = await this.kindIndex("labels");
+    if (k < 0 || k >= ix.shards) return [];
+    const sh = await this.labelShard("labels", k);
+    if (!sh) return [];
+    const rows = [];
+    for (let i = 0; i < sh.len; i++) rows.push(labelRow(sh, i, ix));
+    return rows;
   }
 
   // ---------- genres ----------
@@ -254,6 +325,7 @@ export class Store {
   }
 
   async bm25Docs() {
+    if (bm25IsV2(await this.bm25Params())) throw new DataError("format", "bm25 format 2 has no docs file");
     if (!this.docsP) {
       const p = this.withRetry(async () => {
         const ix = await this.bm25Params();
@@ -266,12 +338,14 @@ export class Store {
   }
 
   // Full BM25 search. A term shard that fails to load is skipped and reported in `failed`.
+  // bm25 format 2: the term shards are all that is read (no docs file); format 1 also reads the docs file.
   async bm25Search(query, limit = 20) {
     const terms = queryTerms(query);
     if (terms.length === 0) return { terms: [], queryTerms: [], scored: 0, results: [], failed: [], params: null };
     return this.withRetry(async () => {
       const ix = await this.bm25Params();
-      const docs = await this.bm25Docs();
+      const v2 = bm25IsV2(ix);
+      const docs = v2 ? null : await this.bm25Docs();
       const postings = new Map();
       const failed = [];
       await Promise.all(terms.map(async (w) => {
@@ -287,7 +361,10 @@ export class Store {
         }
       }));
       const params = { N: ix.N, avgdl: ix.avgdl, k1: ix.k1, b: ix.b };
-      const r = scoreBm25(terms, postings, docs, params, limit);
+      for (const [w, p] of postings) {
+        if (v2 !== ("ids" in p)) throw new DataError("format", `bm25 term "${w}": shard format does not match the index format_version ${ix.format_version}`);
+      }
+      const r = v2 ? scoreBm25Ids(terms, postings, params, limit) : scoreBm25(terms, postings, docs, params, limit);
       return { ...r, queryTerms: terms, failed, params };
     });
   }
@@ -301,8 +378,11 @@ export function checkManifest(m) {
     throw new DataError("unsupported_schema", `schema_version ${m.schema_version} is not in [${SUPPORTED_SCHEMA}]`);
   }
   const kinds = m.kinds || {};
-  for (const k of m.schema_version >= 2 ? [...REQUIRED_KINDS, ...REQUIRED_KINDS_V2] : REQUIRED_KINDS) {
+  for (const k of m.schema_version >= 2 ? REQUIRED_KINDS_V2 : REQUIRED_KINDS) {
     if (!kinds[k]) throw new DataError("unsupported_schema", `manifest has no kind ${k}`);
+  }
+  if (m.schema_version >= 2 && !ROW_TITLE_KINDS_V2.some((k) => kinds[k])) {
+    throw new DataError("unsupported_schema", `manifest has neither ${ROW_TITLE_KINDS_V2.join(" nor ")}`);
   }
   for (const [k, v] of Object.entries(kinds)) {
     if (MAX_FORMAT[k] != null && v.format_version > MAX_FORMAT[k]) {
@@ -318,6 +398,34 @@ export function isPoolRecord(rec, filmsIndex) {
 }
 
 export { cmpCodePoints };
+
+export function bm25IsV2(ix) { return (ix && ix.format_version) >= 2; }
+
+// Columnar label shard -> lookup structure. Checks the columns the reader needs and that they line up.
+export function buildLabelShard(kind, n, c) {
+  if (!c || !Array.isArray(c.id)) throw new Error(`${kind} shard ${n}: no id column`);
+  const len = c.id.length;
+  for (const col of LABEL_COLUMNS[kind]) {
+    if (!Array.isArray(c[col]) || c[col].length !== len) throw new Error(`${kind} shard ${n}: column ${col} missing or not aligned`);
+  }
+  const pos = new Map();
+  for (let i = 0; i < len; i++) pos.set(c.id[i], i);
+  return { kind, n, id: c.id, t: c.t, y: c.y, l: c.l, p: c.p || null, tr: c.tr || null, pos, len };
+}
+
+// Row i of a decoded label shard, or null. p only for labels (poster path or null); pool from tr / kind.
+export function labelRow(sh, i, ix) {
+  if (i == null || i < 0 || i >= sh.len) return null;
+  const r = { id: sh.id[i], t: sh.t[i], y: sh.y[i] ?? null, l: sh.l[i] ?? null };
+  if (sh.kind === "labels") {
+    r.p = typeof sh.p[i] === "string" ? sh.p[i] : null;
+    r.tr = sh.tr[i];
+    r.pool = Array.isArray(ix && ix.pool_tiers) ? ix.pool_tiers.includes(r.tr) : null;
+  } else {
+    r.pool = true;
+  }
+  return r;
+}
 
 function buildCards(c) {
   const n = c.id.length;

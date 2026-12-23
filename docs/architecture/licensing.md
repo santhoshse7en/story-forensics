@@ -79,8 +79,11 @@ Values: **Yes (precedent)** = Yes, per owner precedent (`DATA_NOTICE.md`), pendi
 Recorded as decided by the owner (confirmed to 00, 2026-12-22): (1) posters are shown, hot-linked on demand from
 `image.tmdb.org`, never rehosted or proxied; (2) self-hosted SIL OFL fonts are allowed; (3) the final product lets
 visitors explore all films in the snapshot, lazy-loaded, not only the 279,624-film pool (sizing: `deployment.md`
-section 6). Amended by the owner 2026-12-23: after a TMDB image load fails, the browser may request the same
-image through the `wsrv.nl` image cache (fallback only; section 8.3 item 9; privacy in `deployment.md` section 9a).
+section 6). 2026-12-23: the owner first allowed a `wsrv.nl` image-cache fallback after a failed TMDB load, then
+**disabled it** the same day: off by default behind a build-time flag (`config/site.toml [features] poster_proxy =
+false`, `POSTER_PROXY_ENABLED = false` in `web/js/poster-proxy.js`) and removed from the CSP. Disabling it is not a
+licensing verdict, and the flag is not licensing approval: any activation needs the item 9 answer (section 8.3) and
+then explicit owner approval (activation path: `deployment.md` section 9a).
 
 **What the terms say about images.** **Unverified.** I could not read the TMDB API terms or attribution page (blocked
 by Zscaler on this network). What is Sourced is the owner's precedent, `../cinematic-universe/DATA_NOTICE.md`:
@@ -94,7 +97,7 @@ Rules (enforced where a check is named):
 | Rule | Why | Enforced by |
 |---|---|---|
 | Publish only the poster path string (`p`), never image bytes | Image rights belong to their owners (studios, distributors, artists); TMDB hosts them, it does not license them to us | `check_site.py`: `p` must match `^/[A-Za-z0-9_-]{1,64}\.(jpg|png)$`; no image files under `data/`; keys `poster*`, `*_path` still denied |
-| Hot-link from `https://image.tmdb.org`; fallback through `https://wsrv.nl` only after a TMDB load fails (owner decision 2026-12-23, open question 9 in section 8.3); no rehosting, own proxy, caching in a service worker, or resizing on our side | Rehosting copies third-party works; precedent never rehosts and uses the same `wsrv.nl` fallback | CSP `img-src 'self' https://image.tmdb.org https://wsrv.nl data:` checked by `check_site.py`; 08 must not cache poster responses in the service worker (not machine-checked) |
+| Hot-link from `https://image.tmdb.org` only; no rehosting, own proxy, third-party image cache or proxy (`wsrv.nl` fallback disabled, owner 2026-12-23; open question 9 in section 8.3), caching in a service worker, or resizing on our side | Rehosting copies third-party works; serving TMDB images through a third-party cache is an open terms question | CSP `img-src 'self' https://image.tmdb.org` (`data:` tolerated) checked by `check_site.py`; with `[features] poster_proxy = false` it also fails on any image-proxy host in the CSP and on any shipped `POSTER_PROXY_ENABLED` value other than `false`; 08 must not cache poster responses in the service worker (not machine-checked) |
 | The URL base (`https://image.tmdb.org/t/p/<size>`) lives in 08's code, not in data | A data value can only name a file on TMDB, never another host | Path regex above |
 | Send no referrer | Privacy (`deployment.md` section 9a) | `<meta name="referrer" content="no-referrer">` (warning if absent) |
 | Attribution text, on the credits page and in the footer: "This product uses the TMDB API but is not endorsed or certified by TMDB. Movie metadata and poster images © TMDB and their respective rights holders." plus an approved TMDB logo on the credits page | Precedent wording (Sourced); logo requirement Sourced from TMDB FAQ snippets (section 1); exact image wording Unverified | 09 acceptance test (credits page present) |
@@ -206,7 +209,7 @@ section (owner decision 1). Engineering assessment only, not legal advice.
 | GitHub Pages sites are public even when the repo is private | Sourced, GitHub docs "Creating a GitHub Pages site" (`deployment.md` 12.1) |
 | No public full-data deployment until this assessment is done and approved | Owner decision 1 |
 | Deploy-time tests on a public repo use synthetic data only | Owner decision 3 follow-up; `infra/pages/synth_site.py` (no TMDB content; tested) |
-| Posters: path string only, hot-linked from `image.tmdb.org`, never rehosted; `wsrv.nl` fallback after a failed TMDB load | Owner decisions 2026-12-22 and 2026-12-23; section 3a; CSP enforced by `check_site.py`; terms question open (8.3 item 9) |
+| Posters: path string only, hot-linked from `image.tmdb.org`, never rehosted; `wsrv.nl` fallback disabled (flag off, not in CSP) | Owner decisions 2026-12-22 and 2026-12-23; section 3a; CSP enforced by `check_site.py`; terms question open (8.3 item 9) |
 | Fonts: self-hosted SIL OFL with licence files | Owner decision 2026-12-22 |
 | IMDb data never published | `AGENTS.md`; denylist in `config/site.toml` |
 | Overviews ≤ 600 characters; field allow-list per shard kind | Section 3; `config/site.toml`; `check_site.py` |
@@ -251,15 +254,20 @@ The TMDB API terms and attribution pages are blocked by Zscaler here, so none of
    the first public full-data deploy?
 8. **Public test repo.** Confirm its name, that it carries only `synth_site.py` output, and that it is deleted after
    the timing test (`deployment.md` 12.10).
-9. **Third-party image cache (`wsrv.nl`) vs TMDB image terms** (added 2026-12-23). The owner decided posters fall
-   back to `https://wsrv.nl/?url=<TMDB image URL>` after a TMDB load fails. `wsrv.nl` fetches the TMDB image, may
+9. **Third-party image cache (`wsrv.nl`) vs TMDB image terms** (added 2026-12-23). **Status: fallback disabled**
+   (owner decision 2026-12-23, after first allowing it): `config/site.toml [features] poster_proxy = false`, not in
+   the CSP, `POSTER_PROXY_ENABLED = false` in `web/js/poster-proxy.js`; `check_site.py` fails a build that turns any
+   of these on without the flag. Disabling it is not a licensing verdict; the question below stays open. The fallback
+   would request `https://wsrv.nl/?url=<TMDB image URL>` after a TMDB load fails. `wsrv.nl` fetches the TMDB image, may
    cache and re-encode it, and serves it from its own servers. Whether TMDB's image terms allow images to be served
    through a third-party cache or proxy is **Unverified** (terms page blocked by Zscaler here). Precedent (Sourced):
    the owner's other project uses the same fallback, `../cinematic-universe/README.md` lines 484-486 and
    `../cinematic-universe/docs/architecture/SECURITY_CSP_ASSESSMENT.md` lines 19 and 47 (`img-src ... https://image.tmdb.org
-   https://wsrv.nl`). A precedent is not a terms check. If the terms forbid it, drop `https://wsrv.nl` from
-   `config/site.toml [csp]` and 08's CSP and fallback code; nothing in the data changes.
+   https://wsrv.nl`). A precedent is not a terms check. If the terms forbid it, keep the flag off (or delete
+   `web/js/poster-proxy.js`); nothing in the data changes. If they allow it, activation still needs explicit owner
+   approval, then the flag, the CSP and the source change (`deployment.md` section 9a); the flag is not approval.
    **Reliability.** `wsrv.nl` is a free service with no SLA and no agreement with us; it can rate-limit, change or
    stop. If both TMDB and `wsrv.nl` fail, the title card (placeholder) shows; no page depends on a poster loading.
-   Privacy: `deployment.md` section 9a.
+   Privacy: today only TMDB's image CDN receives the visitor's IP, User-Agent and poster URLs; `wsrv.nl` would be a
+   second recipient if enabled (`deployment.md` section 9a).
 

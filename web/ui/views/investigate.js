@@ -2,7 +2,7 @@
 
 import { h, icon, clear, announce } from "../dom.js";
 import { C } from "../copy.js";
-import { keywordSearch, filmRecord, filmRow, langName, readHistory, saveHistory, clearHistory, manifest } from "../data.js";
+import { keywordSearch, filmRecord, filmRow, warmWorker, langName, readHistory, saveHistory, clearHistory, manifest } from "../data.js";
 import { poster, filmMeta, note, stateBlock, errorState, skeletonStrips, statusLine, disclose, whenVisible } from "../components.js";
 import { tokenize, linedText, linkEvidence } from "../lining.js";
 import { modeConsole } from "./home.js";
@@ -46,17 +46,23 @@ export default function investigate({ params }) {
       h("p", { class: "small faint" }, C.readExplain));
     if (!words.length) { read.append(h("p", { class: "small muted" }, C.tooFewWords)); return; }
     const used = res ? new Set(res.indexTerms) : null;
+    // Words whose index file did not load were never looked up: they are not struck and nothing is said about them.
+    // res.failed holds query terms, i.e. the same tokenizer output as `words`.
+    const failed = res ? words.filter((w) => (res.failed || []).includes(w)) : [];
+    const isMiss = (w) => used && !used.has(w) && !failed.includes(w);
     const list = h("ul", { class: "ev-list read-words" });
     for (const w of words) {
       const n = state.terms.get(w);
-      const miss = used && !used.has(w);
+      const miss = isMiss(w);
       list.append(h("li", { class: miss ? "miss" : "" },
         n ? h("span", { class: "ev-key", "data-ev": n, "aria-hidden": "true" }, String(n)) : null,
         h("span", { class: "ev-word" }, w),
-        miss ? h("span", { class: "visually-hidden" }, " (in no synopsis)") : null));
+        miss ? h("span", { class: "visually-hidden" }, " (in no indexed synopsis)") : null,
+        failed.includes(w) ? h("span", { class: "visually-hidden" }, " (could not be searched)") : null));
     }
     read.append(h("p", { class: "small muted num" }, C.words(words.length)), list);
-    if (res && used && words.some((w) => !used.has(w))) read.append(h("p", { class: "tiny faint" }, "Struck words appear in no synopsis of this build."));
+    if (words.some(isMiss)) read.append(h("p", { class: "tiny faint" }, "Struck words appear in no indexed synopsis of this build."));
+    if (failed.length) read.append(h("p", { class: "tiny faint" }, `Not searched because of a network problem: ${failed.join(", ")}.`));
     read.append(note(C.dnaNotInBrowser));
   }
 
@@ -81,13 +87,23 @@ export default function investigate({ params }) {
     try {
       state = { ...state, lang: "all", decade: "all", sort: "rank" };
       const show = (res) => {
+        // Rows filled from films records while the labels were loading keep their snippet and director.
+        const prev = state.res && state.res.token === token ? new Map(state.res.rows.map((r) => [r.id, r])) : null;
+        if (prev) for (const r of res.rows) { const o = prev.get(r.id); if (o && o.filled) carryFill(o, r); }
+        res.token = token;
         state = { ...state, res, rows: res.rows };
         state.terms = new Map(res.indexTerms.map((w, i) => [w, i + 1]));
         renderRead(res);
         renderResults();
       };
       // Titles first, snippets and posters as they arrive (the final result fills them in).
-      const res = await keywordSearch(text, (head) => { if (token === run.t) show(head); });
+      // Schema 2 with labels: titles, years, languages and posters arrive per labels shard after the ranked ids.
+      const onLabels = (items) => {
+        if (token !== run.t || !state.res || state.res.token !== token) return;
+        for (const [i, lb] of items) { const r = state.res.rows[i]; if (r) Object.assign(r, lb, { labelled: true }); }
+        scheduleRender();
+      };
+      const res = await keywordSearch(text, (head) => { if (token === run.t) show(head); }, onLabels);
       if (token !== run.t) return;
       // Number the index words in query order, so a word carries the same number everywhere on the page.
       show(res);
@@ -107,6 +123,18 @@ export default function investigate({ params }) {
         ui.button.firstChild.textContent = C.investigate;
       }
     }
+  }
+
+  let renderQueued = false;
+  function scheduleRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => { renderQueued = false; renderResults(); });
+  }
+
+  function carryFill(from, to) {
+    for (const k of ["filled", "fillP", "d", "x", "ot"]) if (from[k] !== undefined) to[k] = from[k];
+    if (!to.labelled) for (const k of ["t", "y", "l", "p", "pool"]) if (from[k] !== undefined) to[k] = from[k];
   }
 
   function renderResults() {
@@ -130,8 +158,9 @@ export default function investigate({ params }) {
       langs.set(r.l, (langs.get(r.l) || 0) + 1);
       if (r.y) decades.add(Math.floor(r.y / 10) * 10);
     }
-    // Lazy rows (schema 2) are filled in place when they scroll into view; filters need every row filled first.
-    const unfilled = res.lazy ? res.rows.filter((r) => !r.filled) : [];
+    // Lazy rows (schema 2) are filled in place when they scroll into view. Filters need every row's title, year and
+    // language: from labels (2.9) or, without labels, from the films record of every row.
+    const unfilled = res.lazy ? res.rows.filter((r) => !r.filled && !r.labelled) : [];
     const rankOf = new Map(res.rows.map((r, i) => [r.id, i + 1]));
     let rows = res.rows.slice();
     if (state.lang !== "all") rows = rows.filter((r) => r.l === state.lang);
@@ -155,7 +184,11 @@ export default function investigate({ params }) {
       if (saveHistory(lastRun)) { saveBtn.replaceChildren(icon("save"), C.saved); saveBtn.disabled = true; renderHistory(); }
     });
 
-    const filterBar = unfilled.length
+    // Labels still on their way (the final result carries labelFailed): no button, the titles come by themselves.
+    const labelsPending = res.labels && !Array.isArray(res.labelFailed);
+    const filterBar = unfilled.length && labelsPending
+      ? h("div", { class: "toolbar" }, h("p", { class: "tiny faint" }, C.labelRowsNote))
+      : unfilled.length
       ? h("div", { class: "toolbar" },
         h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: (e) => {
           e.currentTarget.disabled = true;
@@ -193,7 +226,7 @@ export default function investigate({ params }) {
     if (!r.fillP) {
       r.fillP = filmRow(r.id).then(({ rec, pool }) => {
         if (rec) Object.assign(r, { t: rec.t, ot: rec.ot, y: rec.y ?? null, l: rec.l ?? null, d: rec.d, x: rec.x || null, p: typeof rec.p === "string" ? rec.p : null });
-        r.pool = pool;
+        r.pool = rec ? pool : (r.labelled ? r.pool : pool);
         r.filled = true;
         r.fillError = false;
       }, () => { r.fillError = true; r.fillP = null; });
@@ -202,9 +235,12 @@ export default function investigate({ params }) {
   }
 
   function strip(r, rank) {
-    const lazyRow = state.res && state.res.lazy && !r.filled;
+    // lazyRow: no title yet (schema 2 before its labels / films record). needsRecord: snippet and director still to
+    // come from the films record, loaded when the row nears the screen.
+    const needsRecord = !!(state.res && state.res.lazy && !r.filled);
+    const lazyRow = needsRecord && !r.labelled;
     const mine = new Map(r.matched.map((w) => [w, state.terms.get(w)]).filter(([, n]) => n).sort((a, b) => a[1] - b[1]));
-    const f = { id: r.id, t: r.t, y: r.y, l: r.l, d: r.d, p: lazyRow || r.p === null ? "" : r.p };
+    const f = { id: r.id, t: lazyRow && r.fillError ? `Film ${r.id}` : r.t, y: r.y, l: r.l, d: r.d, p: lazyRow || r.p === null ? "" : r.p };
     const title = lazyRow ? (r.fillError ? `Film ${r.id}` : C.rowLoading) : (r.t || `Film ${r.id}`);
     const li = h("li", { class: "strip", "data-id": r.id },
         h("span", { class: "strip-rank num", "aria-label": `Rank ${rank}` }, String(rank)),
@@ -214,7 +250,7 @@ export default function investigate({ params }) {
             h("h3", { class: "strip-title" }, h("a", { href: `#/film/${r.id}` }, title)),
             lazyRow
               ? (r.fillError
-                ? h("p", { class: "strip-meta" }, h("span", {}, "Details did not load. "), h("button", { class: "btn btn-quiet btn-sm", type: "button", onclick: () => refill(r, li, rank) }, C.retry))
+                ? h("p", { class: "strip-meta" }, h("span", {}, C.detailsFailed, " "), h("button", { class: "btn btn-quiet btn-sm", type: "button", onclick: () => refill(r, li, rank) }, C.retry))
                 : h("div", { class: "skeleton sk-line", style: { width: "25%" }, "aria-hidden": "true" }))
               : filmMeta(f)),
           h("div", { class: "strip-tags" },
@@ -232,7 +268,10 @@ export default function investigate({ params }) {
           h("div", { class: "strip-actions" },
             h("a", { class: "btn btn-ghost btn-sm", href: `#/compare/text/${r.id}?${new URLSearchParams({ q: lastRun.q, mode: lastRun.mode })}` }, icon("compare"), C.compareText),
             h("a", { class: "btn btn-quiet btn-sm", href: `#/film/${r.id}` }, C.openProfile, icon("arrow")))));
-    if (lazyRow && !r.fillError) whenVisible(li, () => refill(r, li, rank));
+    // Labels builds: the films record (snippet, director) is read once the row has its labels, so the films shard
+    // (~100 KB) does not compete with the labels shards for the titles on a slow connection.
+    const waitLabels = state.res && state.res.labels && !r.labelled && !Array.isArray(state.res.labelFailed);
+    if (needsRecord && !r.fillError && !waitLabels) whenVisible(li, () => refill(r, li, rank));
     return li;
   }
 
@@ -255,6 +294,7 @@ export default function investigate({ params }) {
 
   renderRead(null);
   renderHistory();
+  warmWorker(["bm25", "labels"]); // searches run in the worker; it reads these two indexes now
   if (q) run({ mode, q });
   else results.append(stateBlock({ title: "Your results will appear here",
     body: "Each film comes with the words it shares with your text, lined and numbered, and a way to line it against your text in full." }));

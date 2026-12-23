@@ -35,9 +35,14 @@ const handlers = {
     store = new Store(browserFetcher(base));
     return manifestSummary(await store.loadManifest());
   },
-  async loadCards() {
-    const c = await store.cards();
-    return { n: c.n };
+  // Read kind indexes ahead of the first query (missing kinds are skipped).
+  async warm({ kinds }) {
+    const done = [];
+    await Promise.all((kinds || []).map(async (k) => {
+      if (!store.hasKind(k)) return;
+      try { await store.kindIndex(k); done.push(k); } catch { /* the query will report it */ }
+    }));
+    return { done };
   },
   async titleSearch({ q }) {
     return titleLookup(store, q, 48);
@@ -45,13 +50,15 @@ const handlers = {
   async film({ id }) {
     return filmPage(store, id);
   },
-  // Progressive (F-1): ranked titles go out as soon as scoring and the cards are ready; each overview snippet and
-  // poster path follows as its films shard arrives. The final result repeats them, so nothing depends on order.
+  // Progressive (F-1): ranked rows go out as soon as scoring is done (schema 1: with card titles); then, schema 1:
+  // each overview snippet and poster path as its films shard arrives; schema 2 with labels: titles, years, languages,
+  // posters and pool flags as each labels shard arrives. The final result repeats them, so nothing depends on order.
   async bm25({ q }, emit) {
     return bm25Progressive(store, q, {
       limit: 20,
       onTitles: (head) => emit({ stage: "titles", ...head }),
       onFilm: (i, v) => emit({ stage: "film", i, ...v }),
+      onLabels: (items) => emit({ stage: "labels", items }),
     });
   },
 };

@@ -5,6 +5,8 @@ workflow exists yet. Proof-slice test deploy: prepared, not run (section 12). 20
 from TMDB, self-hosted OFL fonts, explore-all-films recorded (sections 6, 9, 9a, 12.5). Basis: ADR 0002 (`docs/decisions/0002-static-site-and-p1-scope.md`).
 P2A update (2026-12-22, 10): owner decision 1 on repository visibility (section 3b); two-branch publish and rollback
 scripts reviewed, fixed and tested (section 8, ADR 0005); synthetic deploy-timing site (section 12.10).
+2026-12-23 (owner decision, 10): the `wsrv.nl` poster fallback is **disabled** by default behind a build-time flag and
+removed from the CSP (sections 6, 9, 9a, 12.5). This is not licensing approval.
 
 **Gate.** No public deploy of TMDB-derived data until (1) the owner accepts `docs/architecture/licensing.md`, (2) the owner has read the
 TMDB API terms and answered the questions there, and (3) the owner approves the first deploy. Until then the site is
@@ -162,7 +164,7 @@ fill with estimates without labelling them.
 | Browser embedding model (if any) | 03/08 | | | opt-in only |
 | Credits, licences (incl. OFL texts for self-hosted fonts) | 10 | | | no |
 | Self-hosted OFL fonts | 08 | | | yes (keep small; subset) |
-| Poster images | TMDB CDN; `wsrv.nl` fallback | 0 on Pages | By design: hot-linked from `image.tmdb.org`; `wsrv.nl` only after a TMDB load fails (owner 2026-12-23) | lazy, per visible card |
+| Poster images | TMDB CDN | 0 on Pages | By design: hot-linked from `image.tmdb.org`. The `wsrv.nl` fallback is disabled (owner 2026-12-23; section 9a) | lazy, per visible card |
 | Full-catalogue explore (all 1,287,230 films, lazy-loaded; **films only, no TV**; owner decisions 2026-12-22) | 07 (P2) | to be sized by 07 (P2) | | lazy |
 | **Total published** | | | | |
 
@@ -304,15 +306,19 @@ after a full data rebuild, or when the size check above trips.
   read-only token scoped to the data repo, stored as an Actions secret, rotated yearly. Never echo it.
 - No third-party scripts, analytics, fonts or trackers without an owner decision. Fonts are self-hosted (SIL OFL,
   owner decision 2026-12-22; licence texts shipped, licensing.md section 3a). Posters are hot-linked from
-  `image.tmdb.org` (owner decision 2026-12-22); never rehosted on our site. Fallback (owner decision 2026-12-23):
-  only after a TMDB image load fails, the browser requests the same image through the open-source `wsrv.nl` image
-  cache. We run no proxy of our own.
+  `image.tmdb.org` (owner decision 2026-12-22); never rehosted on our site. We run no proxy of our own. The
+  `wsrv.nl` image-cache fallback is **disabled** (owner decision 2026-12-23): no request goes to `wsrv.nl`; see
+  section 9a for the activation path.
 - CSP via `<meta http-equiv="Content-Security-Policy">` because headers cannot be set (Unverified): `default-src
   'self'`; `connect-src 'self'` (plus a model CDN only if the owner approves opt-in dense search); `img-src 'self'
-  https://image.tmdb.org https://wsrv.nl data:` (posters 2026-12-22; `wsrv.nl` fallback 2026-12-23).
-  `https://image.tmdb.org` and `https://wsrv.nl` are the only third-party origins allowed in any directive, and only
-  in `img-src`; no `*`, `https:`, `http:` or wildcard hosts, no subdomains or look-alikes.
-  `check_site.py` enforces this on every root `.html` page (`config/site.toml [csp]`).
+  https://image.tmdb.org` (posters 2026-12-22; `data:` tolerated by the checker, not used by the site).
+  `https://image.tmdb.org` is the only third-party origin allowed in any directive, and only in `img-src`; no `*`,
+  `https:`, `http:` or wildcard hosts, no subdomains or look-alikes. `check_site.py` enforces this on every root
+  `.html` page (`config/site.toml [csp]`). With `[features] poster_proxy = false` (default) it also fails if any CSP
+  directive names a known image-proxy host (`wsrv.nl`, `weserv.nl` and others in `[poster_proxy].proxy_hosts`, any
+  subdomain, any port), and if any shipped `.js`/`.html`/`.json` outside `data/` assigns `POSTER_PROXY_ENABLED`
+  anything but the literal `false` (`=`, `||=`, `:`, quoted keys; whole-line comments ignored; fails closed). The
+  flag lives in `web/js/poster-proxy.js` (08).
 - User-entered synopses stay in the browser; nothing is sent anywhere. State this on the site.
 - Repo: branch protection on `main`; workflows pinned by SHA; Dependabot for actions (Planned); fork PRs cannot reach
   deploy (dispatch-only trigger).
@@ -333,22 +339,30 @@ its CDN provider can log these. We cannot stop the IP being sent; that is how ho
 - Load posters lazily and only for visible cards, so a visit sends as few requests as needed.
 - Optional, 08 decides: a "hide posters" toggle stored in `localStorage`, which then makes no TMDB requests at all.
 
-**Fallback image cache (owner decision 2026-12-23).** Posters still load from `image.tmdb.org` first. Only when that
-load fails (for example a network that blocks TMDB) does the browser request the same poster through `wsrv.nl`, a
-free open-source image cache. That makes `wsrv.nl` a second third party. What each one receives:
+**Fallback image cache: disabled (owner decision 2026-12-23).** An earlier decision the same day added `wsrv.nl` as
+a fallback after a failed TMDB load. The owner has since disabled it: the code is isolated in `web/js/poster-proxy.js`
+behind `POSTER_PROXY_ENABLED = false`, and `wsrv.nl` is not in the CSP, so the browser would block a request even if
+the code tried. Disabling is not a licensing verdict; the question stays open (licensing.md section 8.3 item 9).
+
+With the fallback off, the only third party that receives anything when a poster loads is TMDB's image CDN:
 
 | Recipient | When | What it receives |
 |---|---|---|
-| TMDB's image CDN | every primary poster load | the visitor's IP address, User-Agent and the poster URLs requested |
-| `wsrv.nl` | only after a TMDB load fails | the visitor's IP address, User-Agent and the poster URLs requested (the TMDB image URL is a query parameter of the `wsrv.nl` request, so it names the poster and therefore the film) |
+| TMDB's image CDN | every poster load | the visitor's IP address, User-Agent and the poster URLs requested |
 
-No referrer is sent to either (the `no-referrer` meta tag covers both; `referrerpolicy="no-referrer"` on each `<img>`
-as a second layer). No other user data is sent: no typed text, no search queries, no cookies of ours, no identifiers.
-The poster URL is not "only an image URL" in privacy terms: together with the IP it shows which films a visitor
-looked at. `wsrv.nl` then fetches the image from TMDB from its own servers. `wsrv.nl` has no SLA and no agreement with
-us; its logging policy is Unverified. Suggested notice text (08 places it): "Poster images load from TMDB's servers;
-if that fails, from the wsrv.nl image cache. Both receive your IP address and the poster addresses. Text you type
-stays in your browser." The "hide posters" toggle, if built, must stop both.
+No referrer, typed text, search queries, cookies of ours or identifiers are sent. The poster URL is not "only an image
+URL" in privacy terms: with the IP it shows which films a visitor looked at. On networks that block `image.tmdb.org`
+(for example Zscaler here) posters do not load and the title card is shown.
+
+Activation path (all five, in this order; none is implied by another):
+1. Licensing answer: licensing.md section 8.3 item 9 resolved (TMDB terms on third-party caching/proxying of images).
+2. Explicit written owner approval after that answer, recorded in an ADR amendment with its date.
+3. Config flag: `config/site.toml [features] poster_proxy = true` and `poster_proxy_owner_approved = "<date>"`
+   (`check_site.py --mode public` fails without the date).
+4. CSP: add `https://wsrv.nl` to `img-src` in `web/index.html` (the checker then allows exactly that origin, only in
+   `img-src`; look-alikes still fail).
+5. Source: 08 sets `POSTER_PROXY_ENABLED = true` in `web/js/poster-proxy.js` and restores the privacy notice naming
+   `wsrv.nl` as a second recipient (IP, User-Agent, poster URLs as a query parameter); 06 reviews the text.
 ## 10. Downloads behind Zscaler (offline factory)
 
 - Zscaler intercepts TLS on the owner's network (Measured P0). Use `REQUESTS_CA_BUNDLE` and `SSL_CERT_FILE` =
@@ -479,7 +493,7 @@ separately; whether Pages over HTTP/2 shows resets at all is Unverified.
 | Noindex (test) | `index.html` has `<meta name="robots" content="noindex">` (08 to add); `robots.txt` is `Disallow: /` (written by `assemble.sh`; see 12.1 on why it is not enough) |
 
 | Poster path | Optional film key `p`; if present and not null, must fully match `^/[A-Za-z0-9_-]{1,64}\.(jpg|png)$` (`config/site.toml [validate]`) and be in `fields_published` |
-| CSP (since 2026-12-22) | `index.html` must have exactly one CSP meta tag with an explicit `img-src` that contains `'self'` and only `'self'`, `https://image.tmdb.org`, `https://wsrv.nl` (or a path under either; 2026-12-23) and `data:`; no `*`, `http:`/`https:`/`ws:` schemes or other hosts in any source-list directive; `image.tmdb.org` and `wsrv.nl` only in `img-src`. Other root `.html` pages: same rules if they carry a CSP, warning if not. Missing `<meta name="referrer" content="no-referrer">`: warning |
+| CSP (since 2026-12-22) | `index.html` must have exactly one CSP meta tag with an explicit `img-src` that contains `'self'` and only `'self'`, `https://image.tmdb.org` (or a path under it) and `data:`; no `*`, `http:`/`https:`/`ws:` schemes or other hosts in any source-list directive; `image.tmdb.org` only in `img-src`. Poster proxy (2026-12-23): with `[features] poster_proxy = false` any CSP naming an image-proxy host fails, and any shipped source assigning `POSTER_PROXY_ENABLED` a value other than literal `false` fails; with `true`, `https://wsrv.nl` is also allowed in `img-src` only, and `--mode public` needs `poster_proxy_owner_approved`. Other root `.html` pages: same rules if they carry a CSP, warning if not. Missing `<meta name="referrer" content="no-referrer">`: warning |
 
 Not checked by the script: schema `format_version` per kind against `web/` (needs 08's `SUPPORTED_SCHEMA`), the
 credits page, `referrerpolicy` on `<img>` elements created in JS, service-worker caching of posters. 09 covers those in

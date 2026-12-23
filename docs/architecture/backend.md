@@ -1,8 +1,9 @@
 # Backend: offline build pipeline and static data contract
 
-Owner: 07 backend-architect. Date: 2026-12-22. Status: S8-S10 **In progress** (schema 1 committed with the proof slice;
+Owner: 07 backend-architect. Date: 2026-12-23. Status: S8-S10 **In progress** (schema 1 committed with the proof slice;
 schema 2 for ADR 0005 written and tested on the 50,000-film proof in `src/storyforensics/export/`, not committed); the
-rest **Planned**. Details fixed by the code: section 2.7 (schema 1) and section 2.8 (schema 2).
+rest **Planned**. Details fixed by the code: section 2.7 (schema 1), section 2.8 (schema 2) and section 2.9 (schema 2
+P2B revision: labels, BM25 format 2, no cards; this is what the exporter writes now for schema 2).
 Basis: ADR 0002 (no server; offline factory + static GitHub Pages site).
 
 Claim labels as in `AGENTS.md`: **Measured** (command shown), **Sourced** (citation), **Estimate**, **Unverified**.
@@ -455,6 +456,113 @@ the films with a key in its range, columns equal the corpus; T3 every key of eve
 T4 counts and norm version. Title keys are checked against `config/site.toml [fields] titles` when 10 adds it, until
 then against `{id, t, ot, y}` of the films list.
 
+### 2.9 Schema 2, P2B revision: labels, BM25 format 2, no cards (2026-12-23)
+
+Owner approval 2026-12-23 (fix payload issues A, B, C of P2A-07). Still `schema_version: 2` and the `v2/` root; the
+affected kinds bump `format_version`. Readers must check `format_version` per kind (2.6). Everything below is what
+the code writes (`src/storyforensics/export/`, build `2026-12-15-8f9d318f-s50000-dirty`). Section 2.8 still holds
+except where this section changes it. Schema 1 (2.2-2.7) is unchanged: its 5,119 data files are byte-identical to
+build `2026-12-15-8150f71e-s5000` (Measured, P2B-07).
+
+**Summary of changes against 2.8**
+
+| Kind | 2.8 (P2A) | 2.9 (P2B) |
+|---|---|---|
+| `bm25` | format 1: term shards (doc id gaps, tf) + `docs.<h16>.bin.gz` (doc id -> tmdb_id, dl) | **format 2**: postings carry tmdb_id, tf and dl; **no docs file**; index has no `docs` key |
+| `labels` | - | **new kind, format 1**: id -> t, y, l, p, tr for every film, `tmdb_id mod labels_mod` |
+| `poollabels` | - | **new kind, format 1** (option B2, 00 decision 2026-12-23): id -> t, y, l for pool films only, `tmdb_id mod pool_labels_mod`; titles of neighbour rows |
+| `cards` | one pool-only file, kind `cards` in the manifest | **removed** from schema 2 (manifest has no `kinds.cards`) |
+| `films`, `titles`, `neighbours`, `lookup` | format 3, 1, 1, 1 | unchanged (same bytes for the same inputs) |
+| partition | `films_mod, nb_mod, bm25_shards, title_cap_bytes` | adds `labels_mod`, `pool_labels_mod`; full scale bm25 4,096 -> **2,048**, labels 2,048, poollabels **512**; proof-s50000 bm25 160 -> **80**, labels **84**, poollabels **21** |
+
+**Manifest.** `kinds.labels = {"format_version": 1, "index": "v2/labels/index.<h16>.json"}`; `kinds.bm25.format_version
+= 2`; no `kinds.cards`. `scope.labels = "every film of the slice"` (replaces `scope.cards`). `counts.labels` = number of
+labels rows (= `published_films`; replaces `counts.cards`). `partition.labels_mod`, `partition.pool_labels_mod` and `partition.full_scale` =
+`{"films_mod": 2048, "nb_mod": 512, "bm25_shards": 2048, "title_cap_bytes": 65536, "labels_mod": 2048,
+"pool_labels_mod": 512}`. `kinds.poollabels = {"format_version": 1, "index": "v2/poollabels/index.<h16>.json"}`;
+`scope.poollabels = "pool films only"`; `counts.poollabels` = pool films.
+`fields_published` is unchanged (labels keys are films keys).
+
+**labels format 1 (new kind; fixes B and C).**
+- Path `v2/labels/<s>.<h16>.json.gz`, `s = tmdb_id mod shards`, zero-padded to `len(str(shards - 1))` digits (84 -> 2,
+  2048 -> 4). Empty shard: `null` hash, no file (2.7 point 5).
+- Content: columnar JSON, keys in this order: `{"id":[...],"t":[...],"y":[...],"l":[...],"p":[...],"tr":[...]}`,
+  all arrays the same length, sorted by `id`, each film of the slice exactly once.
+- Values are the film's films record values: `t` title, `y` year or `null`, `l` original language, `p` poster file
+  name or `null` (same `film_p_pattern` rule as films; build the URL from `p_url`), `tr` tier. Pool flag: a film is
+  in the analysed pool iff `tr` is in the labels index `pool_tiers` (same rule as films, 2.8).
+- Index: `{"kind":"labels","format_version":1,"shards","key":"tmdb_id mod <shards>","pattern":"v2/labels/{ss}.{h16}.json.gz",
+  "columns":["id","t","y","l","p","tr"],"records","pool_tiers","pool_records","p_published","p_url","hashes":[...]}`.
+- Lookup: fetch the shard `id mod shards`, find `id` in the `id` array (sorted; binary search or a map), read the
+  same index in every column. A missing id means "not published".
+- Use: titles, years, language, posters and pool flag for every list row (neighbour rows, BM25 result rows, title
+  search results, compare picks) and the Explore wall. Fetch the films shard only when the full record (`x`, `d`,
+  `g`, `rt`, `ot`, `m`) is needed: the film page, or a row's synopsis snippet.
+- Why one family keyed like films, and not labels inside neighbour shards or pool-only labels (P2B-07, Measured at
+  50K): labels inline in each neighbour list cost ≈ 228 B (top 10) to ≈ 851 B (all 50) gzip per list, ≈ 64-238 MB
+  at full; a single all-film family at the films modulus is 38.45 B/film, ≈ 23 KB per shard at full scale, and
+  serves every list type.
+
+**poollabels format 1 (new kind; option B2, 00 decision 2026-12-23).**
+- Path `v2/poollabels/<s>.<h16>.json.gz`, `s = tmdb_id mod shards` (21 at 50K, 512 at full; same scaling as
+  neighbours), zero-padded to `len(str(shards - 1))` digits. Empty shard: `null` hash, no file.
+- Content: columnar JSON `{"id":[...],"t":[...],"y":[...],"l":[...]}`, keys in this order, arrays the same length,
+  sorted by `id`. Exactly the pool films (every row is a pool film; no `tr`, no `p`). Values = the films record
+  (`y` `null` when unknown).
+- Index: `{"kind":"poollabels","format_version":1,"shards","key","pattern","columns":["id","t","y","l"],"records",
+  "use","hashes"}`.
+- Why no `p`: 18.39 B/pool film without it, 39.90 B with it (Measured at 50K); the neighbour table shows no
+  posters. Shard ≈ 10.0 KB at 50K (Measured, median 9,977 B) and ≈ 10.0 KB at full (Estimate).
+- **Which kind for which rows (08):**
+
+  | Rows | Read | Why |
+  |---|---|---|
+  | Neighbour list rows (film page, compare "films like this") | `poollabels` | every neighbour is a pool film; ≈ 10 KB per shard instead of ≈ 23 KB |
+  | BM25 result rows, title-search results (posters), compare picks, Explore wall | `labels` | may be non-pool films; need `p` and the pool flag `tr` |
+  | Film page header, row synopsis snippet (`x`), director (`d`), genres | `films` | full record |
+
+  A neighbour row that needs a poster later can read `labels` for that row only.
+
+**Explore wall (replaces the pool `cards` list).** Labels shard `k` is a wall page: its pool films (`tr` in
+`pool_tiers`; 147 in shard 0 at 50K, ≈ 136 per shard at full, Estimate) with titles and posters, from one file.
+Next page = next shard. There is no file with every pool title any more, so language/decade filters and sorting
+over the whole pool are not available from data alone; a filter can apply to the loaded pages. A browse family
+(section 6, B-min) would restore whole-pool ordering later. 08 decides the UX.
+
+**bm25 format 2 (fixes A).**
+- Term shard file: binary header (2.3) with kind 2, **format_version 2**, flags 0, count = terms in the shard, shard
+  number. Then per term, sorted by UTF-8 bytes:
+  `term UTF-8, 0x00, varint df,` then three columns of `df` values each:
+  1. `df` x varint **tmdb_id gap**: the first is the tmdb_id itself, each next is `id - previous id` (ids strictly
+     ascend, so every gap after the first is >= 1);
+  2. `df` x u8 **tf** (capped at 255);
+  3. `df` x varint **dl**: the document's length in tokens (exact, same value as format 1's docs file).
+  Varints are unsigned LEB128. The file must end exactly after the last term.
+- Index (`v2/bm25/index.<h16>.json`): as 2.8 but **no `docs` key**; adds `"doc_key": "tmdb_id"` and
+  `"posting_layout"` (a one-line description). `N` (number of BM25 documents), `total_dl`, `avgdl = total_dl / N`,
+  `k1`, `b`, `tokenizer`, `stopwords`, `idf`, `score` are unchanged. `shards` = 80 at 50K, 2,048 at full.
+- Scoring is unchanged and exact: `idf = ln(1 + (N - df + 0.5) / (df + 0.5))`; per posting
+  `idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * dl / avgdl))`; sum over distinct query terms; results are tmdb_ids
+  directly. A cold query reads the bm25 index and the term shards of the query, nothing else. G1 golden queries
+  pass from the format 2 shards (Measured, S9 54/54).
+- Documents with no indexed token (dl = 0) appear in no posting list; they still count in `N` and `total_dl`.
+
+**Validation (S9) additions.** Kinds present (schema 1: `cards`, no `labels`/`poollabels`; schema 2: `labels` and `poollabels`, no `cards`); bm25
+format and docs file (1 with, 2 without); E1 labels keys on `[fields] labels` (until 10 adds it: the films keys
+`id,t,y,l,p,tr`); E1 poollabels keys on `[fields] poollabels` (fallback `id,t,y,l`); PL1 every pool film exactly
+once and no other film, right shard, aligned, sorted, no orphan file; PL2 columns = films record, index counts;
+L1 every film once, in shard `id mod shards`, columns aligned, sorted, no orphan file; L2 columns =
+the films record, `p` matches `film_p_pattern`; L3 index counts and pool flag; E8 bm25 postings = 03's parquet mapped
+through `docs.parquet` (tmdb_id and dl per posting); I4 `N`, `total_dl` = 03's docs; partition includes
+`labels_mod`.
+
+**Sizes (P2B-07; 50K Measured, full E1 Estimate).** labels 38.45 B/film (84 shards, median 22,910 B, max 24,930 B)
+-> ≈ 46.9 MB / 2,049 files at full. bm25 format 2: 3.936 B/posting at 50K (real ids; the 50K sample is sparse in id
+space, so gaps are larger than at full); 3.227 B/posting with full-scale id density (scratch simulation, Estimate)
+-> ≈ 79 MB / 2,049 files at full (term shard ≈ 39 KB; upper bound ≈ 97 MB at 3.936 B). cards (-4.2 MB) and the docs
+file (-3.6 MB) are gone. poollabels 18.39 B/pool film -> ≈ 5.1 MB / 513 files at full. Full E1 total ≈ 443 MB
+(upper ≈ 460 MB), ≈ 7,807 files (was ≈ 376 MB, ≈ 7,295).
+
 ## 3. Validation (S9, fails the build; runs on `staging/<build_id>/` before promotion)
 
 Stage-level input checks (fail the stage that produced the data):
@@ -540,6 +648,9 @@ tests/storage/, tests/jobs/, tests/export/
 9. P2A (2026-12-22): schema 2 built and measured at 50,000 films (2.8; `docs/agents/reports/P2A-07-backend-architect.md`).
    Open: BM25 docs file is ~3.6 MB at full scale (Estimate) and is fetched on the first query; result rows fetch
    one films shard each. Proposals in the P2A-07 report; need 03, 08 and 00.
+10. P2B (2026-12-23): A, B, C fixed in the exporter (section 2.9): bm25 format 2, labels kind, no cards. Open: 08
+    reader (2.9), 10 `[fields] labels` and a `p` value check for labels in `check_site.py`; 03 to note that the
+    browser no longer needs doc ids.
 
 ## 6. Proposal: explore all films, lazy-loaded (P2 input, design only)
 

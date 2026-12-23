@@ -100,6 +100,80 @@ async function gzip(u8) {
   const a = t.terms.get("alpha");
   ok(a && a.df === 2 && a.docs[1] === 200 && a.tfs[0] === 3, "term shard parse (gaps)");
   ok(t.terms.get("beta").tfs[0] === 255, "term shard tf u8");
+
+  // bm25 format 2 (backend.md 2.9): per term df, then df tmdb_id gaps, df u8 tf, df varint dl. Same postings as above,
+  // mapped through the docs table (doc 0 -> 5 / dl 10, doc 200 -> 9 / dl 300 in a 2-doc toy), give the same scores.
+  const shard2 = new Uint8Array([...header(2, 2, 0, 2, 11),
+    ...enc.encode("alpha"), 0, ...leb(2), ...leb(5), ...leb(4), 3, 1, ...leb(10), ...leb(300),
+    ...enc.encode("beta"), 0, ...leb(1), ...leb(9), 255, ...leb(300)]);
+  for (const bytes of [shard2, await gzip(shard2)]) {
+    const t2 = parseTermShard(await maybeGunzip(bytes), 2);
+    const a2 = t2.terms.get("alpha");
+    ok(a2 && a2.df === 2 && a2.ids[0] === 5 && a2.ids[1] === 9 && a2.tfs[0] === 3 && a2.tfs[1] === 1 && a2.dls[0] === 10 && a2.dls[1] === 300 && !("docs" in a2),
+      "term shard format 2: ids from gaps, tf column, dl column");
+    ok(t2.terms.get("beta").ids[0] === 9 && t2.terms.get("beta").tfs[0] === 255 && t2.terms.get("beta").dls[0] === 300, "term shard format 2: second term");
+  }
+  const thr = (fn) => { try { fn(); return null; } catch (e) { return e.message; } };
+  ok(thr(() => parseTermShard(shard2, 1)) !== null, "term shard format 2 rejected by a format-1 reader");
+  ok(/after the last term/.test(thr(() => parseTermShard(new Uint8Array([...shard2, 0]), 2)) || ""), "term shard format 2: trailing bytes rejected");
+  ok(/truncated|unterminated/.test(thr(() => parseTermShard(shard2.subarray(0, shard2.length - 3), 2)) || ""), "term shard format 2: truncated file rejected");
+  const zeroGap = new Uint8Array([...header(2, 2, 0, 1, 0), ...enc.encode("x"), 0, ...leb(2), ...leb(5), ...leb(0), 1, 1, ...leb(3), ...leb(3)]);
+  ok(/strictly ascend/.test(thr(() => parseTermShard(zeroGap, 2)) || ""), "term shard format 2: a zero gap after the first id is rejected");
+  {
+    const { scoreBm25, scoreBm25Ids } = await import("../js/engine/bm25.js");
+    // Toy corpus of 4 docs: ids 5, 9, 12, 40; dl 10, 300, 7, 25. Format 1 postings use doc positions.
+    const docsT = { ids: Uint32Array.from([5, 9, 12, 40]), dl: Uint16Array.from([10, 300, 7, 25]) };
+    const p1 = new Map([["alpha", { df: 3, docs: Uint32Array.from([0, 1, 3]), tfs: Uint8Array.from([3, 1, 2]) }],
+      ["beta", { df: 2, docs: Uint32Array.from([1, 2]), tfs: Uint8Array.from([255, 1]) }]]);
+    const p2 = new Map([...p1].map(([w, p]) => [w, { df: p.df, ids: Uint32Array.from(p.docs, (d) => docsT.ids[d]), tfs: p.tfs, dls: Uint32Array.from(p.docs, (d) => docsT.dl[d]) }]));
+    const params = { N: 4, avgdl: 85.5, k1: 1.2, b: 0.75 };
+    const r1 = scoreBm25(["alpha", "beta", "gamma"], p1, docsT, params, 10), r2 = scoreBm25Ids(["alpha", "beta", "gamma"], p2, params, 10);
+    ok(JSON.stringify(r1) === JSON.stringify(r2) && r1.results.length === 4, "scoreBm25Ids (format 2) equals scoreBm25 (format 1) bit for bit, order and matched terms included", JSON.stringify(r2.results.map((x) => [x.id, x.score])));
+    // Tie on score: tmdb_id ascending.
+    const tie = new Map([["w", { df: 2, ids: Uint32Array.from([30, 7]), tfs: Uint8Array.from([1, 1]), dls: Uint32Array.from([5, 5]) }]]);
+    ok(scoreBm25Ids(["w"], tie, { N: 10, avgdl: 5, k1: 1.2, b: 0.75 }).results.map((x) => x.id).join() === "7,30", "scoreBm25Ids ties: tmdb_id ascending");
+  }
+}
+
+// ---------- 3a. label shards (labels, poollabels; backend.md 2.9) ----------
+{
+  const { buildLabelShard, labelRow } = await import("../js/engine/store.js");
+  const lab = buildLabelShard("labels", 3, { id: [3, 87, 171], t: ["A", "B", "C"], y: [1999, null, 2001], l: ["en", "fr", null], p: ["/a.jpg", null, "/c.png"], tr: ["dense", "none", "lexical"] });
+  const ix = { pool_tiers: ["dense", "dense_dna"] };
+  const r0 = labelRow(lab, lab.pos.get(3), ix), r1 = labelRow(lab, lab.pos.get(87), ix);
+  ok(r0.t === "A" && r0.y === 1999 && r0.l === "en" && r0.p === "/a.jpg" && r0.tr === "dense" && r0.pool === true, "labels row: columns at one index, pool from pool_tiers");
+  ok(r1.y === null && r1.p === null && r1.pool === false, "labels row: null year / poster, tier none outside the pool");
+  ok(labelRow(lab, lab.pos.get(4), ix) === null, "labels row: id not in the shard -> null");
+  const pl = buildLabelShard("poollabels", 0, { id: [21, 42], t: ["X", "Y"], y: [2000, 2001], l: ["en", "hi"] });
+  const pr = labelRow(pl, pl.pos.get(42), {});
+  ok(pr.t === "Y" && pr.l === "hi" && pr.pool === true && !("p" in pr) && !("tr" in pr), "poollabels row: t, y, l only; every row is a pool film");
+  let bad = null;
+  try { buildLabelShard("labels", 0, { id: [1, 2], t: ["a"], y: [1, 2], l: ["en", "en"], p: [null, null], tr: ["dense", "dense"] }); } catch (e) { bad = e.message; }
+  ok(/not aligned/.test(bad || ""), "labels shard with a short column is rejected");
+  bad = null;
+  try { buildLabelShard("labels", 0, { id: [1], t: ["a"], y: [1], l: ["en"] }); } catch (e) { bad = e.message; }
+  ok(/column p/.test(bad || ""), "labels shard without the p column is rejected");
+}
+
+// ---------- 3a2. a label shard that did not load is marked; a record without year or language is not (06 U3) ----------
+{
+  const { withLabels } = await import("../js/engine/search.js");
+  const { titleNeighbourRows } = await import("../js/engine/pages.js");
+  for (const [name, bad] of [["network error", () => { throw new TypeError("Failed to fetch"); }], ["HTTP 404", () => ({ status: 404, bytes: null })], ["HTTP 503", () => ({ status: 503, bytes: null })]]) {
+    let broken = true;
+    const files = { "manifest.json": { schema_version: 2, build_id: "x", kinds: { films: { format_version: 3 }, neighbours: { format_version: 1 }, bm25: { format_version: 2 }, titles: { format_version: 1 }, labels: { format_version: 1 }, poollabels: { format_version: 1, index: "pl/index.json" } } },
+      "pl/index.json": { format_version: 1, shards: 2, hashes: ["h", "h"] },
+      "pl/0.h.json.gz": { id: [2, 4], t: ["Two", "Four"], y: [1990, null], l: ["en", null] },
+      "pl/1.h.json.gz": { id: [3], t: ["Three"], y: [1991], l: ["fr"] } };
+    const store = new Store(async (rel) => (rel === "pl/1.h.json.gz" && broken ? bad() : { status: 200, bytes: new TextEncoder().encode(JSON.stringify(files[rel])) }), { sleep: async () => {} });
+    await store.loadManifest();
+    const rows = await withLabels(store, "poollabels", [{ id: 2, rank: 1 }, { id: 4, rank: 2 }, { id: 3, rank: 3 }]).catch((e) => e);
+    ok(Array.isArray(rows) && rows[2].labelFailed === true && rows[2].t === null && rows[2].rank === 3, `withLabels, ${name}: the row of a failed shard has labelFailed`, String(rows));
+    ok(Array.isArray(rows) && rows[1].t === "Four" && rows[1].y === null && rows[1].l === null && !("labelFailed" in rows[0]) && !("labelFailed" in rows[1]), `withLabels, ${name}: a record without year and language is not marked failed`);
+    broken = false;
+    const again = Array.isArray(rows) ? await titleNeighbourRows(store, rows) : [];
+    ok(again.length === 3 && again[2].t === "Three" && again[2].rank === 3 && !("labelFailed" in again[2]) && again[0] === rows[0], `titleNeighbourRows after ${name}: reads failed rows again, leaves the others`);
+  }
 }
 
 // ---------- 3b. render-list compaction (bug: a null in renderFilm output showed as the text "null") ----------
@@ -138,138 +212,224 @@ async function gzip(u8) {
     /addEventListener\("load", \(\) => \{\s*ctl\.loaded\(cur\(\)\);/.test(uiFiles["components.js"]) &&
     /addEventListener\("error", \(\) => ctl\.failed\(cur\(\)\)\);/.test(uiFiles["components.js"]) &&
     /whenVisible\(img, \(\) => ctl\.start\(\)\);/.test(uiFiles["components.js"]) &&
+    /state: \(st\) => box\.setAttribute\("data-poster-state", st\)/.test(uiFiles["components.js"]) &&
+    /timeout: \(\) => markPosterTimeout\(path, want\)/.test(uiFiles["components.js"]) &&
+    /performance\.mark\("sf:poster-timeout"/.test(uiFiles["components.js"]) &&
     !/setTimeout\([^)]*ctl|POSTER_TIMEOUT_MS|sf-poster-fallback/.test(uiFiles["components.js"]),
-    "components.js poster(): posterSource().load drives src/remove; load/error feed it; timer starts when visible; no timing logic of its own");
+    "components.js poster(): posterSource().load drives src/remove/state; load/error feed it; timer starts when visible; timeout -> data-poster-state + mark sf:poster-timeout; no timing logic of its own");
   const imgs = uiAll.match(/h\("img", \{.*$/gm) || [];
   ok(imgs.length >= 1 && imgs.every((a) => /loading: "lazy"/.test(a) && /referrerpolicy: "no-referrer"/.test(a)),
     "every img the views create is lazy and no-referrer", `${imgs.length} img calls`);
   ok(!/createElement\("img"\)|new Image\(|innerHTML|insertAdjacentHTML|outerHTML/.test(uiCode), "no img or HTML built outside h()");
 }
 
-// ---------- 3c2. wsrv.nl poster fallback (owner decision 2026-12-23): TMDB first, wsrv.nl after a TMDB failure ----------
+// ---------- 3c2. poster source (owner decisions 2026-12-23): TMDB only by default; proxy fallback behind a flag ----------
 {
-  const { posterUrl, posterFallbackUrl, createPosterSource, posterSource, POSTER_FALLBACK_BASE } = await import("../js/util.js");
+  const { posterUrl, posterFallbackUrl, createPosterSource, posterSource, POSTER_TIMEOUT_MS, POSTER_TIMEOUTS_TO_SWITCH,
+    POSTER_PROXY_ENABLED: utilFlag } = await import("../js/util.js");
+  const { POSTER_PROXY_ENABLED, POSTER_PROXY_BASE } = await import("../js/poster-proxy.js");
   const P = "/gix9thDBXfjJ8M7rYbihqbQGBcP.jpg";
   const tm = "https://image.tmdb.org/t/p/w342" + P;
   const fb = "https://wsrv.nl/?url=image.tmdb.org%2Ft%2Fp%2Fw342%2Fgix9thDBXfjJ8M7rYbihqbQGBcP.jpg";
-  ok(POSTER_FALLBACK_BASE === "https://wsrv.nl/?url=", "fallback base");
-  ok(posterFallbackUrl(P, "w342") === fb, "fallback url: no scheme in url=, slashes encoded", posterFallbackUrl(P, "w342"));
-  ok(posterFallbackUrl(P) === fb, "fallback url default w342");
-  ok(posterFallbackUrl("/a_b-C9.png", "w92") === "https://wsrv.nl/?url=image.tmdb.org%2Ft%2Fp%2Fw92%2Fa_b-C9.png", "fallback url png w92");
-  ok(decodeURIComponent(fb.slice(POSTER_FALLBACK_BASE.length)) === tm.replace("https://", ""), "fallback decodes to the TMDB url without scheme");
-  ok(posterFallbackUrl(P, "original") === null, "fallback rejects unknown size");
+  const isProxy = (u) => typeof u === "string" && /wsrv|weserv|url=image/i.test(u);
+
+  // The flag: off, one module, one literal line.
+  ok(POSTER_PROXY_ENABLED === false && utilFlag === false, "POSTER_PROXY_ENABLED is false (poster-proxy.js, re-exported by util.js)");
+  const proxySrc = await readFile(path.join(repo, "web/js/poster-proxy.js"), "utf8");
+  ok((proxySrc.match(/POSTER_PROXY_ENABLED\s*=(?!=)/g) || []).length === 1 && /^export const POSTER_PROXY_ENABLED = false;$/m.test(proxySrc),
+    "poster-proxy.js has exactly one assignment: export const POSTER_PROXY_ENABLED = false;");
+
+  // Source scan of every shipped web/ file (no tests, no fonts).
+  const shipped = {};
+  const walk = async (d) => {
+    for (const e of await readdir(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name), rel = path.relative(path.join(repo, "web"), full);
+      if (e.isDirectory()) { if (!["test", "fonts"].includes(e.name) && !e.name.startsWith(".")) await walk(full); continue; }
+      if (/\.(js|html|css|json|svg|webmanifest|txt)$/.test(e.name)) shipped[rel] = await readFile(full, "utf8");
+    }
+  };
+  await walk(path.join(repo, "web"));
+  ok(Object.keys(shipped).includes("js/util.js") && Object.keys(shipped).includes("index.html"), "shipped-file scan sees web/js and index.html", Object.keys(shipped).length);
+  const wsrvFiles = Object.entries(shipped).filter(([, s]) => /wsrv/i.test(s)).map(([f]) => f);
+  ok(JSON.stringify(wsrvFiles) === JSON.stringify(["js/poster-proxy.js"]), "the only shipped file naming wsrv.nl is js/poster-proxy.js", wsrvFiles.join(", "));
+  const assigns = Object.entries(shipped).filter(([f, s]) => f !== "js/poster-proxy.js" && /POSTER_PROXY_ENABLED\s*=(?!=)/.test(s)).map(([f]) => f);
+  ok(assigns.length === 0, "no other shipped file assigns POSTER_PROXY_ENABLED", assigns.join(", "));
+  const importers = Object.entries(shipped).filter(([, s]) => /from\s+"[^"]*poster-proxy\.js"|import\(\s*"[^"]*poster-proxy\.js"/.test(s)).map(([f]) => f);
+  ok(JSON.stringify(importers) === JSON.stringify(["js/util.js"]), "only util.js imports poster-proxy.js", importers.join(", "));
+  // index.html may name it only as a modulepreload hint (fetch early; the flag is still read through util.js).
+  const named = Object.entries(shipped).filter(([f, s]) => f !== "js/util.js" && f !== "js/poster-proxy.js" && /poster-proxy\.js/.test(s.replace(/<link rel="modulepreload" href="js\/poster-proxy\.js">/g, ""))).map(([f]) => f);
+  ok(named.length === 0, "no other shipped file names poster-proxy.js (index.html: modulepreload hint only)", named.join(", "));
+  const callers = Object.entries(shipped).flatMap(([f, s]) => (s.match(/createPosterSource\([^)]*\)/g) || []).map((c) => `${f}: ${c}`));
+  ok(callers.length === 2 && callers.every((c) => /createPosterSource\((storage, opts = \{\}|st)\)$/.test(c)),
+    "shipped code never passes options to createPosterSource (opts.proxy is for tests only)", callers.join("; "));
+  ok(/if \(POSTER_PROXY_ENABLED\) \{ try \{ st = globalThis\.sessionStorage/.test(shipped["js/util.js"]), "posterSource() reads sessionStorage only when the flag is on");
+
+  // Proxy URL builder (kept, used only when the flag is on).
+  ok(POSTER_PROXY_BASE === "https://wsrv.nl/?url=", "proxy base");
+  ok(posterFallbackUrl(P, "w342") === fb && posterFallbackUrl(P) === fb, "proxy url: no scheme in url=, slashes encoded", posterFallbackUrl(P, "w342"));
+  ok(posterFallbackUrl("/a_b-C9.png", "w92") === "https://wsrv.nl/?url=image.tmdb.org%2Ft%2Fp%2Fw92%2Fa_b-C9.png", "proxy url png w92");
+  ok(decodeURIComponent(fb.slice(POSTER_PROXY_BASE.length)) === tm.replace("https://", ""), "proxy url decodes to the TMDB url without scheme");
+  ok(posterFallbackUrl(P, "original") === null, "proxy url rejects unknown size");
   for (const b of [undefined, null, "", 42, "abc.jpg", "/abc.gif", "//evil.example/a.jpg", "/../a.jpg", "/a/b.jpg", "/a.jpg?x=1",
     "/a.jpg&url=evil.example", "/a.jpg#f", "/a b.jpg", "/a%2F.jpg", "https://image.tmdb.org/t/p/w342/a.jpg", "javascript:alert(1)//.jpg"]) {
-    ok(posterFallbackUrl(b) === null, `fallback rejects ${JSON.stringify(b)}`);
-  }
-  // A fake sessionStorage.
-  const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; };
-  {
-    const st = mem(), s1 = createPosterSource(st);
-    ok(s1.viaFallback === false && s1.src(P, "w342") === tm, "source: TMDB first");
-    ok(s1.next(P, "w342", tm) === fb, "source: TMDB error -> same image via wsrv.nl");
-    ok(s1.viaFallback === true && st.getItem("sf-poster-fallback") === "1", "source: first failure sets the session flag");
-    ok(s1.src("/other.jpg", "w185") === posterFallbackUrl("/other.jpg", "w185"), "source: later posters go straight to wsrv.nl");
-    ok(s1.next(P, "w342", fb) === null, "source: wsrv.nl error -> nothing left (img removed, title card stays)");
-    ok(s1.next("/other.jpg", "w185", posterFallbackUrl("/other.jpg", "w185")) === null, "source: straight-to-wsrv poster that fails -> nothing left");
-    ok(s1.next(P, "w342", "https://elsewhere.example/x.jpg") === null, "source: unknown failed url -> no retry");
-    ok(s1.src("/a.jpg?x", "w342") === null && s1.next("/a.jpg?x", "w342", tm) === null, "source: invalid path never builds a url");
-    const s2 = createPosterSource(st);
-    ok(s2.viaFallback === true && s2.src(P, "w342") === fb, "source: flag read back from sessionStorage (same tab, reload)");
-  }
-  {
-    const throwing = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
-    const s3 = createPosterSource(throwing);
-    ok(s3.src(P) === tm && s3.next(P, "w342", tm) === fb && s3.src(P) === fb, "source: works in memory when storage throws");
-    const s4 = createPosterSource(null);
-    ok(s4.src(P) === tm && s4.next(P, "w342", tm) === fb && s4.viaFallback, "source: works with no storage");
+    ok(posterFallbackUrl(b) === null, `proxy url rejects ${JSON.stringify(b)}`);
   }
 
-  // Timer state machine (owner decision 2026-12-23): fake clock, fake img sinks.
-  {
-    const { POSTER_TIMEOUT_MS, POSTER_TIMEOUTS_TO_SWITCH } = await import("../js/util.js");
-    ok(POSTER_TIMEOUT_MS === 4000 && POSTER_TIMEOUTS_TO_SWITCH === 2, "timer constants: 4,000 ms, 2 consecutive timeouts");
-    const clock = () => {
-      let id = 0; const pending = new Map();
-      return {
-        setTimer: (fn, ms) => { pending.set(++id, { fn, ms }); return id; },
-        clearTimer: (t) => { pending.delete(t); },
-        fire() { const all = [...pending.entries()]; pending.clear(); for (const [, t] of all) t.fn(); return all.length; },
-        get size() { return pending.size; }, pending,
-      };
+  // Fakes: sessionStorage (counts every access), clock, img sink.
+  const mem = (init = {}) => { const m = new Map(Object.entries(init)); const s = { calls: 0, getItem: (k) => { s.calls++; return m.has(k) ? m.get(k) : null; }, setItem: (k, v) => { s.calls++; m.set(k, String(v)); }, m }; return s; };
+  const clock = () => {
+    let id = 0; const pending = new Map();
+    return {
+      setTimer: (fn, ms) => { pending.set(++id, { fn, ms }); return id; },
+      clearTimer: (t) => { pending.delete(t); },
+      fire() { const all = [...pending.entries()]; pending.clear(); for (const [, t] of all) t.fn(); return all.length; },
+      get size() { return pending.size; }, pending,
     };
-    const sink = () => { const s = { url: null, removed: false, attached: true, set: (u) => { s.url = u; }, remove: () => { s.removed = true; }, alive: () => s.attached }; return s; };
-    const A = "/aaa.jpg", B = "/bbb.jpg", Cp = "/ccc.jpg";
-    const tmU = (p) => posterUrl(p, "w342"), fbU = (p) => posterFallbackUrl(p, "w342");
+  };
+  const sink = () => {
+    const s = { url: null, sets: [], removed: false, attached: true, timeouts: 0, states: [],
+      set: (u) => { s.url = u; s.sets.push(u); }, remove: () => { s.removed = true; }, alive: () => s.attached,
+      timeout: () => { s.timeouts++; }, state: (x) => { s.states.push(x); } };
+    return s;
+  };
+  const A = "/aaa.jpg", B = "/bbb.jpg", Cp = "/ccc.jpg";
+  const tmU = (p) => posterUrl(p, "w342"), fbU = (p) => posterFallbackUrl(p, "w342");
+  ok(POSTER_TIMEOUT_MS === 4000 && POSTER_TIMEOUTS_TO_SWITCH === 2, "timer constants: 4,000 ms, 2 consecutive timeouts (proxy on)");
 
-    { // timeout switches one image; one timeout does not set the session flag
-      const st = mem(), ck = clock(), s = createPosterSource(st, ck), k = sink();
-      const c = s.load(A, "w342", k);
-      ok(c.url === tmU(A) && c.state === "tmdb" && ck.size === 0, "timer: not started at creation (lazy img)");
-      c.start();
-      ok(ck.size === 1 && [...ck.pending.values()][0].ms === 4000, "timer: start() arms one 4,000 ms timer");
-      c.start();
-      ok(ck.size === 1, "timer: start() twice arms only one timer");
-      ck.fire();
-      ok(k.url === fbU(A) && c.state === "fallback" && c.url === fbU(A), "timer: timeout switches that img to wsrv.nl");
-      ok(s.viaFallback === false && st.getItem("sf-poster-fallback") === null && s.consecutiveTimeouts === 1, "timer: one timeout does not set the session flag");
-      ok(s.src(B, "w342") === tmU(B), "timer: after one timeout new posters still try TMDB");
-      c.loaded(tmU(A));
-      ok(c.state === "fallback" && k.url === fbU(A), "timer: late TMDB answer after the switch is ignored (no flicker)");
-      c.failed(tmU(A));
-      ok(c.state === "fallback" && !k.removed, "timer: late TMDB error after the switch is ignored");
-      c.loaded(fbU(A));
-      ok(c.state === "done", "timer: wsrv.nl copy loads");
+  // ---- default source (flag off): no proxy URL for any path / size / failure sequence ----
+  {
+    const paths = [P, A, "/a_b-C9.png", "/x.jpg?q", "//evil/a.jpg", null, undefined, 42];
+    const sizes = ["w92", "w185", "w342", "w500", "original", undefined];
+    const seqs = [[], ["start"], ["start", "fire"], ["start", "fire", "fail"], ["start", "fire", "load"], ["start", "fail"],
+      ["fail"], ["start", "fire", "fail", "fire"], ["start", "dispose", "fire"], ["start", "detach", "fire"], ["start", "fail", "fail"]];
+    let seen = 0, bad = [];
+    for (const storage of [null, mem(), mem({ "sf-poster-fallback": "1" })]) {
+      const ck = clock(), s = createPosterSource(storage, { setTimer: ck.setTimer, clearTimer: ck.clearTimer });
+      for (const p of paths) for (const z of sizes) {
+        const urls = [s.src(p, z), s.next(p, z, s.src(p, z)), s.next(p, z, posterFallbackUrl(p, z)), s.next(p, z, tmU(p))];
+        for (const seq of seqs) {
+          const k = sink(), c = s.load(p, z, k);
+          if (!c) continue;
+          urls.push(c.url);
+          for (const step of seq) {
+            if (step === "start") c.start(); else if (step === "fire") ck.fire(); else if (step === "fail") c.failed(c.url);
+            else if (step === "load") c.loaded(c.url); else if (step === "dispose") c.dispose(); else if (step === "detach") k.attached = false;
+            urls.push(c.url, ...k.sets);
+          }
+        }
+        for (const u of urls) { seen++; if (isProxy(u)) bad.push(`${p} ${z} ${u}`); }
+      }
+      ok(s.viaFallback === false && s.proxy === false, "default source: never switches the session");
+      if (storage) ok(storage.calls === 0, "default source: sessionStorage never read or written", storage.calls);
     }
-    { // two consecutive timeouts set the flag
-      const st = mem(), ck = clock(), s = createPosterSource(st, ck);
-      const c1 = s.load(A, "w342", sink()), c2 = s.load(B, "w342", sink());
-      c1.start(); ck.fire(); c2.start(); ck.fire();
-      ok(s.viaFallback === true && st.getItem("sf-poster-fallback") === "1", "timer: two consecutive timeouts set the session flag");
-      const k3 = sink(), c3 = s.load(Cp, "w342", k3);
-      ok(c3.url === fbU(Cp) && c3.state === "fallback", "timer: after the switch new posters go straight to wsrv.nl");
-      c3.start();
-      ok(ck.size === 0, "timer: no timer for a wsrv.nl load");
-    }
-    { // a TMDB success in between resets the count
-      const st = mem(), ck = clock(), s = createPosterSource(st, ck);
-      const c1 = s.load(A, "w342", sink()); c1.start(); ck.fire();
-      const c2 = s.load(B, "w342", sink()); c2.start(); c2.loaded(tmU(B));
-      ok(s.consecutiveTimeouts === 0, "timer: TMDB load resets the consecutive-timeout count");
-      const c3 = s.load(Cp, "w342", sink()); c3.start(); ck.fire();
-      ok(s.viaFallback === false && st.getItem("sf-poster-fallback") === null, "timer: timeout, success, timeout does not set the flag");
-      const c4 = s.load("/ddd.jpg", "w342", sink()); c4.start(); ck.fire();
-      ok(s.viaFallback === true, "timer: the next consecutive timeout does");
-    }
-    { // real TMDB error sets the flag at once; wsrv failure removes the img
-      const st = mem(), ck = clock(), s = createPosterSource(st, ck), k = sink();
-      const c = s.load(A, "w342", k); c.start();
-      c.failed(tmU(A));
-      ok(ck.size === 0, "timer: cleared on error");
-      ok(k.url === fbU(A) && s.viaFallback === true && st.getItem("sf-poster-fallback") === "1", "timer: real TMDB error retries via wsrv.nl and sets the flag");
-      c.failed(fbU(A));
-      ok(k.removed === true && c.state === "gone", "timer: wsrv.nl failure -> img removed, title card stays");
-      ok(s.next(A, "w342", fbU(A)) === null, "timer: next() after a wsrv.nl failure -> null");
-    }
-    { // timer cleared on load; removal
-      const st = mem(), ck = clock(), s = createPosterSource(st, ck), k = sink();
-      const c = s.load(A, "w342", k); c.start(); c.loaded(tmU(A));
-      ok(ck.size === 0 && c.state === "done" && k.url === null, "timer: cleared on load, src unchanged");
-      c.start();
-      ok(ck.size === 0, "timer: start() after load arms nothing");
-      const k2 = sink(), c2 = s.load(B, "w342", k2); c2.start(); c2.dispose();
-      ok(ck.size === 0 && c2.state === "gone", "timer: cleared on dispose (img removed)");
-      const k3 = sink(), c3 = s.load(Cp, "w342", k3); c3.start(); k3.attached = false; ck.fire();
-      ok(k3.url === null && s.consecutiveTimeouts === 0, "timer: img no longer in the page when the timer fires -> nothing, not counted");
-      ok(s.load("/x.jpg?q", "w342", sink()) === null, "timer: invalid path -> no controller");
-    }
-    { // default clock wiring uses setTimeout
-      const s = createPosterSource(null, { timeoutMs: 5 }), k = sink(), c = s.load(A, "w342", k); c.start();
-      await new Promise((r) => setTimeout(r, 30));
-      ok(k.url === fbU(A), "timer: real setTimeout path switches after timeoutMs");
-    }
+    ok(bad.length === 0 && seen > 1000, `default source: no proxy URL in ${seen} generated URLs`, bad.slice(0, 3).join("; "));
+    ok(posterSource() === posterSource() && posterSource().proxy === false && posterSource().src(P) === tm, "posterSource(): one session-wide instance, proxy off, TMDB");
+    ok(posterSource().next(P, "w342", tm) === null && posterSource().viaFallback === false, "posterSource(): TMDB error -> nothing else to try");
   }
-  ok(posterSource() === posterSource() && posterSource().src(P) === tm, "posterSource() is one session-wide instance, TMDB first");
+
+  // ---- flag off: TMDB loading, title-card fallback, timer ----
+  {
+    const ck = clock(), s = createPosterSource(mem(), ck), k = sink();
+    const c = s.load(A, "w342", k);
+    ok(c.url === tmU(A) && c.state === "tmdb" && ck.size === 0, "off: TMDB url first; timer not started at creation (lazy img)");
+    c.start(); c.start();
+    ok(ck.size === 1 && [...ck.pending.values()][0].ms === 4000, "off: start() arms one 4,000 ms timer");
+    c.loaded(tmU(A));
+    ok(c.state === "done" && ck.size === 0 && k.sets.length === 0 && k.timeouts === 0, "off: TMDB load -> done, timer cleared, src untouched");
+    ok(JSON.stringify(k.states) === '["done"]', "off: state callback on load", JSON.stringify(k.states));
+  }
+  {
+    const ck = clock(), s = createPosterSource(mem(), ck), k = sink();
+    const c = s.load(A, "w342", k); c.start(); c.failed(tmU(A));
+    ok(c.state === "gone" && k.removed && ck.size === 0 && k.sets.length === 0, "off: TMDB error -> img removed (title card stays), timer cleared, no retry");
+    ok(s.viaFallback === false && s.src(B, "w342") === tmU(B), "off: a TMDB error switches nothing; next poster still TMDB");
+  }
+  {
+    const ck = clock(), s = createPosterSource(mem(), ck), k = sink();
+    const c = s.load(A, "w342", k); c.start(); ck.fire();
+    ok(c.state === "slow" && k.timeouts === 1 && k.sets.length === 0 && !k.removed && c.url === tmU(A), "off: timeout -> state slow, timeout recorded, load not cut off");
+    ok(JSON.stringify(k.states) === '["slow"]' && ck.size === 0, "off: timeout reports 'slow' once, no new timer");
+    c.start();
+    ok(ck.size === 0, "off: start() in slow arms nothing");
+    c.loaded(tmU(A));
+    ok(c.state === "done" && k.sets.length === 0, "off: late TMDB load after the timeout still shows (done)");
+    ok(s.viaFallback === false && s.consecutiveTimeouts === 0, "off: timeout counts nothing, no session switch");
+  }
+  {
+    const ck = clock(), s = createPosterSource(mem(), ck), k = sink();
+    const c = s.load(A, "w342", k); c.start(); ck.fire(); c.failed(tmU(A));
+    ok(c.state === "gone" && k.removed && k.sets.length === 0, "off: TMDB error after the timeout -> img removed, card stays");
+  }
+  {
+    const ck = clock(), s = createPosterSource(mem(), ck);
+    for (const p of [A, B, Cp, "/ddd.jpg", "/eee.jpg"]) { const c = s.load(p, "w342", sink()); c.start(); ck.fire(); }
+    ok(s.viaFallback === false && s.src("/fff.jpg", "w342") === tmU("/fff.jpg"), "off: many timeouts in a row switch nothing");
+  }
+  {
+    const ck = clock(), s = createPosterSource(mem(), ck);
+    const k1 = sink(), c1 = s.load(A, "w342", k1); c1.start(); c1.dispose();
+    ok(ck.size === 0 && c1.state === "gone" && k1.timeouts === 0, "off: timer cleared on dispose (img removed)");
+    const k2 = sink(), c2 = s.load(B, "w342", k2); c2.start(); k2.attached = false; ck.fire();
+    ok(c2.state === "gone" && k2.timeouts === 0 && k2.sets.length === 0, "off: img no longer in the page when the timer fires -> no timeout recorded");
+    const k3 = sink(), c3 = s.load(Cp, "w342", k3); c3.start(); ck.fire(); c3.dispose();
+    ok(c3.state === "gone" && !k3.removed, "off: dispose while slow -> gone");
+    ok(s.load("/x.jpg?q", "w342", sink()) === null, "off: invalid path -> no controller");
+  }
+  {
+    const s = createPosterSource(null, { timeoutMs: 5 }), k = sink(), c = s.load(A, "w342", k); c.start();
+    await new Promise((r) => setTimeout(r, 30));
+    ok(c.state === "slow" && k.timeouts === 1 && k.sets.length === 0, "off: real setTimeout path marks slow after timeoutMs");
+  }
+
+  // ---- flag forced on (tests only): the kept proxy fallback still works ----
+  const on = (st, ck = {}) => createPosterSource(st, { ...ck, proxy: true });
+  {
+    const st = mem(), s1 = on(st);
+    ok(s1.proxy === true && s1.viaFallback === false && s1.src(P, "w342") === tm, "on: TMDB first");
+    ok(s1.next(P, "w342", tm) === fb, "on: TMDB error -> same image via proxy");
+    ok(s1.viaFallback === true && st.getItem("sf-poster-fallback") === "1", "on: first failure sets the session flag");
+    ok(s1.src("/other.jpg", "w185") === posterFallbackUrl("/other.jpg", "w185"), "on: later posters go straight to the proxy");
+    ok(s1.next(P, "w342", fb) === null, "on: proxy error -> nothing left");
+    ok(s1.next(P, "w342", "https://elsewhere.example/x.jpg") === null, "on: unknown failed url -> no retry");
+    ok(s1.src("/a.jpg?x", "w342") === null && s1.next("/a.jpg?x", "w342", tm) === null, "on: invalid path never builds a url");
+    ok(on(st).src(P, "w342") === fb, "on: flag read back from sessionStorage");
+    const throwing = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
+    const s3 = on(throwing);
+    ok(s3.src(P) === tm && s3.next(P, "w342", tm) === fb && s3.src(P) === fb, "on: works in memory when storage throws");
+  }
+  {
+    const st = mem(), ck = clock(), s = on(st, ck), k = sink();
+    const c = s.load(A, "w342", k); c.start(); ck.fire();
+    ok(k.url === fbU(A) && c.state === "fallback" && k.timeouts === 1, "on: timeout switches that img to the proxy");
+    ok(s.viaFallback === false && s.consecutiveTimeouts === 1 && s.src(B, "w342") === tmU(B), "on: one timeout does not switch the session");
+    c.loaded(tmU(A));
+    ok(c.state === "fallback", "on: late TMDB answer after the switch is ignored");
+    c.loaded(fbU(A));
+    ok(c.state === "done", "on: proxy copy loads");
+  }
+  {
+    const st = mem(), ck = clock(), s = on(st, ck);
+    const c1 = s.load(A, "w342", sink()), c2 = s.load(B, "w342", sink());
+    c1.start(); ck.fire(); c2.start(); ck.fire();
+    ok(s.viaFallback === true && st.getItem("sf-poster-fallback") === "1", "on: two consecutive timeouts set the session flag");
+    const c3 = s.load(Cp, "w342", sink()); c3.start();
+    ok(c3.url === fbU(Cp) && c3.state === "fallback" && ck.size === 0, "on: after the switch, straight to the proxy, no timer");
+  }
+  {
+    const st = mem(), ck = clock(), s = on(st, ck);
+    s.load(A, "w342", sink()).start(); ck.fire();
+    const c2 = s.load(B, "w342", sink()); c2.start(); c2.loaded(tmU(B));
+    ok(s.consecutiveTimeouts === 0, "on: TMDB load resets the timeout count");
+    s.load(Cp, "w342", sink()).start(); ck.fire();
+    ok(s.viaFallback === false, "on: timeout, success, timeout does not switch");
+  }
+  {
+    const st = mem(), ck = clock(), s = on(st, ck), k = sink();
+    const c = s.load(A, "w342", k); c.start(); c.failed(tmU(A));
+    ok(ck.size === 0 && k.url === fbU(A) && s.viaFallback === true, "on: real TMDB error retries via the proxy and switches");
+    c.failed(fbU(A));
+    ok(k.removed === true && c.state === "gone", "on: proxy failure -> img removed, title card stays");
+  }
   ok(posterUrl(P) === tm, "primary url unchanged");
 }
 
@@ -440,7 +600,21 @@ ok(throwsCode({ ...base, schema_version: 2 }) === "unsupported_schema", "manifes
 ok(throwsCode({ ...base, schema_version: 2, kinds: { ...base.kinds, films: { format_version: 3 }, titles: { format_version: 1 } } }) === null, "manifest schema 2 (films 3, titles 1) accepted");
 ok(throwsCode({ ...base, schema_version: 3, kinds: { ...base.kinds, titles: { format_version: 1 } } }) === "unsupported_schema", "manifest schema 3 rejected");
 ok(throwsCode({ ...base, schema_version: 2, kinds: { ...base.kinds, titles: { format_version: 2 } } }) === "unsupported_format", "titles format 2 rejected");
-ok(throwsCode({ ...base, kinds: { ...base.kinds, bm25: { format_version: 2 } } }) === "unsupported_format", "manifest format 2 rejected");
+ok(throwsCode({ ...base, kinds: { ...base.kinds, bm25: { format_version: 2 } } }) === null, "manifest bm25 format 2 accepted (2.9)");
+ok(throwsCode({ ...base, kinds: { ...base.kinds, bm25: { format_version: 3 } } }) === "unsupported_format", "manifest bm25 format 3 rejected");
+{
+  // Schema 2, P2B (2.9): no cards; labels + poollabels. Row titles need labels or (2.8) cards.
+  const { cards: _c, ...noCards } = base.kinds;
+  const v29 = { schema_version: 2, kinds: { ...noCards, films: { format_version: 3 }, bm25: { format_version: 2 }, titles: { format_version: 1 }, labels: { format_version: 1 }, poollabels: { format_version: 1 } } };
+  ok(throwsCode(v29) === null, "manifest schema 2 (2.9: labels, poollabels, bm25 2, no cards) accepted");
+  const { labels: _l, ...noLabels } = v29.kinds;
+  ok(throwsCode({ ...v29, kinds: noLabels }) === "unsupported_schema", "manifest schema 2 with neither labels nor cards rejected");
+  const { poollabels: _p, ...noPool } = v29.kinds;
+  ok(throwsCode({ ...v29, kinds: noPool }) === null, "manifest schema 2 with labels but no poollabels accepted (neighbour titles from labels)");
+  ok(throwsCode({ ...v29, kinds: { ...v29.kinds, labels: { format_version: 2 } } }) === "unsupported_format", "labels format 2 rejected");
+  ok(throwsCode({ ...v29, kinds: { ...v29.kinds, poollabels: { format_version: 2 } } }) === "unsupported_format", "poollabels format 2 rejected");
+  ok(throwsCode({ ...base, kinds: noCards }) === "unsupported_schema", "manifest schema 1 without cards rejected");
+}
 ok(throwsCode({ ...base, kinds: { ...base.kinds, dna: { format_version: 9 } } }) === null, "unknown kind ignored");
 ok(throwsCode({ ...base, kinds: { ...base.kinds, films: { format_version: 2 } } }) === null, "films format 2 (poster p) accepted");
 ok(throwsCode({ ...base, kinds: { ...base.kinds, films: { format_version: 3 } } }) === null, "films format 3 (schema 2 records) accepted");
@@ -484,16 +658,47 @@ const html = await readFile(path.join(repo, "web/index.html"), "utf8");
 {
   const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || "";
   const dir = Object.fromEntries(csp.split(";").map((d) => d.trim().split(/\s+/)).filter((d) => d[0]).map((d) => [d[0], d.slice(1).join(" ")]));
-  // 10 owns the CSP; it is adding https://wsrv.nl for the poster fallback (2026-12-23). Either form passes here.
-  ok(["'self' https://image.tmdb.org", "'self' https://image.tmdb.org https://wsrv.nl"].includes(dir["img-src"]),
-    "CSP img-src is 'self' https://image.tmdb.org [https://wsrv.nl]", dir["img-src"]);
+  // Poster proxy off (owner 2026-12-23): TMDB is the only third-party image origin.
+  ok(dir["img-src"] === "'self' https://image.tmdb.org", "CSP img-src is exactly 'self' https://image.tmdb.org", dir["img-src"]);
+  ok(!/wsrv|weserv/i.test(csp), "CSP names no poster proxy");
   for (const k of ["default-src", "script-src", "worker-src", "connect-src", "style-src"]) ok(dir[k] === "'self'", `CSP ${k} 'self'`);
-  ok(/Posters load from TMDB's image server, or from the wsrv\.nl image cache if TMDB fails; either sees your IP address\./.test(html), "poster IP notice (TMDB and wsrv.nl) in footer");
+  // 06 P2B_UI_WORDING_REVIEW M1 (proxy off): TMDB receives IP and poster addresses; GitHub (host) named on About.
+  const foot = "Posters load directly from TMDB's image server, which receives your IP address and the addresses of the posters shown.";
+  ok(html.includes(foot + " Posters remain © their rights holders."), "poster notice (TMDB: IP and poster addresses) in footer");
+  ok(uiFiles["copy.js"].includes(`footPosters: "${foot} Posters remain`), "copy.js footPosters matches the footer");
+  const priv = uiFiles["views/read.js"];
+  ok(/GitHub receives your IP address and the files your browser requests/.test(priv) &&
+    /which receive your IP address, your browser type and the poster addresses, so they can tell which films you looked at\. No referrer is sent\. If a poster does not load, a title card is shown instead\./.test(priv),
+    "About privacy note names GitHub and TMDB recipients (06 M1)");
+  ok(!/\b(switch|slow|cache)\b/i.test(foot + (priv.match(/Posters load directly[^"]*"/) || [""])[0]), "poster notices claim no switch on slow or failed loads");
+  ok(!/wsrv|weserv/i.test(html), "index.html names no poster proxy");
+  ok(S.posterNotice === foot && !/wsrv/i.test(S.posterNotice), "strings.js posterNotice: TMDB only, same as the footer");
+  ok(!/wsrv/i.test(uiAll), "no web/ui file mentions wsrv.nl (copy, privacy note, comments)");
+  // 06 P2B wording review: pins for the must-fix items and the schema-2 pool scope (S4).
+  ok(/Films in the analysed pool were indexed two ways\./.test(uiFiles["views/read.js"]) && !/Every synopsis in the published set/.test(uiAll), "06 M2: method text limited to the analysed pool (read.js)");
+  ok(/run offline over the synopses of the analysed pool/.test(uiFiles["views/home.js"]) && !/over every synopsis/.test(uiAll), "06 M2: engine step limited to the analysed pool (home.js)");
+  ok(!/the differences, and what the data cannot show/.test(uiAll) && /the documented facts, and what the data cannot show/.test(uiFiles["views/read.js"]), "06 M3: About promises no differences");
+  ok(/m\.schema_version >= 2 && m\.counts\.pool_films/.test(uiFiles["views/read.js"]) && /m\.schema_version >= 2 && m\.counts\.pool_films/.test(uiFiles["views/home.js"]), "06 S4: pool scope from manifest counts (read.js, home.js)");
   ok(/not endorsed or certified by TMDB/.test(html), "TMDB attribution in footer");
   ok(!/href="data:/.test(html), "no data: URLs (img-src no longer allows data:)");
 }
 for (const re of BANNED) ok(!re.test(html), "banned word in index.html", String(re));
 ok(/<meta name="robots" content="noindex">/.test(html), "noindex meta present");
+{
+  // modulepreload list = the static import graphs of ui/app.js and the landing view (minus app.js), so no level waits a round trip.
+  const seen = new Set();
+  const walk = async (f) => {
+    if (seen.has(f)) return;
+    seen.add(f);
+    const src = await readFile(f, "utf8");
+    for (const m of src.matchAll(/^\s*import\s[^;]*?from\s+"([^"]+)"/gm)) await walk(path.resolve(path.dirname(f), m[1]));
+  };
+  await walk(path.join(repo, "web/ui/app.js"));
+  await walk(path.join(repo, "web/ui/views/home.js")); // the landing view: most visits start there
+  const graph = [...seen].map((f) => path.relative(path.join(repo, "web"), f)).filter((f) => f !== "ui/app.js").sort();
+  const pre = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((x) => x[1]).sort();
+  ok(JSON.stringify(pre) === JSON.stringify(graph), "index.html modulepreload list = static import graph of ui/app.js and ui/views/home.js", `missing ${graph.filter((x) => !pre.includes(x))}; extra ${pre.filter((x) => !graph.includes(x))}`);
+}
 
 // ---------- 6. exported build ----------
 // Build dirs from the command line, or else the newest build of each slice under data/site/ (so a schema-1 s5000
@@ -516,8 +721,10 @@ async function findBuilds() {
   return [...best.values()].map((v) => v[1]);
 }
 const builds = await findBuilds();
+const goldenSummary = [];
 if (!builds.length) console.log("no exported build found (data/site/*/manifest.json): build tests skipped");
 for (const build of builds) await testBuild(build);
+for (const g of goldenSummary) console.log(`golden summary: ${g}`);
 
 async function testBuild(build) {
   console.log(`build: ${build}`);
@@ -541,9 +748,18 @@ async function testBuild(build) {
   ok(ix.N === bg.N, "bm25 N", `${ix.N} vs ${bg.N}`);
   if (v2) ok(ix.N === m.counts.bm25_docs && ix.N < m.counts.published_films, "schema 2: bm25 N is the docs count, not the film count", `${ix.N}`);
   ok(Math.abs(ix.avgdl - bg.avgdl) < 1e-9, "bm25 avgdl", `${ix.avgdl} vs ${bg.avgdl}`);
-  const docs = await store.bm25Docs();
-  let dlSum = 0; for (const x of docs.dl) dlSum += x;
-  console.log(`bm25: N ${ix.N}, avgdl index ${ix.avgdl}, avgdl from docs ${dlSum / docs.ids.length}, shards ${ix.shards}`);
+  const bmV2 = (ix.format_version || 1) >= 2;
+  if (bmV2) {
+    // Format 2 (2.9): no docs file; avgdl = total_dl / N.
+    ok(!("docs" in ix) && ix.doc_key === "tmdb_id" && Math.abs(ix.total_dl / ix.N - ix.avgdl) < 1e-12, "bm25 format 2: no docs key, doc_key tmdb_id, avgdl = total_dl / N");
+    let threw = null; try { await store.bm25Docs(); } catch (e) { threw = e.code; }
+    ok(threw === "format", "bm25 format 2: the reader asks for no docs file");
+    console.log(`bm25: format 2, N ${ix.N}, total_dl ${ix.total_dl}, avgdl ${ix.avgdl}, shards ${ix.shards}`);
+  } else {
+    const docs = await store.bm25Docs();
+    let dlSum = 0; for (const x of docs.dl) dlSum += x;
+    console.log(`bm25: N ${ix.N}, avgdl index ${ix.avgdl}, avgdl from docs ${dlSum / docs.ids.length}, shards ${ix.shards}`);
+  }
   let maxErr = 0, qPass = 0;
   for (const q of bg.queries) {
     const r = await store.bm25Search(q.query, 6);
@@ -568,13 +784,37 @@ async function testBuild(build) {
     if (good) qPass++;
   }
   console.log(`bm25 golden: ${qPass}/${bg.queries.length} queries pass, max |score diff| ${maxErr.toExponential(2)}`);
+  goldenSummary.push(`${m.build_id}: ${qPass}/${bg.queries.length} (bm25 format ${ix.format_version || 1}, max |score diff| ${maxErr.toExponential(2)}, tolerance ${bg.score_tolerance})`);
 
-  // cards, films, neighbours
-  const cards = await store.cards();
-  if (v2) ok(cards.n === m.counts.pool_films && cards.n === m.counts.cards, "schema 2: cards = pool films", `${cards.n}`);
-  else ok(cards.n === (m.counts && m.counts.published_films), "cards count = published_films", `${cards.n}`);
+  // Pool list: cards (schema 1: every film; 2.8: pool films) or, in 2.9, every poollabels shard (pool films).
+  // Shape {id: [...], n, pos: Map} so the checks below read it the same way.
+  const hasLabels = v2 && !!m.kinds.labels;
+  let cards;
+  if (m.kinds.cards) {
+    ok(!hasLabels, "a build has cards or labels, not both");
+    cards = await store.cards();
+    if (v2) ok(cards.n === m.counts.pool_films && cards.n === m.counts.cards, "schema 2 (2.8): cards = pool films", `${cards.n}`);
+    else ok(cards.n === (m.counts && m.counts.published_films), "cards count = published_films", `${cards.n}`);
+  } else {
+    ok(v2 && hasLabels, "schema 2 (2.9): labels kind, no cards");
+    const ids = [];
+    if (m.kinds.poollabels) {
+      const pix = await store.kindIndex("poollabels");
+      for (let n = 0; n < pix.shards; n++) { const sh = await store.labelShard("poollabels", n); if (sh) ids.push(...sh.id); }
+      ok(ids.length === pix.records && ids.length === m.counts.poollabels, "schema 2 (2.9): poollabels records = index count", `${ids.length}`);
+    } else {
+      // Interim P2B build (c8467f76): labels without poollabels; neighbour titles come from labels.
+      console.log("no poollabels kind in this build: pool list from labels pool flags");
+      const lix = await store.kindIndex("labels");
+      for (let n = 0; n < lix.shards; n++) for (const r of await store.labelsPage(n)) if (r.pool) ids.push(r.id);
+    }
+    ids.sort((a, b) => a - b);
+    cards = { id: ids, n: ids.length, pos: new Map(ids.map((x, i) => [x, i])) };
+    ok(cards.n === m.counts.pool_films, "schema 2 (2.9): pool list = pool films", `${cards.n}`);
+    await testLabels(m, store);
+  }
   let sorted = true; for (let i = 1; i < cards.n; i++) if (cards.id[i] <= cards.id[i - 1]) sorted = false;
-  ok(sorted, "cards sorted by id");
+  ok(sorted, "pool list sorted by id, no duplicates");
   const { titleLookup, filmPage } = await import("../js/engine/pages.js");
   const jaws = (await titleLookup(store, "jaws", 5)).rows;
   console.log(`title search "jaws": ${jaws.map((r) => `${r.id} ${r.t} (${r.y})`).join("; ")}`);
@@ -598,7 +838,7 @@ async function testBuild(build) {
   ok(filmOk === sample.length, "films records found", `${filmOk}/${sample.length}`);
   ok(badP === 0, "every films record `p` passes the poster path check", `${badP} bad`);
   console.log(`posters: ${withP}/${sample.length} sampled films have p${withP === 0 ? " (this build publishes no p)" : ""}`);
-  ok(nbOk === sample.length, "neighbour lists: k long, no self, ids in cards, score_u8 non-increasing", `${nbOk}/${sample.length}`);
+  ok(nbOk === sample.length, "neighbour lists: k long, no self, ids in the pool list, score_u8 non-increasing", `${nbOk}/${sample.length}`);
   ok(longX === 0, "overview <= 600 code points");
   console.log(`checked ${sample.length} films: films ${filmOk}, neighbour lists ${nbOk}, src present in ${srcSeen}`);
   const j = await store.neighbours(578);
@@ -654,19 +894,21 @@ async function testBuild(build) {
       await s5.loadManifest();
       const filmsIx = s5.kindInfo("films").index;
       const filmsDir = filmsIx.slice(0, filmsIx.lastIndexOf("/") + 1);
-      let atTitles = null, titlesRows = null; const order = [];
+      let atTitles = null, titlesRows = null; const order = []; const labelEvents = [];
       const out = await bm25Progressive(s5, q.query, {
         limit: 20,
         onTitles: (head) => { atTitles = log.slice(); titlesRows = head.rows; order.push("titles"); },
         onFilm: (i) => order.push(i),
+        onLabels: (items) => labelEvents.push({ items, after: order.length }),
       });
       ok(atTitles && !atTitles.some((p) => p.startsWith(filmsDir)), `F-1 "${q.query}": no films file fetched before titles`);
       if (v2) {
-        // Schema 2: rows carry id + matched words only; no cards and no films file is fetched by the search itself.
+        // Schema 2: the head carries id + matched words only; no films file (and no cards file) is fetched by the search.
         ok(out.lazy === true && titlesRows.length > 0 && titlesRows.every((r) => !("t" in r) && Array.isArray(r.matched)) &&
-          JSON.stringify(titlesRows.slice(0, 5).map((r) => r.id)) === JSON.stringify(q.top5.map((x) => x.tmdb_id)), `lazy rows "${q.query}": ids in golden order, no titles`);
-        ok(!log.some((p) => p.startsWith(filmsDir) || p === s5.kindInfo("cards").file), `lazy rows "${q.query}": no films or cards file fetched`, log.join(" "));
+          JSON.stringify(titlesRows.slice(0, 5).map((r) => r.id)) === JSON.stringify(q.top5.map((x) => x.tmdb_id)), `lazy rows "${q.query}": ids in golden order, no titles in the head`);
+        ok(!log.some((p) => p.startsWith(filmsDir) || (m.kinds.cards && p === m.kinds.cards.file)), `lazy rows "${q.query}": no films or cards file fetched`, log.join(" "));
         ok(order.length === 1, `lazy rows "${q.query}": no per-row film updates`);
+        if (m.kinds.labels) await checkLabelledSearch(q, s5, log, out, titlesRows, labelEvents);
         continue;
       }
       ok(titlesRows.length > 0 && titlesRows.every((r) => typeof r.t === "string" && !("x" in r)) &&
@@ -683,7 +925,7 @@ async function testBuild(build) {
         titlesRows.every((r) => !("x" in r)), `F-1 "${q.query}": final result is complete (head fields + rows with cards and x / p), head not mutated`);
       const ixB = await s5.bm25Params();
       const { termShard } = await import("../js/engine/crc32.js");
-      const expected = new Set(["manifest.json", s5.kindInfo("bm25").index, s5.docsPath(ixB), s5.kindInfo("cards").file, filmsIx]);
+      const expected = new Set(["manifest.json", s5.kindInfo("bm25").index, ...((ixB.format_version || 1) < 2 ? [s5.docsPath(ixB)] : []), s5.kindInfo("cards").file, filmsIx]);
       for (const w of tokenize(q.query)) { const pth = s5.shardPath("bm25", ixB, termShard(w, ixB.shards), ".bin.gz"); if (pth) expected.add(pth); }
       const fix = await s5.kindIndex("films");
       for (const r of out.rows) { const pth = s5.shardPath("films", fix, r.id % fix.shards, ".json.gz"); if (pth) expected.add(pth); }
@@ -726,14 +968,47 @@ async function testSchema2(m, store, diskFetch, cards, filmPage, titleLookup) {
   for (const rec of outside.slice(0, 25)) {
     const { r, log, s } = await page(rec.id);
     const good = r.pool === false && r.neighbours === null && r.film && r.film.id === rec.id &&
-      !log.some((p) => p.startsWith(nbDir(s)) || p === s.kindInfo("cards").file) && log.length <= 3;
+      !log.some((p) => (p.startsWith(nbDir(s)) && !/\/index\./.test(p)) || (m.kinds.cards && p === m.kinds.cards.file) ||
+        (m.kinds.poollabels && p.startsWith(m.kinds.poollabels.index.replace(/[^/]*$/, "")) && !/\/index\./.test(p))) && log.length <= 5;
     if (good) outsideOk++; else console.log(`outside page ${rec.id}: ${JSON.stringify({ pool: r.pool, nb: r.neighbours && r.neighbours.length, log })}`);
   }
-  ok(outsideOk === Math.min(25, outside.length) && outsideOk > 0, "schema 2: non-pool page = record only (no neighbours or cards file, <= 3 files after the manifest)", `${outsideOk}`);
+  ok(outsideOk === Math.min(25, outside.length) && outsideOk > 0, "schema 2: non-pool page = record only (no neighbours, cards or poollabels shard; the 2 small kind indexes are prefetched; <= 5 files after the manifest)", `${outsideOk}`);
   {
-    const { r, log } = await page(578);
+    const { r, log, s } = await page(578);
     ok(r.pool === true && r.neighbours && r.neighbours.length === 50 && r.neighbours.every((n) => typeof n.t === "string"), "schema 2: Jaws (578) page has its 50 neighbours with titles", `${r.pool} ${r.neighbours && r.neighbours.length}`);
-    console.log(`page 578 fetched: ${log.join(", ")}`);
+    console.log(`page 578 fetched (${log.length} files): ${log.join(", ")}`);
+    if (m.kinds.poollabels) {
+      // 2.9: neighbour titles come from poollabels only (no labels, no cards); values equal the films records.
+      const lbDir = s.kindInfo("labels").index.replace(/[^/]*$/, ""), plDir = s.kindInfo("poollabels").index.replace(/[^/]*$/, "");
+      const pix = await s.kindIndex("poollabels");
+      const shards = new Set(r.neighbours.map((n) => n.id % pix.shards));
+      const plFiles = log.filter((p) => p.startsWith(plDir) && !/index\./.test(p));
+      ok(!log.some((p) => p.startsWith(lbDir)) && plFiles.length === shards.size, "2.9: Jaws page titles its neighbours from poollabels (one file per shard), reads no labels file", `${plFiles.length} poollabels shards for ${shards.size}`);
+      let same = 0;
+      for (const n of r.neighbours) { const f = await store.film(n.id); if (f && f.t === n.t && (f.y ?? null) === n.y && (f.l ?? null) === n.l && n.pool === true) same++; }
+      ok(same === 50, "2.9: neighbour t / y / l from poollabels equal the films records", `${same}/50`);
+    }
+    // titleLimit (the UI titles the 10 rows it shows first): only those rows' label shards are read; the rest are
+    // titled on request with the same values.
+    const { titleNeighbourRows } = await import("../js/engine/pages.js");
+    const lim = await (async () => {
+      const log2 = [];
+      const s2 = new Store(async (rel, o) => { log2.push(rel); return diskFetch(rel, o); });
+      await s2.loadManifest();
+      const r2 = await filmPage(s2, 578, { titleLimit: 10 });
+      return { r2, log2, s2 };
+    })();
+    const kindT = lim.s2.neighbourTitleKind();
+    const tDir = kindT === "cards" ? null : lim.s2.kindInfo(kindT).index.replace(/[^/]*$/, "");
+    const tix = kindT === "cards" ? null : await lim.s2.kindIndex(kindT);
+    const want = tix ? new Set(lim.r2.neighbours.slice(0, 10).map((n) => n.id % tix.shards)).size : 0;
+    const got = tDir ? lim.log2.filter((p) => p.startsWith(tDir) && !/\/index\./.test(p)).length : 0;
+    ok(lim.r2.neighbours.length === 50 && lim.r2.neighbours.slice(0, 10).every((n) => typeof n.t === "string") &&
+      (kindT === "cards" ? lim.r2.neighbours.every((n) => typeof n.t === "string") : lim.r2.neighbours.slice(10).every((n) => !("t" in n) && n.how)) && got === want,
+      `titleLimit 10: first 10 rows titled from ${kindT}, the rest untitled; ${want} label shards read`, `${got} read`);
+    const more = await titleNeighbourRows(lim.s2, lim.r2.neighbours);
+    ok(more.length === 50 && more.every((n, i) => n.id === r.neighbours[i].id && n.t === r.neighbours[i].t && n.y === r.neighbours[i].y && n.rank === r.neighbours[i].rank && n.how),
+      "titleNeighbourRows: the other 40 rows get the same titles as a full filmPage, order and Found-by kept");
   }
   {
     const e = empty.find((x) => !isPoolRecord(x, fix)) || empty[0];
@@ -774,6 +1049,81 @@ async function testSchema2(m, store, diskFetch, cards, filmPage, titleLookup) {
     ok(leaves <= 2, `title keystroke "${q}": <= 2 leaves`, `${leaves}`);
     console.log(`title "${q}": tooShort ${r.tooShort}, leaves in range ${r.leaves}, read ${r.leavesRead}, partial ${r.partial}, rows ${r.rows.length}/${r.total}; files ${log.length}`);
   }
+}
+
+// 2.9 labels on a real build: every film once, right shard, sorted, columns = films records, pool flag = films flag.
+async function testLabels(m, store) {
+  const lix = await store.kindIndex("labels");
+  const fix = await store.kindIndex("films");
+  ok(lix.shards === m.partition.labels_mod && JSON.stringify(lix.columns) === JSON.stringify(["id", "t", "y", "l", "p", "tr"]) && lix.records === m.counts.published_films,
+    "labels index: shards = labels_mod, columns, records = published films", `${lix.shards} ${lix.records}`);
+  let n = 0, wrongShard = 0, unsorted = 0, pool = 0;
+  for (let k = 0; k < lix.shards; k++) {
+    const sh = await store.labelShard("labels", k);
+    if (!sh) continue;
+    n += sh.len;
+    for (let i = 0; i < sh.len; i++) {
+      if (sh.id[i] % lix.shards !== k) wrongShard++;
+      if (i && sh.id[i] <= sh.id[i - 1]) unsorted++;
+      if (lix.pool_tiers.includes(sh.tr[i])) pool++;
+    }
+  }
+  ok(n === lix.records && wrongShard === 0 && unsorted === 0, "labels: every film once, in shard id mod shards, sorted", `${n} rows, ${wrongShard} misplaced, ${unsorted} unsorted`);
+  ok(pool === lix.pool_records && pool === m.counts.pool_films, "labels: pool flags count = pool films", `${pool}`);
+  // Columns = films records, for 4 whole films shards.
+  let same = 0, total = 0;
+  for (let k = 0; k < Math.min(4, fix.shards); k++) {
+    const pth = store.shardPath("films", fix, k, ".json.gz");
+    if (!pth) continue;
+    const recs = await store.getFile(pth, (u8) => JSON.parse(new TextDecoder().decode(u8)));
+    const { rows } = await store.labelsFor("labels", recs.map((r) => r.id));
+    for (const r of recs) {
+      total++;
+      const lb = rows.get(r.id);
+      if (lb && lb.t === r.t && lb.y === (r.y ?? null) && lb.l === (r.l ?? null) && lb.p === (typeof r.p === "string" ? r.p : null) && lb.tr === r.tr && lb.pool === isPoolFilm(r, fix)) same++;
+    }
+  }
+  ok(same === total && total > 0, "labels: t, y, l, p, tr and pool flag equal the films records", `${same}/${total}`);
+  ok((await store.labelOf("labels", 1)) === null, "labels: a film not in the build -> null");
+  const pix = m.kinds.poollabels ? await store.kindIndex("poollabels") : { shards: m.partition.pool_labels_mod, columns: ["id", "t", "y", "l"], records: "none" };
+  if (m.kinds.poollabels) ok(pix.shards === m.partition.pool_labels_mod && JSON.stringify(pix.columns) === JSON.stringify(["id", "t", "y", "l"]), "poollabels index: shards = pool_labels_mod, columns");
+  // Wall pages: shard k's pool films; all pages together = the pool.
+  const page0 = await store.labelsPage(0);
+  const poolRows = page0.filter((r) => r.pool);
+  ok(page0.length > 0 && poolRows.length > 0 && poolRows.every((r) => typeof r.t === "string" && r.id % lix.shards === 0), "labels wall page 0: pool films of labels shard 0", `${poolRows.length} of ${page0.length}`);
+  console.log(`labels: ${n} rows in ${lix.shards} shards, pool ${pool}; wall page 0: ${poolRows.length} pool films; poollabels ${pix.records} in ${pix.shards} shards`);
+}
+
+function isPoolFilm(rec, fix) { return Array.isArray(fix.pool_tiers) ? fix.pool_tiers.includes(rec.tr) : true; }
+
+// 2.9 keyword search: labels per shard after the head; the final rows carry the labels; files read = manifest, bm25
+// index, the query's term shards, labels index and the labels shards of the rows. Nothing else.
+async function checkLabelledSearch(q, s5, logLive, out, titlesRows, labelEvents) {
+  const log = logLive.slice(); // the search's own reads; the checks below read films records through the same store
+  const lix = await s5.kindIndex("labels");
+  const fix = await s5.kindIndex("films");
+  const shardsOfRows = new Set(out.rows.map((r) => r.id % lix.shards));
+  const seen = new Map();
+  for (const ev of labelEvents) for (const [i, lb] of ev.items) seen.set(i, lb);
+  ok(out.labels === true && labelEvents.length === shardsOfRows.size && labelEvents.every((e) => e.after === 1) && seen.size === out.rows.length,
+    `labels "${q.query}": one labels event per shard, after the head, covering every row`, `${labelEvents.length} events, ${shardsOfRows.size} shards, ${seen.size}/${out.rows.length} rows`);
+  let good = 0;
+  for (let i = 0; i < out.rows.length; i++) {
+    const r = out.rows[i];
+    const f = await s5.film(r.id);
+    if (r.labelled && f && r.id === titlesRows[i].id && r.t === f.t && r.y === (f.y ?? null) && r.l === (f.l ?? null) &&
+      r.p === (typeof f.p === "string" ? f.p : null) && r.pool === isPoolFilm(f, fix) && !("x" in r) && seen.get(i).t === r.t) good++;
+  }
+  ok(good === out.rows.length && Array.isArray(out.labelFailed) && out.labelFailed.length === 0, `labels "${q.query}": final rows carry t / y / l / p / pool equal to the films records, no x`, `${good}/${out.rows.length}`);
+  const ixB = await s5.bm25Params();
+  const { termShard } = await import("../js/engine/crc32.js");
+  const expected = new Set(["manifest.json", s5.kindInfo("bm25").index, s5.kindInfo("labels").index]);
+  for (const w of tokenize(q.query)) { const pth = s5.shardPath("bm25", ixB, termShard(w, ixB.shards), ".bin.gz"); if (pth) expected.add(pth); }
+  for (const n of shardsOfRows) expected.add(s5.shardPath("labels", lix, n, ".json.gz"));
+  const got = new Set(log);
+  ok(log.length === got.size && got.size === expected.size && [...got].every((p) => expected.has(p)),
+    `labels "${q.query}": files read = bm25 index + term shards + labels index + labels shards of the rows, each once`,
+    `${log.length} fetched; extra ${[...got].filter((p) => !expected.has(p))}; missing ${[...expected].filter((p) => !got.has(p))}`);
 }
 
 console.log(`${pass} passed, ${fail} failed`);

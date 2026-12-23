@@ -3,3 +3,6 @@
 {"side": "inst", "embed_fp": "e5c3cc051c8b", "corpus": 5000, "already_cached": 0, "new": 5000, "load_s": 1.0, "encode_s": 121.3, "docs_per_s": 41.2, "peak_mps_driver_gb": 2.3, "cache_rows": 5000}
 {"slice": "proof-s50000", "side": "doc", "embed_fp": "10eadc5018d5", "corpus": 11485, "already_cached": 5000, "p1_same_id": 452, "p1_reused": 422, "new": 6063, "load_s": 1.2, "encode_s": 117.7, "docs_per_s": 51.5, "reuse_drift_check": {"n": 256, "cos_min": 1.0, "cos_median": 1.0}, "peak_mps_driver_gb": 2.3, "cache_rows": 11485}
 {"slice": "proof-s50000", "side": "doc", "embed_fp": "10eadc5018d5", "corpus": 11485, "already_cached": 11485, "new": 0, "cache_rows": 11485}
+{"slice": "proof-s50000-2026-12-22", "side": "doc", "embed_fp": "10eadc5018d5", "corpus": 11472, "already_cached": 11413, "p1_same_id": 3, "p1_reused": 2, "new": 57, "load_s": 1.6, "encode_s": 2.4, "docs_per_s": 24.2, "reuse_drift_check": {"n": 2, "cos_min": 1.0, "cos_median": 1.0}, "peak_mps_driver_gb": 2.3, "cache_rows": 11544}
+{"slice": "proof-s5000", "side": "doc", "embed_fp": "10eadc5018d5", "corpus": 5000, "already_cached": 5000, "repair": null, "new": 0, "cache_rows": 11544, "missing": 0}
+{"slice": "proof-s50000", "side": "doc", "embed_fp": "10eadc5018d5", "corpus": 11485, "already_cached": 11485, "repair": null, "new": 0, "cache_rows": 11544, "missing": 0}

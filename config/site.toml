@@ -20,6 +20,11 @@ films = ["id", "t", "ot", "y", "l", "g", "rt", "d", "x", "m", "tr", "p"]
 cards = ["id", "t", "y", "l"]
 # Title index leaves (schema 2, backend.md 2.8): columnar {id, t, ot, y}. Index files keep deny checks only.
 titles = ["id", "t", "ot", "y"]
+# Schema 2, P2B (backend.md 2.9): columnar shards; keys must be EXACTLY these (check_site.py), arrays aligned,
+# y int or null. labels = every film (p checked against [validate] film_p_pattern, null allowed); poollabels =
+# pool films only (option B2), no p and no tr: a "p" key there fails the allow-list. Schema 1 keeps cards only.
+labels = ["id", "t", "y", "l", "p", "tr"]
+poollabels = ["id", "t", "y", "l"]
 # Other kinds (lookup, bm25/neighbour indexes) get the deny checks only until 07 ships their exact keys.
 # dna and pairs are not in the proof slice; their keys are added when 04/06 freeze the schemas.
 
@@ -33,13 +38,36 @@ film_p_pattern = '^/[A-Za-z0-9_-]{1,64}\.(jpg|png)$'
 
 # Page CSP (meta tag in index.html; Pages cannot set headers). licensing.md section 3a, deployment.md section 9.
 [csp]
-# img-src must contain 'self' and may contain only these sources. image.tmdb.org (primary poster host) and wsrv.nl
-# (fallback image cache, used only after a TMDB image load fails; owner 2026-12-23) are the only third-party origins
-# allowed anywhere in the CSP (third_party_origins, per directive), and only in img-src. data: is tolerated in img-src
-# for inline icons (no network request, no third party). "*", "http:", "https:" and wildcard hosts fail everywhere.
+# img-src must contain 'self' and may contain only these sources. image.tmdb.org (poster host) is the only third-party
+# origin allowed anywhere in the CSP (third_party_origins, per directive), and only in img-src. data: is tolerated in
+# img-src for inline icons (no network request, no third party; allowed since P1S-10, before the wsrv.nl change).
+# "*", "http:", "https:" and wildcard hosts fail everywhere.
+# The wsrv.nl poster fallback is OFF (owner 2026-12-23): wsrv.nl is not in this list. It is added only by
+# [features] poster_proxy = true via [poster_proxy] below.
 img_src_required = ["'self'"]
-img_src_allowed = ["'self'", "https://image.tmdb.org", "https://wsrv.nl", "data:"]
-third_party_origins = { img-src = ["https://image.tmdb.org", "https://wsrv.nl"] }
+img_src_allowed = ["'self'", "https://image.tmdb.org", "data:"]
+third_party_origins = { img-src = ["https://image.tmdb.org"] }
+
+# Poster image proxy (wsrv.nl fallback; ADR 0004 Amendment 1, licensing.md section 8.3 item 9).
+[features]
+# false (default, owner decision 2026-12-23): check_site.py fails if any CSP names an image proxy host, or if any
+# shipped .js/.html/.json outside data/ assigns POSTER_PROXY_ENABLED anything but the literal false.
+# Setting true requires explicit owner approval AFTER the licensing assessment answers item 9. This flag is not
+# licensing approval. Activation also needs: owner approval date below, the CSP change and the web/ source change.
+poster_proxy = false
+# ISO date of the owner's written approval; a public-mode check fails with poster_proxy = true and no date here.
+poster_proxy_owner_approved = ""
+
+[poster_proxy]
+# Only used when [features] poster_proxy = true: extra img-src source (exact origin; look-alikes still fail).
+img_src_extra = ["https://wsrv.nl"]
+# Known image proxy / resizing / CORS-proxy hosts (host or any subdomain). With poster_proxy = false none may appear
+# in any CSP directive. Any other non-TMDB host already fails the img_src_allowed list; this names the reason.
+proxy_hosts = ["wsrv.nl", "weserv.nl", "i0.wp.com", "i1.wp.com", "i2.wp.com", "i3.wp.com", "statically.io",
+               "imagekit.io", "cloudinary.com", "imgix.net", "imgproxy.net", "corsproxy.io", "allorigins.win"]
+# Source flag, defined once in web/js/poster-proxy.js (util.js only imports/re-exports it; 08). With poster_proxy =
+# false every assignment in any shipped .js/.html/.json must be the literal false.
+source_flag = "POSTER_PROXY_ENABLED"
 
 # Keys never allowed anywhere in published JSON (licensing.md section 3; backend.md E2-E3).
 [deny]

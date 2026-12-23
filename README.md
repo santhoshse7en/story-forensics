@@ -54,8 +54,9 @@ Full design: [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md).
 - Source: a private TMDB snapshot (2026-12-15) with 1,287,230 films and 239,025 TV shows. Only films are used.
 - The comparison pool is narrative films with a usable synopsis (about 280,000 films). The explorable set is all
   non-adult, non-video, titled films: 1,219,849.
-- **No data is in this repository.** `data/` and `models/` are git-ignored. TMDB data is not for redistribution, and
-  IMDb ratings are non-commercial only.
+- **No catalogue data is in this repository.** `data/` and `models/` are git-ignored. The repository holds only
+  small test fixtures and evaluation results (TMDB ids, some film titles and years, and short synopsis excerpts
+  quoted in docs and tests). TMDB data is not for redistribution, and IMDb ratings are non-commercial only.
 - No full-catalogue public deploy will happen before the TMDB licensing assessment is approved
   ([`docs/architecture/licensing.md`](docs/architecture/licensing.md)).
 

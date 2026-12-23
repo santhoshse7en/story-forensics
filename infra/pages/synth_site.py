@@ -29,10 +29,17 @@ search and synopsis search work on the synthetic site. Film ids land in their `i
 of the films and neighbours moduli); about a quarter of the films are pool films (`tr` "dense") with k = 50
 neighbour lists in the real binary format; the BM25 index (docs + term shards) is built from the synthetic overviews
 with the real tokenizer v1; the title index is built with 07's key-range-v1 leaves; every kind has its
-`format_version`. Uses 07's writers read-only (src/storyforensics/export: binfmt, titles, jsonfmt, reader). In this
-mode only the films family is sized to the target (per-shard bytes, as before); neighbours, BM25, titles and cards
-sizes follow from the generated content, and --kind for those kinds sets the shard count only (bytes are ignored;
-titles leaves follow the cap). Compare sizes with the summary's per_kind.
+`format_version`. Uses 07's writers read-only (src/storyforensics/export: binfmt, titles, jsonfmt, reader).
+Kinds and formats follow the real build (backend.md 2.8 or 2.9): a P2A build gives cards + bm25 format 1 with a docs
+file; a P2B build gives labels (every film, columnar id,t,y,l,p,tr with p null) + poollabels (pool films, id,t,y,l)
++ bm25 format 2 (tmdb_id gap, tf, dl per posting; no docs file) and no cards.
+Counts are exact (P2A count-fidelity fix): films and pool films = the real manifest counts, scaled by the films
+shard ratio when --kind films=... is given; --films N / --pool N set them directly. The films family keeps its
+per-shard record counts and scales overview length so stored bytes approach the plan's per-shard bytes;
+neighbours, BM25, titles, labels, poollabels and cards sizes follow from the generated content, and --kind for those
+kinds sets the shard count only (bytes are ignored; titles leaves follow the cap). Compare with per_kind.
+Full E1 shape (P2B): --kind films=2048:<bytes> --kind neighbours=512:0 --kind bm25=2048:0 --kind labels=2048:0
+--kind poollabels=512:0 [--films 1222899 --pool 280123].
 
 The output passes check_site.py --mode test (noindex page, robots Disallow, public false, allow-listed keys).
 Stdlib only. Exit 0 = written (and checked, if --check), 1 = check failed, 2 = usage error.
@@ -191,6 +198,8 @@ def build(real: Path, out: Path, overrides: dict, seed: int, max_chars: int,
         raise SystemExit(f"unexpected audit path in real manifest: {man_real['audit']['file']}")
     schema = int(man_real.get("schema_version", 1))
     kinds = plan(audit_real, overrides, singles_set)
+    # Real kind indexes are read for their format_version only (metadata, no film content).
+    fmt_real = {k: v.get("format_version") for k, v in (man_real.get("kinds") or {}).items()}
     g = Gen(seed)
     n_shard_films = 0
     files: dict[str, bytes] = {}
@@ -198,7 +207,8 @@ def build(real: Path, out: Path, overrides: dict, seed: int, max_chars: int,
     for kind in sorted(kinds):
         shards = [f for f in kinds[kind] if f[0].isdigit()]
         singles = [f for f in kinds[kind] if not f[0].isdigit()]
-        hashes: list[str] = []
+        # Hash list position = shard number from the stem (real builds leave empty shards as null).
+        hashes: list[str | None] = [None] * (max((int(f[0]) for f in shards), default=-1) + 1)
         width = len(shards[0][0]) if shards else 3
         for i, (stem, suffix, size) in enumerate(shards):
             if suffix == "json.gz" and kind == "films":
@@ -211,6 +221,18 @@ def build(real: Path, out: Path, overrides: dict, seed: int, max_chars: int,
                                                     "t": [g.title() for _ in range(n)],
                                                     "ot": [g.title() if g.r.random() < 0.3 else None for _ in range(n)],
                                                     "y": [g.r.randint(1900, 2026) for _ in range(n)]})
+            elif suffix == "json.gz" and kind in ("labels", "poollabels"):
+                # Columnar, exact allow-list keys (backend.md 2.9); ids ascending in their shard; p always null.
+                def make(n, i=i, kind=kind):
+                    obj = {"id": [ID_BASE + i + k * len(shards) for k in range(n)],
+                           "t": [g.title() for _ in range(n)],
+                           "y": [g.r.randint(1900, 2026) if g.r.random() > 0.02 else None for _ in range(n)],
+                           "l": [g.r.choice(["xa", "xb", "xc", "xd"]) for _ in range(n)]}
+                    if kind == "labels":
+                        obj["p"] = [None] * n
+                        obj["tr"] = [g.r.choice(["dense", "none", "none", "none"]) for _ in range(n)]
+                    return obj
+                blob = fit_json_gz(size, make)
             elif suffix == "json.gz":
                 blob = fit_json_gz(size, lambda n: [{"id": ID_BASE + g.r.getrandbits(24), "t": g.title(),
                                                      "y": g.r.randint(1900, 2026)} for _ in range(n)])
@@ -219,7 +241,7 @@ def build(real: Path, out: Path, overrides: dict, seed: int, max_chars: int,
             else:
                 blob = fit_bin(size, suffix.endswith(".gz"), g)
             h = sha(blob)[:16]
-            hashes.append(h)
+            hashes[int(stem)] = h
             files[f"{ver}/{kind}/{stem}.{h}.{suffix}"] = blob
         extra: dict[str, str] = {}
         for stem, suffix, size in singles:
@@ -241,10 +263,11 @@ def build(real: Path, out: Path, overrides: dict, seed: int, max_chars: int,
             files[name] = blob
             extra[stem] = name
         if any(f[0] == "index" for f in singles):
-            idx = {"kind": kind, "format_version": 1, "synthetic": True, "shards": len(shards),
-                   "key": f"synthetic id mod {len(shards)}",
+            fv = fmt_real.get(kind) or 1
+            idx = {"kind": kind, "format_version": fv, "synthetic": True, "shards": len(hashes),
+                   "key": f"synthetic id mod {len(hashes)}",
                    "pattern": f"{ver}/{kind}/{{{'s' * width}}}.{{h16}}.{shards[0][1] if shards else 'json.gz'}",
-                   **extra, "hashes": hashes}
+                   **extra, **({"doc_key": "tmdb_id"} if kind == "bm25" and fv == 2 else {}), "hashes": hashes}
             blob = json.dumps(idx, separators=(",", ":")).encode()
             name = f"{ver}/{kind}/index.{sha(blob)[:16]}.json"
             files[name] = blob
@@ -259,14 +282,16 @@ def build(real: Path, out: Path, overrides: dict, seed: int, max_chars: int,
                         "totals": {"files": len(listing), "bytes": stored}}, separators=(",", ":")).encode()
     audit_name = f"{ver}/builds/{bid}.json"
     files[audit_name] = audit
-    fields = ["id", "t", "ot", "y", "l", "g", "rt", "x", "m", "tr"]
+    fields = ["id", "t", "ot", "y", "l", "g", "rt", "x", "m", "tr"] + (["p"] if "labels" in kinds else [])
     man = {"schema_version": schema, "build_id": bid, "synthetic": True, "public": False, "test_only": True,
            "test_only_reasons": ["synthetic deploy-timing site; generated data only (infra/pages/synth_site.py)"],
            "shape_from": {"build_id": man_real.get("build_id"), "overrides": {k: list(v) for k, v in overrides.items()},
                           "singles": dict(singles_set or {})},
            "licence_review": {"doc": "docs/architecture/licensing.md", "accepted_by_owner": None},
            "fields_published": fields,
-           "kinds": {k: ({"index": v} if "/index." in v else {"file": v}) for k, v in sorted(index_of.items())},
+           "kinds": {k: {**({"index": v} if "/index." in v else {"file": v}),
+                         **({"format_version": fmt_real[k]} if fmt_real.get(k) else {})}
+                     for k, v in sorted(index_of.items())},
            "audit": {"file": audit_name, "sha256": sha(audit)}}
 
     out.mkdir(parents=True)
@@ -302,9 +327,28 @@ def _export_modules():
     return binfmt, jsonfmt, tix, tokenize_v1
 
 
+def faithful_counts(man_real: dict, fm_real: int, fm: int, n_films: int | None, n_pool: int | None) -> tuple[int, int]:
+    """Film and pool counts for --faithful: the real manifest's counts (published_films, pool_films or
+    neighbour_lists) scaled by films shards fm / fm_real when the films family is overridden; --films/--pool win.
+    P2A fix: the old mode sized films by bytes and drew the pool at random, so the 50K mirror had 49,328 films and
+    14,746 pool films instead of 50,000 / 11,485."""
+    c = man_real.get("counts") or {}
+    real_n = int(c.get("published_films") or 0)
+    real_p = int(c.get("pool_films") or c.get("neighbour_lists") or 0)
+    if n_films is None:
+        n_films = round(real_n * fm / fm_real) if real_n else 0
+    if n_pool is None:
+        n_pool = round(real_p * n_films / real_n) if real_n and real_p else round(n_films * POOL_FRAC)
+    if n_films < fm or not 0 < n_pool <= n_films:
+        raise SystemExit(f"--faithful: need films >= films shards ({fm}) and 0 < pool <= films; got {n_films}/{n_pool}")
+    return n_films, n_pool
+
+
 def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars: int,
-                   singles_set: dict[str, int] | None = None) -> dict:
-    """Reader-format synthetic data (see module doc, --faithful). Schema 2 only."""
+                   singles_set: dict[str, int] | None = None, n_films: int | None = None,
+                   n_pool: int | None = None) -> dict:
+    """Reader-format synthetic data (see module doc, --faithful). Schema 2 only. Follows the real build's kinds and
+    formats: P2A (cards, bm25 format 1 + docs file) or P2B (labels, poollabels, bm25 format 2, no cards)."""
     import math  # noqa: PLC0415
     from array import array  # noqa: PLC0415
     binfmt, jf, tix, tokenize_v1 = _export_modules()
@@ -316,6 +360,10 @@ def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars:
     audit_real = json.loads((real / man_real["audit"]["file"]).read_text())
     plan_ = plan(audit_real, overrides, singles_set)
     fm = sum(1 for f in plan_["films"] if f[0].isdigit())
+    n_films, n_pool = faithful_counts(man_real, ix_real["films"]["shards"], fm, n_films, n_pool)
+    lm = overrides.get("labels", (ix_real.get("labels", {}).get("shards", 0), 0))[0]
+    pm = overrides.get("poollabels", (ix_real.get("poollabels", {}).get("shards", 0), 0))[0]
+    bm_fmt = int(kinds_real["bm25"].get("format_version", 1))
     nm = overrides.get("neighbours", (ix_real["neighbours"]["shards"], 0))[0]
     bs = overrides.get("bm25", (ix_real["bm25"]["shards"], 0))[0]
     cap = ix_real["titles"]["cap_bytes"]
@@ -333,10 +381,10 @@ def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars:
         files[rel] = stored
         return rel
 
-    def text() -> str:
+    def text(scale: float) -> str:
         if g.r.random() < X_EMPTY_FRAC:
             return ""
-        words, n, target = [], 0, g.r.randint(max_chars // 4, max_chars)
+        words, n, target = [], 0, min(max_chars, max(8, round(g.r.randint(max_chars // 4, max_chars) * scale)))
         while n < target:
             w = g.r.choice(stop) if g.r.random() < STOP_FRAC else g.word()
             words.append(w)
@@ -344,21 +392,36 @@ def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars:
         t = " ".join(words)[: max_chars - 1].rstrip()
         return t[:1].upper() + t[1:] + "."
 
-    def film(fid: int) -> dict:
+    # Exact counts: shard i holds ids base + i + k*fm, k < its share of n_films; n_pool of them are pool films.
+    per_shard = [n_films // fm + (1 if i < n_films % fm else 0) for i in range(fm)]
+    all_ids = [base + i + k * fm for i in range(fm) for k in range(per_shard[i])]
+    pool_set = set(g.r.sample(all_ids, n_pool))
+    del all_ids
+
+    def film(fid: int, scale: float) -> dict:
         r = g.r
         rec = {"id": fid, "t": g.title(), "y": r.randint(1900, 2026), "l": r.choice(["xa", "xb", "xc", "xd"]),
-               "g": sorted(r.sample(range(1, 20), r.randint(0, 3))), "rt": r.randint(41, 200), "x": text(),
-               "m": f"{r.getrandbits(32):08x}", "tr": "dense" if r.random() < POOL_FRAC else "none"}
+               "g": sorted(r.sample(range(1, 20), r.randint(0, 3))), "rt": r.randint(41, 200), "x": text(scale),
+               "m": f"{r.getrandbits(32):08x}", "tr": "dense" if fid in pool_set else "none"}
         if r.random() < 0.3:
             rec["ot"] = g.title()
         return rec
 
-    # films: per-shard bytes from the plan; shard i holds ids base + i + k*fm only.
+    # films: exact record count per shard; overview length scaled so stored bytes approach the plan's shard size.
     films: list[dict] = []
     fh = [None] * fm
+    scale = 1.0
     for i, (stem, _suffix, size) in enumerate(f for f in plan_["films"] if f[0].isdigit()):
-        blob = fit_json_gz(size, lambda n, i=i: [film(base + i + k * fm) for k in range(n)])
-        recs = json.loads(gzip.decompress(blob))
+        best = None
+        for _ in range(5):
+            recs = [film(base + i + k * fm, scale) for k in range(per_shard[i])]
+            got = len(jf.gz(jf.dumps(recs)))
+            if best is None or abs(got - size) < abs(best[0] - size):
+                best = (got, recs)
+            if abs(got - size) <= max(64, size * 0.02):
+                break
+            scale = min(4.0, max(0.02, scale * size / max(1, got)))
+        recs = best[1]
         films.extend(recs)
         rel = add("films", jf.shard_stem(i, fm), "json", jf.dumps(recs), True)
         fh[i] = rel.split(".")[1]
@@ -372,10 +435,33 @@ def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars:
            "x_empty": sum(1 for r in films if not r["x"]), "x_withheld_denied_string": 0, "hashes": fh}
     index_of = {"films": add("films", "index", "json", jf.dumps(fix), False)}
 
-    # cards: pool films, columnar.
-    cards = {"id": [r["id"] for r in pool], "t": [r["t"] for r in pool], "y": [r["y"] for r in pool],
-             "l": [r["l"] for r in pool]}
-    index_of["cards"] = add("cards", "cards", "json", jf.dumps(cards), True)
+    if "cards" in kinds_real:  # P2A schema 2 (backend.md 2.8): one pool-only columnar file
+        cards = {"id": [r["id"] for r in pool], "t": [r["t"] for r in pool], "y": [r["y"] for r in pool],
+                 "l": [r["l"] for r in pool]}
+        index_of["cards"] = add("cards", "cards", "json", jf.dumps(cards), True)
+
+    def columnar_family(kind: str, mod: int, rows: list[dict], keys: list[str], extra_ix: dict) -> None:
+        """labels / poollabels (backend.md 2.9): columnar {keys}, tmdb_id mod `mod`, sorted by id; null hash = empty."""
+        by: dict[int, list[dict]] = {}
+        for r in rows:  # films is sorted by id, so every shard's rows are too
+            by.setdefault(r["id"] % mod, []).append(r)
+        hs = [None] * mod
+        for s_ in sorted(by):
+            obj = {k: [r.get(k) for r in by[s_]] for k in keys}
+            hs[s_] = add(kind, jf.shard_stem(s_, mod), "json", jf.dumps(obj), True).split(".")[1]
+        ix = {"kind": kind, "format_version": kinds_real[kind]["format_version"], "synthetic": True, "shards": mod,
+              "key": f"synthetic id mod {mod}", "pattern": f"{v}/{kind}/{{{'s' * jf.shard_width(mod)}}}.{{h16}}.json.gz",
+              "columns": keys, "records": len(rows), **extra_ix, "hashes": hs}
+        index_of[kind] = add(kind, "index", "json", jf.dumps(ix), False)
+
+    if "labels" in kinds_real:  # every film; p null (no poster paths in synthetic data)
+        lr = ix_real["labels"]
+        columnar_family("labels", lm, films, ["id", "t", "y", "l", "p", "tr"],
+                        {"pool_tiers": lr.get("pool_tiers", fr.get("pool_tiers")), "pool_records": len(pool),
+                         "p_published": 0, "p_url": lr.get("p_url")})
+    if "poollabels" in kinds_real:  # pool films only, no p, no tr
+        columnar_family("poollabels", pm, pool, ["id", "t", "y", "l"],
+                        {"use": ix_real["poollabels"].get("use", "titles of neighbour-list rows")})
 
     # neighbours: k = 50 random other pool films per pool film, scores descending, src bits 1..7.
     pids = [r["id"] for r in pool]
@@ -419,19 +505,31 @@ def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars:
             e[0].append(d)
             e[1].append(c)
             n_post += 1
-    docs_rel = add("bm25", "docs", "bin", binfmt.write_bm25_docs([(r["id"], dl) for r, dl in zip(docs, dls)]), True)
+    docs_ix: dict = {}
+    if bm_fmt == 1:  # P2A: separate docs file (doc id -> tmdb_id, dl)
+        docs_ix = {"docs": add("bm25", "docs", "bin",
+                               binfmt.write_bm25_docs([(r["id"], dl) for r, dl in zip(docs, dls)]), True)}
+    elif bm_fmt == 2:  # P2B: postings carry tmdb_id gap, tf, dl; no docs file
+        docs_ix = {"doc_key": "tmdb_id", "posting_layout": breal.get("posting_layout")}
+    else:
+        raise SystemExit(f"--faithful: bm25 format_version {bm_fmt} not supported")
+    doc_tid = [r["id"] for r in docs]
     term_shards: dict[int, list] = {}
     for t in sorted(post, key=lambda w: w.encode("utf-8")):
         term_shards.setdefault(jf.term_shard(t, bs), []).append((t, list(post[t][0]), list(post[t][1])))
     bh = [None] * bs
     for s_ in sorted(term_shards):
-        bh[s_] = add("bm25", jf.shard_stem(s_, bs), "bin", binfmt.write_bm25_shard(s_, term_shards[s_]),
-                     True).split(".")[1]
+        if bm_fmt == 1:
+            raw = binfmt.write_bm25_shard(s_, term_shards[s_])
+        else:
+            raw = binfmt.write_bm25_shard_v2(s_, [(w, [doc_tid[d] for d in dl], tl, [dls[d] for d in dl])
+                                                  for w, dl, tl in term_shards[s_]])
+        bh[s_] = add("bm25", jf.shard_stem(s_, bs), "bin", raw, True).split(".")[1]
     total_dl = sum(dls)
     bix = {"kind": "bm25", "format_version": kinds_real["bm25"]["format_version"], "synthetic": True,
            "shards": bs, "key": f"crc32(term utf-8) mod {bs}",
            "pattern": f"{v}/bm25/{{{'t' * jf.shard_width(bs)}}}.{{h16}}.bin.gz", "empty_shard": breal.get("empty_shard"),
-           "docs": docs_rel, "N": len(docs), "total_dl": total_dl, "avgdl": total_dl / max(1, len(docs)),
+           **docs_ix, "N": len(docs), "total_dl": total_dl, "avgdl": total_dl / max(1, len(docs)),
            "k1": breal["k1"], "b": breal["b"], "tokenizer": breal["tokenizer"], "stopwords": breal["stopwords"],
            "terms": len(post), "postings": n_post, "idf": breal.get("idf"), "score": breal.get("score"),
            "scope": f"synthetic films with overview >= {lo} characters", "min_overview_chars": lo,
@@ -459,13 +557,15 @@ def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars:
     index_of["lookup"] = add("lookup", "genres", "json", jf.dumps({str(j): f"Genre {j}" for j in range(1, 20)}), False)
 
     stored = sum(len(b) for b in files.values())
-    bid = f"2026-12-15-synth{seed:04d}-f{len(films)}"
+    snap = str(man_real.get("snapshot_date") or "2026-12-15")  # date of the real build's snapshot (07: id carries it)
+    bid = f"{snap}-synth{seed:04d}-f{len(films)}"
     listing = [{"path": n, "bytes": len(b), "sha256": jf.sha256(b)} for n, b in sorted(files.items())]
     audit = jf.dumps({"build_id": bid, "synthetic": True, "files": listing,
                       "totals": {"files": len(listing), "bytes": stored}})
     audit_name = f"{v}/builds/{bid}.json"
     files[audit_name] = audit
     kinds = {}
+    labels_counts = {k: len(films) if k == "labels" else len(pool) for k in ("labels", "poollabels") if k in index_of}
     for k, rel in sorted(index_of.items()):
         fv = kinds_real.get(k, {}).get("format_version", 1)
         kinds[k] = {"format_version": fv, **({"genres": rel} if k == "lookup" else
@@ -475,10 +575,11 @@ def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars:
            "shape_from": {"build_id": man_real.get("build_id"), "overrides": {k: list(x) for k, x in overrides.items()},
                           "singles": dict(singles_set or {}), "faithful": True},
            "licence_review": {"doc": "docs/architecture/licensing.md", "accepted_by_owner": None},
-           "fields_published": ["id", "t", "ot", "y", "l", "g", "rt", "x", "m", "tr"],
+           "fields_published": ["id", "t", "ot", "y", "l", "g", "rt", "x", "m", "tr"]
+                               + (["p"] if "labels" in index_of else []),
            "counts": {"published_films": len(films), "pool_films": len(pool), "neighbour_lists": len(pids),
                       "bm25_docs": len(docs), "title_entries": n_entries, "title_leaves": len(leaves),
-                      "cards": len(pool)},
+                      **({"cards": len(pool)} if "cards" in index_of else {}), **labels_counts},
            "kinds": kinds, "audit": {"file": audit_name, "sha256": jf.sha256(audit)}}
     out.mkdir(parents=True)
     for name, blob in files.items():
@@ -495,6 +596,8 @@ def build_faithful(real: Path, out: Path, overrides: dict, seed: int, max_chars:
         c[0] += 1
         c[1] += len(blob)
     return {"build_id": bid, "schema_version": 2, "faithful": True, "films": len(films), "pool": len(pool),
+            "real_counts": {k: (man_real.get("counts") or {}).get(k) for k in ("published_films", "pool_films")},
+            "bm25_format": bm_fmt,
             "id_base": base, "sample_ids": {"pool": pids[:2], "nonpool": [r["id"] for r in films if r["tr"] != "dense"][:2]},
             "data_files": len(files), "data_bytes": sum(len(b) for b in files.values()), "per_kind": per_kind,
             "real_per_kind": {k: [len(x), sum(f[2] for f in x)] for k, x in plan(audit_real, {}).items()}}
@@ -539,6 +642,8 @@ def main(argv=None) -> int:
     ap.add_argument("--web", type=Path, metavar="WEB_DIR", help="assemble with this web/ dir (assemble.sh --noindex)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--faithful", action="store_true", help="reader-format data (schema 2; F6)")
+    ap.add_argument("--films", type=int, metavar="N", help="--faithful: number of films (default: real count, scaled)")
+    ap.add_argument("--pool", type=int, metavar="N", help="--faithful: number of pool films (default: real, scaled)")
     ap.add_argument("--check", type=Path, metavar="CONFIG", help="run check_site.py --mode test on the output")
     a = ap.parse_args(argv)
     if not (a.real_build / "manifest.json").is_file():
@@ -556,7 +661,13 @@ def main(argv=None) -> int:
         print(f"no index.html in {a.web}", file=sys.stderr)
         return 2
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    builder = build_faithful if a.faithful else build
+    if (a.films is not None or a.pool is not None) and not a.faithful:
+        print("--films/--pool need --faithful", file=sys.stderr)
+        return 2
+    builder = build
+    if a.faithful:
+        def builder(*args):
+            return build_faithful(*args, n_films=a.films, n_pool=a.pool)
     if a.web is not None:
         summary = build_with_web(a.real_build, a.out, a.web, dict(a.kind), a.seed, max_chars, dict(a.single), builder)
     else:

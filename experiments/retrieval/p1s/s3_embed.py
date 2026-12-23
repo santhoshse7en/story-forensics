@@ -1,9 +1,10 @@
 """S3: Qwen3-Embedding-0.6B vectors for the proof-slice corpus, with an item cache keyed by (tmdb_id, text_md5).
 
-Usage: HF_HUB_OFFLINE=1 python s3_embed.py [--side doc|inst]
+Usage: HF_HUB_OFFLINE=1 python s3_embed.py [--side doc|inst] [--limit N]
   doc  = document side, overview only, no prompt (what neighbours use; same setup as P1 data/p1/emb_qwen3.npy).
   inst = the same overview with the P1 task instruction (query side), for comparison only.
 Cache: data/cache/embed/<fp12>/{vec_NNNNN.npy, tmdb_ids.npy, text_md5.npy, meta.json} (backend.md 1.4).
+Cache I/O and crash repair: p1s_lib cache_* functions; one writer per cache dir (.writer.lock).
 Rows of vec_* chunks, concatenated in chunk order, align with tmdb_ids.npy / text_md5.npy. Vectors are float32, L2 = 1.
 Reuse order: (1) rows already in this cache, (2) for the doc side only, P1 vectors (read only) whose tmdb_id and MD5
 of the exact input string match, (3) embed the rest on MPS under data/runs/gpu.lock.
@@ -13,16 +14,19 @@ Appends a JSON line to results/s3_runs.jsonl.
 import argparse
 import json
 import os
+import sys
 import time
 
 import numpy as np
 import pandas as pd
 
-from p1s_lib import CACHE_EMBED, EMBED_CFG, EMBED_CFG_INST, HERE, P1_DATA, SLICE, fp, gpu_lock, load_corpus, md5
+from p1s_lib import (CACHE_EMBED, EMBED_CFG, EMBED_CFG_INST, HERE, P1_DATA, SLICE, cache_append, cache_load,
+                     cache_repair, cache_writer_lock, fp, gpu_lock, load_corpus, md5)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--side", default="doc", choices=["doc", "inst"])
 ap.add_argument("--batch", type=int, default=32)
+ap.add_argument("--limit", type=int, default=None, help="embed at most this many new films (pilot); no completeness check")
 a = ap.parse_args()
 assert os.environ.get("HF_HUB_OFFLINE") == "1", "run with HF_HUB_OFFLINE=1 (no downloads)"
 
@@ -35,31 +39,22 @@ assert all(md5(t) == m for t, m in zip(corp.overview, corp.text_md5)), "text_md5
 
 
 def load_cache():
-    if not (D / "tmdb_ids.npy").exists(): return {}, []
-    ids, ms = np.load(D / "tmdb_ids.npy"), np.load(D / "text_md5.npy")
-    chunks = sorted(D.glob("vec_*.npy"))
-    V = np.concatenate([np.load(c) for c in chunks])
-    assert len(V) == len(ids) == len(ms)
-    return {(int(i), str(m)): k for k, (i, m) in enumerate(zip(ids, ms))}, V
+    return cache_load(D)
 
 
 def save_chunk(ids, ms, V):
-    """Append one chunk atomically: vec file first, then the id/md5 arrays (tmp + rename)."""
-    n = len(sorted(D.glob("vec_*.npy")))
-    old_i = np.load(D / "tmdb_ids.npy") if (D / "tmdb_ids.npy").exists() else np.zeros(0, np.int64)
-    old_m = np.load(D / "text_md5.npy") if (D / "text_md5.npy").exists() else np.zeros(0, "<U32")
-    for name, arr in ((f"vec_{n:05d}.npy", V.astype(np.float32)),
-                      ("tmdb_ids.npy", np.concatenate([old_i, np.asarray(ids, np.int64)])),
-                      ("text_md5.npy", np.concatenate([old_m, np.asarray(ms, "<U32")]))):
-        tmp = D / (name + ".tmp")
-        with open(tmp, "wb") as f: np.save(f, arr); f.flush(); os.fsync(f.fileno())
-        os.replace(tmp, D / name)
+    cache_append(D, ids, ms, V)
 
 
+_lock = cache_writer_lock(D)
+_lock.__enter__()  # held until the process exits: one writer per cache directory (released by the OS on any exit)
+repair = cache_repair(D)
+if repair: print(repair)
 (D / "meta.json").write_text(json.dumps(dict(cfg, embed_fp=efp), indent=1, sort_keys=True) + "\n")
 have, _ = load_cache()
 need = corp[[(int(i), m) not in have for i, m in zip(corp.id, corp.text_md5)]]
-rec = dict(slice=SLICE, side=a.side, embed_fp=efp[:12], corpus=len(corp), already_cached=len(corp) - len(need))
+rec = dict(slice=SLICE, side=a.side, embed_fp=efp[:12], corpus=len(corp), already_cached=len(corp) - len(need),
+           repair=repair)
 
 reused = pd.DataFrame()
 if a.side == "doc" and len(need):
@@ -74,6 +69,7 @@ if a.side == "doc" and len(need):
         save_chunk(m.id.to_numpy(), m.text_md5.to_numpy(), np.asarray(E1[m.row.to_numpy()]))
         reused = m
     need = need[~need.id.isin(m.id)]
+if a.limit is not None: need = need.iloc[:a.limit]
 rec["new"] = len(need)
 
 if len(need) or len(reused):
@@ -97,7 +93,12 @@ if len(need) or len(reused):
             CH = 1024
             for s in range(0, len(need), CH):  # one chunk per 1,024 films: a crash loses at most one chunk
                 part = need.iloc[s:s + CH]
-                save_chunk(part.id.to_numpy(), part.text_md5.to_numpy(), enc(part.overview.tolist()))
+                Vc = enc(part.overview.tolist())
+                assert np.isfinite(Vc).all() and abs(np.linalg.norm(Vc, axis=1) - 1).max() < 1e-3, "bad vectors"
+                save_chunk(part.id.to_numpy(), part.text_md5.to_numpy(), Vc)
+                done = s + len(part); el = time.time() - t1
+                print(f"{time.strftime('%H:%M:%S')} {done}/{len(need)} films, {done / el:.1f}/s, "
+                      f"eta {(len(need) - done) / (done / el) / 60:.1f} min", file=sys.stderr, flush=True)
             t = time.time() - t1
             rec.update(encode_s=round(t, 1), docs_per_s=round(len(need) / t, 1))
         if len(reused):  # drift check: same text, different batch neighbours
@@ -110,7 +111,9 @@ if len(need) or len(reused):
 
 have, V = load_cache()
 rec["cache_rows"] = len(have)
-assert all((int(i), m) in have for i, m in zip(corp.id, corp.text_md5)), "cache incomplete"
-n = np.linalg.norm(V, axis=1); assert abs(n - 1).max() < 1e-3
+missing = sum((int(i), m) not in have for i, m in zip(corp.id, corp.text_md5))
+rec["missing"] = missing
+assert missing == 0 or a.limit is not None, "cache incomplete"
+n = np.linalg.norm(V, axis=1); assert np.isfinite(V).all() and abs(n - 1).max() < 1e-3
 with open(HERE / "results" / "s3_runs.jsonl", "a") as f: f.write(json.dumps(rec) + "\n")
 print(json.dumps(rec))

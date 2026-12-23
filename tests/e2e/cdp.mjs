@@ -17,7 +17,9 @@ export async function launch({ profileRoot } = {}) {
     "--headless", "--remote-debugging-port=0", `--user-data-dir=${dir}`,
     "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
     "--disable-background-networking", "--disable-component-update", "--disable-default-apps",
-    "--metrics-recording-only", "--mute-audio", "about:blank",
+    "--metrics-recording-only", "--mute-audio",
+    // P2B: extra flags, e.g. SF_CHROME_ARGS="--ignore-certificate-errors" for a local self-signed HTTP/2 server.
+    ...(process.env.SF_CHROME_ARGS || "").split(" ").filter(Boolean), "about:blank",
   ];
   const proc = spawn(CHROME, args, { stdio: ["ignore", "ignore", "pipe"] });
   let stderr = "";

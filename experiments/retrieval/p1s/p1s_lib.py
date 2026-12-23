@@ -83,6 +83,71 @@ def gpu_lock(owner="03-s3-embed"):
         fcntl.flock(f, fcntl.LOCK_UN); f.close()
 
 
+# ---------------- S3: embedding cache (shared by all slices and snapshots) ----------------
+# Layout (backend.md 1.4): <D>/vec_NNNNN.npy (float32 chunks), tmdb_ids.npy, text_md5.npy (rows = chunks concatenated
+# in name order), meta.json. Key = (tmdb_id, text_md5): one film can have several rows (one per overview text).
+@contextmanager
+def cache_writer_lock(D):
+    """Exclusive non-blocking flock on <D>/.writer.lock for the whole read-modify-write of one cache run.
+    Two writers would both append vec_<n> with the same n."""
+    D.mkdir(parents=True, exist_ok=True)
+    f = open(D / ".writer.lock", "a+")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.close()
+        raise SystemExit(f"{D} has another writer (.writer.lock held)")
+    try:
+        yield
+    finally:
+        fcntl.flock(f, fcntl.LOCK_UN); f.close()
+
+
+def _save_npy_atomic(path, arr):
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "wb") as f:
+        np.save(f, arr); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def cache_repair(D):
+    """Undo a save_chunk() that was interrupted between its three renames (vec chunk, tmdb_ids, text_md5).
+    Each array is then either at the previous chunk boundary or at the new total; keep the previous boundary and move
+    the last chunk aside as vec_NNNNN.npy.orphan. Returns a short description, or None if the cache was consistent."""
+    chunks = sorted(D.glob("vec_*.npy"))
+    if not chunks: return None
+    lens = [np.load(c, mmap_mode="r").shape[0] for c in chunks]
+    total, prev = sum(lens), sum(lens) - lens[-1]
+    n_i = len(np.load(D / "tmdb_ids.npy", mmap_mode="r")) if (D / "tmdb_ids.npy").exists() else 0
+    n_m = len(np.load(D / "text_md5.npy", mmap_mode="r")) if (D / "text_md5.npy").exists() else 0
+    if total == n_i == n_m: return None
+    assert {n_i, n_m} <= {prev, total}, f"cache {D} inconsistent beyond one chunk: vec {total}, ids {n_i}, md5 {n_m}"
+    for name in ("tmdb_ids.npy", "text_md5.npy"):
+        if (D / name).exists(): _save_npy_atomic(D / name, np.load(D / name)[:prev])
+    os.replace(chunks[-1], chunks[-1].with_name(chunks[-1].name + ".orphan"))
+    return f"repaired: moved {chunks[-1].name} aside ({lens[-1]} rows); kept {prev} rows (ids were {n_i}, md5 {n_m})"
+
+
+def cache_load(D):
+    """Returns ({(tmdb_id, md5): row}, V). Asserts the three parts agree (run cache_repair first after a crash)."""
+    if not (D / "tmdb_ids.npy").exists(): return {}, np.zeros((0, 1024), np.float32)
+    ids, ms = np.load(D / "tmdb_ids.npy"), np.load(D / "text_md5.npy")
+    V = np.concatenate([np.load(c) for c in sorted(D.glob("vec_*.npy"))])
+    assert len(V) == len(ids) == len(ms), f"cache {D}: vec {len(V)}, ids {len(ids)}, md5 {len(ms)}"
+    return {(int(i), str(m)): k for k, (i, m) in enumerate(zip(ids, ms))}, V
+
+
+def cache_append(D, ids, ms, V):
+    """Append one chunk: vec file first, then the id and MD5 arrays (each tmp + fsync + rename).
+    A crash in between leaves at most one chunk to undo (cache_repair)."""
+    n = len(sorted(D.glob("vec_*.npy")))
+    old_i = np.load(D / "tmdb_ids.npy") if (D / "tmdb_ids.npy").exists() else np.zeros(0, np.int64)
+    old_m = np.load(D / "text_md5.npy") if (D / "text_md5.npy").exists() else np.zeros(0, "<U32")
+    _save_npy_atomic(D / f"vec_{n:05d}.npy", np.asarray(V, np.float32))
+    _save_npy_atomic(D / "tmdb_ids.npy", np.concatenate([old_i, np.asarray(ids, np.int64)]))
+    _save_npy_atomic(D / "text_md5.npy", np.concatenate([old_m, np.asarray(ms, "<U32")]))
+
+
 # ---------------- S4: BM25 tokenizer v1 and scorer ----------------
 TOKENIZER_VERSION = "v1"
 # P0 stopword list (experiments/retrieval/p0/fts_query.py STOP), copied verbatim so the golden file is self-contained.

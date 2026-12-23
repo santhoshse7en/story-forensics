@@ -56,5 +56,36 @@ check("synopsis search returns the film in the top 20", !!row, { q, scored: res.
 const titled = await Promise.all((res.rows || []).slice(0, 5).map((r) => safe(() => store.film(r.id))));
 check("synopsis rows get titles from films records", titled.length > 0 && titled.every((f) => f && f.t), { rows: (res.rows || []).length });
 
+// P2B kinds (backend.md 2.9), only when the build has them. Uses only kindIndex/shardPath (not 08's newer label
+// helpers), so it checks the data format rather than the UI code: the pool film is in its labels and poollabels
+// shard (id mod N) with the films record's t/y/l; the non-pool film is in labels with tr outside pool_tiers and
+// absent from poollabels; labels carry no poster path; poollabels has exactly id,t,y,l.
+const colShard = async (kind, id) => {
+  const ix = await store.kindIndex(kind);
+  const n = id % ix.shards;
+  if (!ix.hashes[n]) return { ix, obj: null };
+  return { ix, obj: decodeJson(await maybeGunzip((await fetchBytes(store.shardPath(kind, ix, n, ".json.gz"))).bytes)) };
+};
+const rowOf = (obj, id) => { const i = obj ? obj.id.indexOf(id) : -1; return i < 0 ? null : Object.fromEntries(Object.keys(obj).map((k) => [k, obj[k][i]])); };
+if (man.kinds.labels) {
+  const lp = await safe(() => colShard("labels", pool.id));
+  const r = lp.obj && rowOf(lp.obj, pool.id);
+  check("labels: pool film row in id mod N shard, same t/y/l, tr in pool_tiers",
+    !!(r && r.t === pool.t && r.y === pool.y && r.l === pool.l && lp.ix.pool_tiers.includes(r.tr)), { err: lp.error });
+  const ln = await safe(() => colShard("labels", nonpool.id));
+  const rn = ln.obj && rowOf(ln.obj, nonpool.id);
+  check("labels: non-pool film row, tr outside pool_tiers, p null", !!(rn && !ln.ix.pool_tiers.includes(rn.tr) && rn.p === null),
+    { err: ln.error });
+  check("cards kind absent with labels", !man.kinds.cards);
+}
+if (man.kinds.poollabels) {
+  const pp = await safe(() => colShard("poollabels", pool.id));
+  const r = pp.obj && rowOf(pp.obj, pool.id);
+  check("poollabels: pool film row with films t/y/l, keys exactly id,t,y,l",
+    !!(r && r.t === pool.t && r.y === pool.y && r.l === pool.l && Object.keys(pp.obj).join() === "id,t,y,l"), { err: pp.error });
+  const pn = await safe(() => colShard("poollabels", nonpool.id));
+  check("poollabels: non-pool film absent", !!(pn && !pn.error && !rowOf(pn.obj, nonpool.id)), { err: pn.error });
+}
+
 console.log(JSON.stringify({ passed: !failed, failed }));
 process.exit(failed ? 1 : 0);

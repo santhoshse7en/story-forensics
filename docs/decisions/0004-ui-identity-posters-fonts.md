@@ -51,3 +51,11 @@ open-source image cache, and uses wsrv.nl for the rest of the session. If both f
 - Privacy: on fallback, wsrv.nl also receives the visitor's IP, user agent and the poster URLs; no referrer.
 - Open: TMDB image terms vs a third-party cache (Unverified; `licensing.md`); wsrv.nl has no SLA.
 - Implementation: 08 (`web/`), 10 (CSP, checker, privacy and licensing notes).
+
+## Amendment 2 (2026-12-23, owner decision, recorded by 00): wsrv.nl fallback disabled by default
+Supersedes the activation in Amendment 1. The fallback code stays, isolated behind a build-time flag that is off in
+every environment. When off, no wsrv.nl URL is built or requested and the CSP is `img-src 'self'
+https://image.tmdb.org`. Activation needs, in order: the TMDB licensing assessment (`licensing.md` §8.3 item 9), the
+owner's explicit approval, the config flag (`config/site.toml`), the CSP change and the source flag; `check_site.py`
+rejects a site that has any of these without the config flag. This decision is not a licensing approval. The poster
+timer works without the fallback: on timeout the title card stays until TMDB loads or fails.

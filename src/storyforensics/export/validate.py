@@ -3,6 +3,8 @@ Owner: 07. Checks applied to the proof slice: I4, I5, E1-E4, E6-E12, plus G1 (03
 exported shards only). Not applicable here: I1-I3 (02/03 stage checks), I6/I7 (no Story DNA, no pairs), E5 (no
 Wikipedia content). Schema 2 (backend.md 2.8) adds: pool flag, cards = pool, neighbours = pool, I4 over the bm25
 scope (overview >= min chars), T1-T4 title index checks; the golden file is chosen per slice.
+P2B revision (backend.md 2.9): L1-L3 labels checks instead of cards; bm25 format 2 postings (tmdb_id, tf, dl) checked
+against 03's parquet; no docs file.
 """
 from __future__ import annotations
 
@@ -18,9 +20,9 @@ import pandas as pd
 
 from . import binfmt
 from . import titles as tix
-from .build import POOL_TIERS, Inputs, Params, bm25_doc_ids, default_params, deny_strings, export, film_record, \
-    load_published, poster_re, x_withheld
-from .jsonfmt import X_MAX, sha256, shard_stem, term_shard
+from .build import LABEL_KEYS, POOL_LABEL_KEYS, POOL_TIERS, Inputs, Params, bm25_doc_ids, default_params, deny_strings, export, film_record, \
+    load_published, poster_re, x_withheld, label_of
+from .jsonfmt import X_MAX, film_shard, sha256, shard_stem, term_shard
 from .reader import Site, tokenize_v1
 
 HASHED = re.compile(r"\.([0-9a-f]{16})\.(json|json\.gz|bin|bin\.gz)$")
@@ -109,14 +111,21 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
     rep.add("schema_version and partition = build parameters",
             man["schema_version"] == params.schema and (params.schema == 1 or (
                 man["partition"]["films_mod"] == params.films_mod and man["partition"]["nb_mod"] == params.nb_mod
-                and man["partition"]["bm25_shards"] == params.bm25_shards)), man.get("partition"))
+                and man["partition"]["bm25_shards"] == params.bm25_shards
+                and man["partition"].get("labels_mod", 0) == params.labels_mod
+                and man["partition"].get("pool_labels_mod", 0) == params.pool_labels_mod)), man.get("partition"))
     refs = []
     for name, k in man["kinds"].items():
         refs += [v for kk, v in k.items() if kk != "format_version"]
-    ix = {n: _load(tree / man["kinds"][n]["index"]) for n in ("films", "neighbours", "bm25")}
-    mods = {"films": params.films_mod, "neighbours": params.nb_mod, "bm25": params.bm25_shards}
+    ix = {n: _load(tree / man["kinds"][n]["index"]) for n in ("films", "neighbours", "bm25", "labels",
+                                                               "poollabels") if n in man["kinds"]}
+    mods = {"films": params.films_mod, "neighbours": params.nb_mod, "bm25": params.bm25_shards,
+            "labels": params.labels_mod, "poollabels": params.pool_labels_mod}
+    rep.add("kinds present: schema 1 cards, no labels/poollabels; schema 2 labels + poollabels, no cards (P2B)",
+            ("cards" in man["kinds"]) == (params.schema == 1) == ("labels" not in man["kinds"])
+            == ("poollabels" not in man["kinds"]), sorted(man["kinds"]))
     for n, obj in ix.items():
-        ext = "json.gz" if n == "films" else "bin.gz"
+        ext = "json.gz" if n in ("films", "labels", "poollabels") else "bin.gz"
         d = man["kinds"][n]["index"].rsplit("/", 1)[0]
         refs += [f"{d}/{shard_stem(i, obj['shards'])}.{h}.{ext}" for i, h in enumerate(obj["hashes"]) if h]
     rep.add("partition: kind index shards = build parameters, len(hashes) = shards",
@@ -128,7 +137,11 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
         d = man["kinds"]["titles"]["index"].rsplit("/", 1)[0]
         nl = len(tix_obj["leaves"])
         refs += [f"{d}/{shard_stem(k, nl)}.{h}.json.gz" for k, (_, h, _) in enumerate(tix_obj["leaves"])]
-    refs.append(ix["bm25"]["docs"])
+    if ix["bm25"]["format_version"] == 1:
+        refs.append(ix["bm25"]["docs"])
+    rep.add("bm25 format: 1 with a docs file (schema 1); 2 without one (schema 2)",
+            (ix["bm25"]["format_version"], "docs" in ix["bm25"]) == ((1, True) if params.schema == 1 else (2, False)),
+            ix["bm25"]["format_version"])
     missing = [r for r in refs if r not in on_disk]
     rep.add("E7 every referenced file exists", not missing, missing[:5])
     orphan = sorted(expect - set(refs))
@@ -138,7 +151,11 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
     key_res = [re.compile(x, re.I) for x in deny["key_patterns"]]
     str_res = [re.compile(x) for x in deny["string_patterns"]]
     film_keys, card_keys, title_keys, denied_keys, imdb_like, raw_hits = set(), set(), set(), set(), [], []
+    label_keys: set = set()
+    pl_keys: set = set()
+    pl_objs: dict[str, dict] = {}
     title_leaf_objs: dict[str, dict] = {}
+    label_objs: dict[str, dict] = {}
     films_out: dict[int, dict] = {}
     for rel, p in sorted(on_disk.items()):
         raw = p.read_bytes()
@@ -161,6 +178,12 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
                 films_out[r["id"]] = r
         if kind == "cards":
             card_keys |= keys
+        if kind == "labels" and "/index." not in rel:
+            label_keys |= keys
+            label_objs[rel] = obj
+        if kind == "poollabels" and "/index." not in rel:
+            pl_keys |= keys
+            pl_objs[rel] = obj
         if kind == "titles" and "/index." not in rel:
             title_keys |= keys
             title_leaf_objs[rel] = obj
@@ -172,6 +195,17 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
         rep.add("E1 titles keys on allow-list (site.toml titles, else {id,t,ot,y} of films)",
                 title_keys <= allowed_t, {"keys": sorted(title_keys), "allowed": sorted(allowed_t),
                                           "site_toml_has_titles_row": "titles" in fields})
+    if "labels" in man["kinds"]:
+        # config/site.toml has no [fields] labels row yet (10); until then labels keys must be these films keys.
+        allowed_l = set(fields.get("labels", [])) or (set(fields["films"]) & set(LABEL_KEYS))
+        rep.add("E1 labels keys on allow-list (site.toml labels, else {id,t,y,l,p,tr} of films)",
+                label_keys <= allowed_l and label_keys == set(LABEL_KEYS),
+                {"keys": sorted(label_keys), "allowed": sorted(allowed_l), "site_toml_has_labels_row": "labels" in fields})
+    if "poollabels" in man["kinds"]:
+        allowed_pl = set(fields.get("poollabels", [])) or (set(fields["films"]) & set(POOL_LABEL_KEYS))
+        rep.add("E1 poollabels keys on allow-list (site.toml poollabels, else {id,t,y,l} of films)",
+                pl_keys <= allowed_pl and pl_keys == set(POOL_LABEL_KEYS),
+                {"keys": sorted(pl_keys), "allowed": sorted(allowed_pl), "site_toml_has_row": "poollabels" in fields})
     written = [k for k in fields["films"] if k in film_keys | card_keys]
     rep.add("E1 fields_published = keys written", man["fields_published"] == written,
             {"manifest": man["fields_published"], "written": written})
@@ -221,10 +255,15 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
     rep.add("E8 films: every published film present, records equal source", films_out == exp_films,
             {"published": len(ids), "in_shards": len(films_out)})
     site = Site(tree)
-    cards = site.cards()
-    rep.add("E8 cards equal source (columnar, sorted by id; pool films only)",
-            cards == {"id": pool_ids, "t": [exp_films[i]["t"] for i in pool_ids],
-                      "y": [exp_films[i].get("y") for i in pool_ids], "l": [exp_films[i]["l"] for i in pool_ids]})
+    if "cards" in man["kinds"]:
+        cards = site.cards()
+        rep.add("E8 cards equal source (columnar, sorted by id; pool films only)",
+                cards == {"id": pool_ids, "t": [exp_films[i]["t"] for i in pool_ids],
+                          "y": [exp_films[i].get("y") for i in pool_ids], "l": [exp_films[i]["l"] for i in pool_ids]})
+    if "labels" in man["kinds"]:
+        labels_checks(rep, tree, man, ix["labels"], label_objs, exp_films, pool_ids, p_re)
+    if "poollabels" in man["kinds"]:
+        pool_labels_checks(rep, man, ix["poollabels"], pl_objs, exp_films, pool_ids)
     inp = Inputs(root, slice_name)
     nb = pd.read_parquet(inp.index_dir / "neighbours.parquet").sort_values(["tmdb_id", "rank"])
     exp_nb: dict[int, list] = {}
@@ -250,13 +289,16 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
             {"missing": len(pool_set - set(got_nb)), "short": short[:5], "self": selfs[:5], "not_pool": unpub[:5]})
 
     bdir = inp.index_dir / "bm25"
-    docs = site.docs()
+    bm_v2 = ix["bm25"]["format_version"] == 2
     exp_docs = pd.read_parquet(bdir / "docs.parquet").sort_values("doc")
+    exp_doc_list = list(zip(exp_docs.tmdb_id.astype(int), exp_docs.doc_length.astype(int)))
+    docs = exp_doc_list if bm_v2 else site.docs()   # format 2 has no docs file: N and total_dl checked below
     scope_ids = bm25_doc_ids(corpus, inp.bm25_meta, params)
-    rep.add("E8 bm25 docs decode = docs.parquet; I4 N = published films in the bm25 scope "
-            "(schema 1: all; schema 2: overview >= min chars), tmdb_id order",
-            docs == list(zip(exp_docs.tmdb_id.astype(int), exp_docs.doc_length.astype(int)))
+    rep.add("E8 bm25 docs (format 1: docs file decode; format 2: 03's docs.parquet) = docs.parquet; I4 N = published "
+            "films in the bm25 scope (schema 1: all; schema 2: overview >= min chars), tmdb_id order; total_dl",
+            docs == exp_doc_list
             and ix["bm25"]["N"] == len(scope_ids) == len(docs) and [d[0] for d in docs] == scope_ids
+            and ix["bm25"]["total_dl"] == sum(d[1] for d in exp_doc_list)
             and set(scope_ids) <= id_set, {"N": ix["bm25"]["N"], "scope": len(scope_ids), "published": len(ids)})
     terms = pd.read_parquet(bdir / "terms.parquet")
     post = pd.read_parquet(bdir / "postings.parquet")
@@ -278,7 +320,7 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
         buf = gzip.decompress((tree / site._shard_rel("bm25", i)).read_bytes())
         hd = binfmt.read_header(buf)
         sh = binfmt.read_bm25_shard(buf)
-        if hd["shard"] != i or hd["kind"] != 2 or not sh:
+        if hd["shard"] != i or hd["kind"] != 2 or hd["format_version"] != ix["bm25"]["format_version"] or not sh:
             wrong_shard.append(i)
         tl = list(sh)
         if tl != sorted(tl, key=lambda w: w.encode()):
@@ -288,11 +330,14 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
                 wrong_shard.append(w)
             got_terms[w] = v
             n_post += v[0]
+    if bm_v2:   # postings are (tmdb_id, tf, dl): map 03's doc ids through docs.parquet
+        exp_post = {w: ([docs[d][0] for d in dl], tl, [docs[d][1] for d in dl]) for w, (dl, tl) in exp_post.items()}
     eq = (set(got_terms) == set(exp_post)
           and all(got_terms[w] == (df_of[w], *exp_post[w]) for w in exp_post))
     empty = sum(1 for h in ix["bm25"]["hashes"] if h is None)
     exp_empty = bs - len({term_shard(w, bs) for w in terms.term.tolist()})
-    rep.add("E8 bm25 term shards decode = terms/postings parquet; terms in their crc32 shard; sorted",
+    rep.add("E8 bm25 term shards decode = terms/postings parquet (format 2: tmdb_id and doc length per posting); "
+            "terms in their crc32 shard; sorted; header format = index format",
             eq and not wrong_shard and not order_bad, {"terms": len(got_terms), "wrong": wrong_shard[:5],
                                                        "order": order_bad[:5]})
     rep.add("I4 total postings and terms match the index", n_post == len(post) == ix["bm25"]["postings"]
@@ -327,7 +372,8 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
             and "dna" not in man["kinds"] and "pairs" not in man["kinds"]
             and (params.schema == 1 or (man["counts"]["pool_films"] == len(pool_ids)
                                         and man["counts"]["bm25_docs"] == len(docs)
-                                        and man["counts"]["cards"] == len(pool_ids))))
+                                        and man["counts"]["labels"] == len(ids)
+                                        and man["counts"]["poollabels"] == len(pool_ids))))
 
     # E9 determinism: full re-export from the same inputs, every file hash compared ----------------------
     if determinism:
@@ -340,6 +386,70 @@ def validate(root: Path, slice_name: str, tree: Path, determinism: bool = True, 
         rep.add("E9 determinism: second export byte-identical (all files)", not diff,
                 {"files_compared": len(a), "diff": diff[:5]})
     return rep
+
+
+def labels_checks(rep: Report, tree: Path, man: dict, lix: dict, objs: dict, exp_films: dict, pool_ids: list,
+                  p_re: re.Pattern):
+    """L1 every film once, in shard id mod shards, sorted by id; L2 columns = the films record (t, y, l, p, tr; null
+    where the record omits y/p), p matches film_p_pattern; L3 index counts (records, pool_records, p_published)."""
+    d = man["kinds"]["labels"]["index"].rsplit("/", 1)[0]
+    n = lix["shards"]
+    rels = {i: f"{d}/{shard_stem(i, n)}.{h}.json.gz" for i, h in enumerate(lix["hashes"]) if h}
+    wrong, unsorted, ragged, seen = [], [], [], {}
+    for i, rel in rels.items():
+        obj = objs.get(rel, {})
+        if list(obj) != LABEL_KEYS or len({len(v) for v in obj.values()}) != 1:
+            ragged.append(rel)
+            continue
+        if obj["id"] != sorted(set(obj["id"])):
+            unsorted.append(rel)
+        for j, tid in enumerate(obj["id"]):
+            if film_shard(tid, n) != i:
+                wrong.append(tid)
+            seen[tid] = tuple(obj[k][j] for k in LABEL_KEYS)
+    exp = {i: label_of(r) for i, r in exp_films.items()}
+    rep.add("L1 labels: every published film exactly once, in shard tmdb_id mod shards; columns aligned; sorted by id; "
+            "no orphan labels file",
+            not wrong and not unsorted and not ragged and set(seen) == set(exp)
+            and sum(len(o.get("id", [])) for o in objs.values()) == len(exp) and set(objs) == set(rels.values()),
+            {"wrong_shard": wrong[:5], "unsorted": unsorted[:3], "ragged": ragged[:3], "labels": len(seen)})
+    bad = [i for i, v in seen.items() if v != exp.get(i)]
+    p_bad = [i for i, v in seen.items() if v[4] is not None and not p_re.fullmatch(v[4])]
+    rep.add("L2 labels columns = films record (t, y, l, p, tr); p matches film_p_pattern", not bad and not p_bad,
+            {"mismatch": bad[:5], "p_bad": p_bad[:5]})
+    pool_tiers = lix.get("pool_tiers")
+    n_pool = sum(1 for v in seen.values() if v[5] in pool_tiers)
+    rep.add("L3 labels index counts (records, pool_records via pool_tiers, p_published) and pool flag",
+            lix["records"] == len(seen) and lix["pool_records"] == n_pool == len(pool_ids)
+            and {i for i, v in seen.items() if v[5] in pool_tiers} == set(pool_ids)
+            and lix["p_published"] == sum(1 for v in seen.values() if v[4] is not None)
+            and lix["columns"] == LABEL_KEYS, {"records": lix["records"], "pool": n_pool})
+
+
+def pool_labels_checks(rep: Report, man: dict, pix: dict, objs: dict, exp_films: dict, pool_ids: list):
+    """PL1 every pool film exactly once (no non-pool film), in shard id mod shards, columns aligned, sorted, no
+    orphan file; PL2 columns = films record (t, y, l); index records/columns."""
+    d = man["kinds"]["poollabels"]["index"].rsplit("/", 1)[0]
+    n = pix["shards"]
+    rels = {i: f"{d}/{shard_stem(i, n)}.{h}.json.gz" for i, h in enumerate(pix["hashes"]) if h}
+    wrong, bad_shape, seen = [], [], {}
+    for i, rel in rels.items():
+        obj = objs.get(rel, {})
+        if list(obj) != POOL_LABEL_KEYS or len({len(v) for v in obj.values()}) != 1 or obj["id"] != sorted(set(obj["id"])):
+            bad_shape.append(rel)
+            continue
+        for j, tid in enumerate(obj["id"]):
+            if film_shard(tid, n) != i:
+                wrong.append(tid)
+            seen[tid] = tuple(obj[k][j] for k in POOL_LABEL_KEYS)
+    rep.add("PL1 poollabels: every pool film exactly once and no other film, in shard tmdb_id mod shards; columns "
+            "aligned; sorted; no orphan file",
+            not wrong and not bad_shape and set(seen) == set(pool_ids)
+            and sum(len(o.get("id", [])) for o in objs.values()) == len(pool_ids) and set(objs) == set(rels.values()),
+            {"wrong_shard": wrong[:5], "bad_shape": bad_shape[:3], "rows": len(seen)})
+    bad = [i for i, v in seen.items() if v != label_of(exp_films[i])[:4]]
+    rep.add("PL2 poollabels columns = films record (t, y, l); index records and columns",
+            not bad and pix["records"] == len(pool_ids) and pix["columns"] == POOL_LABEL_KEYS, {"mismatch": bad[:5]})
 
 
 def golden_check(tree: Path, gpath: Path) -> tuple[str, bool, dict]:

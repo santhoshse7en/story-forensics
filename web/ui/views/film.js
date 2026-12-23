@@ -2,7 +2,7 @@
 
 import { h, icon } from "../dom.js";
 import { C } from "../copy.js";
-import { film, storyDna, manifest, langName, yearText, runtimeText, tmdbUrl } from "../data.js";
+import { film, storyDna, manifest, titleNeighbours, langName, yearText, runtimeText, tmdbUrl } from "../data.js";
 import { poster, filmMeta, howChips, howLegend, note, stateBlock, errorState, skeletonStrips, sheet, disclose } from "../components.js";
 import { spannedText, linkEvidence, drawMarginRules } from "../lining.js";
 import { flattenDna, strand, elementIndex } from "../dna.js";
@@ -116,7 +116,12 @@ function render(f, res, m, dna) {
     sim.append(list);
     if (res.neighbours.length > FIRST) {
       const more = h("button", { class: "btn btn-ghost", type: "button" }, C.showMore(res.neighbours.length - FIRST));
-      more.addEventListener("click", () => { add(FIRST, res.neighbours.length); more.remove(); });
+      // Rows after the first FIRST get their titles now (one label shard per row group; data.js NB_TITLED).
+      more.addEventListener("click", () => {
+        more.disabled = true;
+        titleNeighbours(res.neighbours).then((rows) => { res.neighbours = rows; add(FIRST, rows.length); more.parentNode.remove(); })
+          .catch((e) => { more.disabled = false; more.parentNode.after(errorState(e)); });
+      });
       sim.append(h("div", { class: "more-row" }, more));
     }
   }
@@ -132,15 +137,28 @@ const REVIEW_WORD = { S: "supported", P: "partly supported", U: "not supported",
 function row(k, v) { return h("tr", {}, h("th", { scope: "row" }, k), h("td", {}, v)); }
 
 function neighbourRow(a, n) {
-  const f = { id: n.id, t: n.t, y: n.y, l: n.l };
-  return h("li", { class: "strip" },
+  // labelFailed: the row's label shard did not load. That says nothing about the record, so no "not recorded".
+  const f = { id: n.id, t: n.t || (n.labelFailed ? `Film ${n.id}` : n.t), y: n.y, l: n.l };
+  const li = h("li", { class: "strip" },
     h("span", { class: "strip-rank num", "aria-label": `Rank ${n.rank}` }, String(n.rank)),
     h("a", { href: `#/film/${n.id}`, tabindex: "-1", "aria-hidden": "true" }, poster(f, "sm")),
     h("div", { class: "strip-body" },
-      h("div", {}, h("h3", { class: "strip-title" }, h("a", { href: `#/film/${n.id}` }, n.t || `Film ${n.id}`)), filmMeta(f)),
+      h("div", {}, h("h3", { class: "strip-title" }, h("a", { href: `#/film/${n.id}` }, n.t || `Film ${n.id}`)),
+        n.labelFailed
+          ? h("p", { class: "strip-meta" }, h("span", {}, C.detailsFailed, " "), h("button", { class: "btn btn-quiet btn-sm", type: "button", onclick: again }, C.retry))
+          : filmMeta(f)),
       h("div", { class: "strip-tags" }, h("span", { class: "chip chip-status", title: C.notAssessedNote }, C.notAssessed), h("span", { class: "field-label" }, "Found by"), howChips(n.how)),
       h("div", { class: "strip-actions" },
         h("a", { class: "btn btn-ghost btn-sm", href: `#/compare/${a.id}/${n.id}` }, icon("compare"), `${C.compare} with ${a.t}`))));
+  function again() {
+    titleNeighbours([n]).then(([row]) => {
+      if (row.labelFailed || !li.isConnected) return;
+      const next = neighbourRow(a, row);
+      li.replaceWith(next);
+      next.querySelector(".strip-title a").focus();
+    }).catch(() => {}); // still failing: the row keeps saying so
+  }
+  return li;
 }
 
 export { neighbourRow, skeletonStrips };
