@@ -61,6 +61,14 @@ Full design: [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md).
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
+## Licence
+
+The code and documentation in this repository are under the [MIT License](LICENSE). It does not cover:
+
+- the fonts in `web/fonts/`, which are under the SIL Open Font License (the `OFL-*.txt` files next to them);
+- TMDB data, posters or anything derived from them, which stay under TMDB's terms;
+- model weights, which keep their own licences.
+
 ## Repository layout
 
 | Path | Contents |
