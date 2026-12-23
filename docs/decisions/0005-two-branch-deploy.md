@@ -79,4 +79,20 @@ soft bandwidth, 10 builds/hour soft for branch builds.
 
 ## Amendment 1 (2026-12-23, Proposed by 10, adopted as Proposed by 00): incremental deploy commits
 Replaces "`deploy` is one parentless
+commit ... replaced on each release" in Decision 1.
+- Each release is a new commit on `deploy` whose parent is the current tip (`publish_branch.sh`, default). Git
+  push sends only blobs the parent does not hold at the same path, so a release uploads its changed shards plus
+  the indexes and audit file (Measured: unchanged E1-shape re-publish 223 B, 5 % of shards changed 20.4 MB,
+  against 374.7 MB for a parentless commit). Normal releases and rollbacks are fast-forwards; leases stay as a
+  compare-and-swap.
+- A release adding more than 60 MB of new blobs is split by upload stones pushed to `deploy-upload` (never a
+  Pages source), so no single push exceeds ~60 MB (this network's proxy kills uploads at ~58 s).
+- Rollback is a new commit with the previous release's tree and parents (tip, `deploy-previous`); `deploy` and
+  `deploy-previous` both move forward; the push carries no blob.
+- The branch is squashed (`squash_branch.sh`) when its reachable blob bytes pass ~1.5x the site or 700 MB, or
+  after a full data rebuild (`--no-previous`). A squash is a full upload in stones plus one leased force push.
+- Consequence: the repo holds one site plus the changes since the last squash (was: about one site). The 1 GB
+  repo guidance still holds with the squash rule. Pushes from a CI runner (option b in `P2A-00` §7.2) remain a
+  fallback if the proxy limit changes.
+- Verified locally only (89 checks, bare remote); first real push pending (`deployment.md` §12.11).
 - 00 re-check (2026-12-23): test_publish_branch 89/89; check_site+serve+synth 62 OK; scratch repo: incremental re-publish of the 50K synthetic site = 222 B pack, parent = previous tip. Status stays Proposed until the first real push (deployment.md §12.11) succeeds from this network.
