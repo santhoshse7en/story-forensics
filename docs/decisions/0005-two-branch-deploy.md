@@ -77,7 +77,7 @@ soft bandwidth, 10 builds/hour soft for branch builds.
 - Not production-ready and must not be presented as such: Story DNA (prompt v1 failed), trope-vs-remake separation,
   unvalidated pilot pairs, Wikipedia licensing.
 
-## Amendment 1 (2026-12-23, Proposed by 10, adopted as Proposed by 00): incremental deploy commits
+## Amendment 1 (2026-12-23, Proposed by 10, adopted by 00, **Accepted** by the owner 2026-12-23): incremental deploy commits
 Replaces "`deploy` is one parentless
 commit ... replaced on each release" in Decision 1.
 - Each release is a new commit on `deploy` whose parent is the current tip (`publish_branch.sh`, default). Git
@@ -94,5 +94,8 @@ commit ... replaced on each release" in Decision 1.
 - Consequence: the repo holds one site plus the changes since the last squash (was: about one site). The 1 GB
   repo guidance still holds with the squash rule. Pushes from a CI runner (option b in `P2A-00` §7.2) remain a
   fallback if the proxy limit changes.
-- Verified locally only (89 checks, bare remote); first real push pending (`deployment.md` §12.11).
+- Verified locally (89 checks, bare remote), then by a real push test on `pages-test` (below).
 - 00 re-check (2026-12-23): test_publish_branch 89/89; check_site+serve+synth 62 OK; scratch repo: incremental re-publish of the 50K synthetic site = 222 B pack, parent = previous tip. First real push test on `pages-test` succeeded from this network (2026-12-23; see PROJECT_STATUS.md P2A): stones 19-21 s each, no retries, no Pages builds from the upload branch; no-op 248 B, 5 % change 20.4 MB / 10 s, rollback and roll forward < 300 B. Ready for owner acceptance.
+- Owner acceptance (2026-12-23): Amendment 1 is accepted. It changes how deploy commits are built and pushed only.
+  The Owner conditions above still apply: no `deploy` branch is created and no real data is published until the
+  licensing assessment is approved.
