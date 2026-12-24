@@ -10,6 +10,9 @@
 <meta name="theme-color" content="#141517">
 <meta name="description" content="Story Forensics investigates narrative similarity across film, with quoted evidence and stated limits.">
 <title>Story Forensics: Find films that tell a similar story, and see the evidence.</title>
+<!-- First, so a film page's data is requested beside the page code, not after it (ui/early.js). -->
+<script type="module" async src="ui/early.js"></script>
+<link rel="preload" href="data/manifest.json" as="fetch" crossorigin>
 <link rel="icon" href="ui/icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/bodoni-moda-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -18,26 +21,27 @@
 <link rel="stylesheet" href="styles/components.css">
 <link rel="stylesheet" href="styles/pages.css">
 <script type="module" src="ui/app.js"></script>
-<!-- Static module graph of ui/app.js and of the landing view (ui/views/home.js), requested at once instead of one import level per round trip (P2B-08). web/test/run.mjs checks this list against the imports. -->
-<link rel="modulepreload" href="ui/dom.js">
-<link rel="modulepreload" href="ui/copy.js">
-<link rel="modulepreload" href="ui/data.js">
-<link rel="modulepreload" href="ui/components.js">
-<link rel="modulepreload" href="js/engine/store.js">
-<link rel="modulepreload" href="js/engine/pages.js">
-<link rel="modulepreload" href="js/engine/search.js">
-<link rel="modulepreload" href="js/engine/binfmt.js">
-<link rel="modulepreload" href="js/engine/crc32.js">
-<link rel="modulepreload" href="js/engine/bm25.js">
-<link rel="modulepreload" href="js/engine/tokenizer.js">
-<link rel="modulepreload" href="js/engine/net.js">
-<link rel="modulepreload" href="js/engine/titles.js">
-<link rel="modulepreload" href="js/util.js">
-<link rel="modulepreload" href="js/strings.js">
-<link rel="modulepreload" href="js/poster-proxy.js">
-<link rel="modulepreload" href="ui/views/home.js">
-<link rel="modulepreload" href="ui/lining.js">
-<link rel="modulepreload" href="ui/casebook.js">
+<!-- Static module graph of ui/app.js and of the landing view (ui/views/home.js), requested at once instead of one import level per round trip (P2B-08). web/test/run.mjs checks this list against the imports. Low priority: on HTTP/1.1 the first data requests would otherwise queue behind all of them. -->
+<link rel="modulepreload" fetchpriority="low" href="ui/dom.js">
+<link rel="modulepreload" fetchpriority="low" href="ui/copy.js">
+<link rel="modulepreload" fetchpriority="low" href="ui/data.js">
+<link rel="modulepreload" fetchpriority="low" href="ui/early.js">
+<link rel="modulepreload" fetchpriority="low" href="ui/components.js">
+<link rel="modulepreload" fetchpriority="low" href="js/engine/store.js">
+<link rel="modulepreload" fetchpriority="low" href="js/engine/pages.js">
+<link rel="modulepreload" fetchpriority="low" href="js/engine/search.js">
+<link rel="modulepreload" fetchpriority="low" href="js/engine/binfmt.js">
+<link rel="modulepreload" fetchpriority="low" href="js/engine/crc32.js">
+<link rel="modulepreload" fetchpriority="low" href="js/engine/bm25.js">
+<link rel="modulepreload" fetchpriority="low" href="js/engine/tokenizer.js">
+<link rel="modulepreload" fetchpriority="low" href="js/engine/net.js">
+<link rel="modulepreload" fetchpriority="low" href="js/engine/titles.js">
+<link rel="modulepreload" fetchpriority="low" href="js/util.js">
+<link rel="modulepreload" fetchpriority="low" href="js/strings.js">
+<link rel="modulepreload" fetchpriority="low" href="js/poster-proxy.js">
+<link rel="modulepreload" fetchpriority="low" href="ui/views/home.js">
+<link rel="modulepreload" fetchpriority="low" href="ui/lining.js">
+<link rel="modulepreload" fetchpriority="low" href="ui/casebook.js">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>

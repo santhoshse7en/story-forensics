@@ -329,7 +329,7 @@ async function gzip(u8) {
   const importers = Object.entries(shipped).filter(([, s]) => /from\s+"[^"]*poster-proxy\.js"|import\(\s*"[^"]*poster-proxy\.js"/.test(s)).map(([f]) => f);
   ok(JSON.stringify(importers) === JSON.stringify(["js/util.js"]), "only util.js imports poster-proxy.js", importers.join(", "));
   // index.html may name it only as a modulepreload hint (fetch early; the flag is still read through util.js).
-  const named = Object.entries(shipped).filter(([f, s]) => f !== "js/util.js" && f !== "js/poster-proxy.js" && /poster-proxy\.js/.test(s.replace(/<link rel="modulepreload" href="js\/poster-proxy\.js">/g, ""))).map(([f]) => f);
+  const named = Object.entries(shipped).filter(([f, s]) => f !== "js/util.js" && f !== "js/poster-proxy.js" && /poster-proxy\.js/.test(s.replace(/<link rel="modulepreload" fetchpriority="low" href="js\/poster-proxy\.js">/g, ""))).map(([f]) => f);
   ok(named.length === 0, "no other shipped file names poster-proxy.js (index.html: modulepreload hint only)", named.join(", "));
   const callers = Object.entries(shipped).flatMap(([f, s]) => (s.match(/createPosterSource\([^)]*\)/g) || []).map((c) => `${f}: ${c}`));
   ok(callers.length === 2 && callers.every((c) => /createPosterSource\((storage, opts = \{\}|st)\)$/.test(c)),
@@ -768,8 +768,18 @@ ok(/<meta name="robots" content="noindex">/.test(html), "noindex meta present");
   await walk(path.join(repo, "web/ui/app.js"));
   await walk(path.join(repo, "web/ui/views/home.js")); // the landing view: most visits start there
   const graph = [...seen].map((f) => path.relative(path.join(repo, "web"), f)).filter((f) => f !== "ui/app.js").sort();
-  const pre = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((x) => x[1]).sort();
+  const pre = [...html.matchAll(/<link rel="modulepreload" fetchpriority="low" href="([^"]+)">/g)].map((x) => x[1]).sort();
   ok(JSON.stringify(pre) === JSON.stringify(graph), "index.html modulepreload list = static import graph of ui/app.js and ui/views/home.js", `missing ${graph.filter((x) => !pre.includes(x))}; extra ${pre.filter((x) => !graph.includes(x))}`);
+  // ui/early.js: first script, no imports (else it would wait for them), and it preloads what the film view adds to the list.
+  ok(html.indexOf('src="ui/early.js"') > 0 && html.indexOf('src="ui/early.js"') < html.indexOf('src="ui/app.js"'), "ui/early.js comes before ui/app.js");
+  ok(/<link rel="preload" href="data\/manifest\.json" as="fetch" crossorigin>/.test(html), "the manifest is requested by index.html");
+  const early = await readFile(path.join(repo, "web/ui/early.js"), "utf8");
+  ok(!/^\s*import\b/m.test(early), "ui/early.js has no imports");
+  const before = new Set(seen);
+  await walk(path.join(repo, "web/ui/views/film.js"));
+  const added = [...seen].filter((f) => !before.has(f)).map((f) => path.relative(path.join(repo, "web"), f)).sort();
+  const listed = JSON.parse(early.match(/FILM_VIEW = (\[[^\]]*\])/)[1]).sort();
+  ok(JSON.stringify(added) === JSON.stringify(listed), "early.js FILM_VIEW = the files the film view adds", `${added} / ${listed}`);
 }
 
 // ---------- 6. exported build ----------

@@ -194,6 +194,12 @@ work. No commit or push until the visible-Chrome timer check (owner's Chrome, Cl
   Committed and pushed (22ebafe). **Clean rebuild** from it (Measured): `2026-12-22-215ee1bb-s50000` and
   `2026-12-15-dcdc0e83-s50000` (57/57), `2026-12-15-d30e7222-s5000` (46/46); same data files as the dirty build that was
   timed. check_site 0 errors, 0 warnings; web 1248, UI 22, robust 21, export 27 (none skipped), infra 101, publish 89/89.
+- **Film page list speed** (owner request, 2026-12-24; `docs/agents/reports/P2B-00-film-page-speed-2026-12-24.md`). Committed
+  locally, not pushed. `web/ui/early.js` requests a film page's data beside the page code; reader only, no data change. 10th similar
+  film, emulated median: phone 8,592 → 6,933 ms (HTTP/1.1), 6,822 → 5,916 (HTTP/2); laptop 1,328 → 1,107 and 1,058 → 898.
+  The laptop target (1 s) is met over HTTP/2 only; the phone target (2 s) is not reachable cold (3.45 s of download). Cost: home
+  first paint about 0.3 s later on phone HTTP/1.1, same time to usable. Tests all pass. Open for the owner: a top-10 file with
+  titles (needs a data-format change and about 512 more files, over the 10,000-file guard), or a new phone target.
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.

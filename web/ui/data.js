@@ -5,6 +5,7 @@
 import { Store, SUPPORTED_SCHEMA } from "../js/engine/store.js";
 import { filmPage, titleNeighbourRows } from "../js/engine/pages.js";
 import { posterPath } from "../js/util.js";
+import { earlyFetcher } from "./early.js";
 
 let worker = null;
 let workerInitP = null;
@@ -125,12 +126,7 @@ export async function titleNeighbours(rows) {
 let mainStoreP = null;
 function mainStore() {
   if (!mainStoreP) {
-    const base = dataBase();
-    const s = new Store(async (rel, { noCache, onHeaders, signal } = {}) => {
-      const res = await fetch(new URL(rel, base), { cache: noCache ? "no-cache" : "default", credentials: "same-origin", signal });
-      if (res.ok && onHeaders) onHeaders();
-      return { status: res.status, bytes: res.ok ? new Uint8Array(await res.arrayBuffer()) : null };
-    });
+    const s = new Store(earlyFetcher(dataBase())); // a film page's first files may already be on their way (early.js)
     mainStoreP = s.loadManifest().then(() => s);
     mainStoreP.catch(() => { mainStoreP = null; });
   }
