@@ -182,13 +182,16 @@ work. No commit or push until the visible-Chrome timer check (owner's Chrome, Cl
 - SNAP (from `SNAP-00-cleanup-2026-12-23.md`): owner accepted ADR 0005 Amendment 1. GitHub Pages disabled,
   `pages-test` branches and `data/synth/` removed (owner-approved).
 - **Fixes of 2026-12-24** (owner: "fix everything as much as possible"; `docs/agents/reports/P2B-00-fixes-2026-12-24.md`).
-  Committed to `main` with owner approval, not pushed. Film page shows record and synopsis before the list (title, emulated, n=3 median: 8,629 → 6,327 ms
+  Committed and pushed (1491854). Film page shows record and synopsis before the list (title, emulated, n=3 median: 8,629 → 6,327 ms
   phone, 1,343 → 997 ms laptop); the 10th similar film is unchanged, so 09's targets are still missed. Also fixed: film
   facts shown under the wrong labels, search stuck after a worker crash, late pages replacing newer ones, compare
   wording, keyboard focus, R3 and R4. Tests: web 1248, UI 22, new robust 21, infra 101, publish 89/89, export 27 (none
   skipped, on builds e2059018 and 19a0f52a). 06 has not re-reviewed R3/R4; no independent UI review.
 - Repeat-search slowdown: likely cause is larger word shards (75 → 241 KB median per query, Measured). 160 shards instead of
-  80 gives 132 KB, but about 2,048 more files at full size, near the 10,000-file guard. **Owner decision; not changed.**
+  80 gives 132 KB. **Owner chose 160 (2026-12-24)**; full scale is 4,096. Builds `2026-12-22-9d5af1af-s50000-dirty` and
+  `2026-12-15-ad8e2afb-s50000-dirty`, 57/57 each. Phone emulation, list median: first search 1,964 → 1,362 ms, later
+  searches 1,415 → 1,204 ms (n = 15 / 19). Full size ≈ 9,900 files with `web/` (Estimate), about 100 under the guard.
+  Pending: clean rebuild after commit.
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.

@@ -144,10 +144,11 @@ class Format(unittest.TestCase):
         from storyforensics.export.build import FULL_V2, PROFILES, V1
         self.assertEqual((V1.schema, V1.films_mod, V1.nb_mod, V1.bm25_shards), (1, 512, 512, 4096))
         self.assertEqual((FULL_V2.films_mod, FULL_V2.nb_mod, FULL_V2.bm25_shards, FULL_V2.labels_mod,
-                          FULL_V2.pool_labels_mod), (2048, 512, 2048, 2048, 512))
+                          FULL_V2.pool_labels_mod), (2048, 512, 4096, 2048, 512))
         self.assertEqual((V1.labels_mod, V1.pool_labels_mod), (0, 0))
         self.assertEqual(PROFILES["proof-s50000"].pool_labels_mod, round(512 * 11485 / 279624))
         self.assertEqual(PROFILES["proof-s50000"].films_mod, round(2048 * 50000 / 1219849))
+        self.assertEqual(PROFILES["proof-s50000"].bm25_shards, round(4096 * 1006939 / 25.8e6))
         self.assertEqual(PROFILES["proof-s50000"].labels_mod, PROFILES["proof-s50000"].films_mod)
         self.assertEqual(PROFILES["proof-s50000-2026-12-22"].pool_labels_mod, round(512 * 11472 / 280123))
         self.assertEqual(PROFILES["proof-s50000-2026-12-22"].films_mod, round(2048 * 50000 / 1222899))
@@ -297,7 +298,7 @@ class P2A50K(unittest.TestCase):
         m = self.site.manifest
         self.assertEqual(m["schema_version"], 2)
         self.assertEqual((m["partition"]["films_mod"], m["partition"]["nb_mod"], m["partition"]["bm25_shards"],
-                          m["partition"]["labels_mod"], m["partition"]["pool_labels_mod"]), (84, 21, 80, 84, 21))
+                          m["partition"]["labels_mod"], m["partition"]["pool_labels_mod"]), (84, 21, 160, 84, 21))
         self.assertEqual(m["kinds"]["poollabels"]["format_version"], 1)
         self.assertEqual(m["counts"]["poollabels"], EXPECT50[0])
         self.assertNotIn("cards", m["kinds"])

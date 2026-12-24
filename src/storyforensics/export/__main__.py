@@ -3,7 +3,7 @@
     all --slice proof-s5000 --allow-test    S8 export -> S9 validate (+E9) -> S10 promote
     all --slice proof-s50000 --allow-test   schema 2 with the slice's profile (build.PROFILES)
     all --slice proof-s50000-2026-12-22 --allow-test   same profile, snapshot 2026-12-22 inputs
-    Partition overrides (schema 2 only): --films-mod 2048 --nb-mod 512 --bm25-shards 2048 --labels-mod 2048 --pool-labels-mod 512
+    Partition overrides (schema 2 only): --films-mod 2048 --nb-mod 512 --bm25-shards 4096 --labels-mod 2048 --pool-labels-mod 512
                                          --title-cap 65536
 """
 from __future__ import annotations

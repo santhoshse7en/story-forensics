@@ -473,12 +473,12 @@ build `2026-12-15-8150f71e-s5000` (Measured, P2B-07).
 | `poollabels` | - | **new kind, format 1** (option B2, 00 decision 2026-12-23): id -> t, y, l for pool films only, `tmdb_id mod pool_labels_mod`; titles of neighbour rows |
 | `cards` | one pool-only file, kind `cards` in the manifest | **removed** from schema 2 (manifest has no `kinds.cards`) |
 | `films`, `titles`, `neighbours`, `lookup` | format 3, 1, 1, 1 | unchanged (same bytes for the same inputs) |
-| partition | `films_mod, nb_mod, bm25_shards, title_cap_bytes` | adds `labels_mod`, `pool_labels_mod`; full scale bm25 4,096 -> **2,048**, labels 2,048, poollabels **512**; proof-s50000 bm25 160 -> **80**, labels **84**, poollabels **21** |
+| partition | `films_mod, nb_mod, bm25_shards, title_cap_bytes` | adds `labels_mod`, `pool_labels_mod`; full scale bm25 **4,096**, labels 2,048, poollabels **512**; proof-s50000 bm25 **160** (P2B first cut these to 2,048 / 80; the owner restored them 2026-12-24), labels **84**, poollabels **21** |
 
 **Manifest.** `kinds.labels = {"format_version": 1, "index": "v2/labels/index.<h16>.json"}`; `kinds.bm25.format_version
 = 2`; no `kinds.cards`. `scope.labels = "every film of the slice"` (replaces `scope.cards`). `counts.labels` = number of
 labels rows (= `published_films`; replaces `counts.cards`). `partition.labels_mod`, `partition.pool_labels_mod` and `partition.full_scale` =
-`{"films_mod": 2048, "nb_mod": 512, "bm25_shards": 2048, "title_cap_bytes": 65536, "labels_mod": 2048,
+`{"films_mod": 2048, "nb_mod": 512, "bm25_shards": 4096, "title_cap_bytes": 65536, "labels_mod": 2048,
 "pool_labels_mod": 512}`. `kinds.poollabels = {"format_version": 1, "index": "v2/poollabels/index.<h16>.json"}`;
 `scope.poollabels = "pool films only"`; `counts.poollabels` = pool films.
 `fields_published` is unchanged (labels keys are films keys).
@@ -540,7 +540,7 @@ over the whole pool are not available from data alone; a filter can apply to the
   Varints are unsigned LEB128. The file must end exactly after the last term.
 - Index (`v2/bm25/index.<h16>.json`): as 2.8 but **no `docs` key**; adds `"doc_key": "tmdb_id"` and
   `"posting_layout"` (a one-line description). `N` (number of BM25 documents), `total_dl`, `avgdl = total_dl / N`,
-  `k1`, `b`, `tokenizer`, `stopwords`, `idf`, `score` are unchanged. `shards` = 80 at 50K, 2,048 at full.
+  `k1`, `b`, `tokenizer`, `stopwords`, `idf`, `score` are unchanged. `shards` = 160 at 50K, 4,096 at full.
 - Scoring is unchanged and exact: `idf = ln(1 + (N - df + 0.5) / (df + 0.5))`; per posting
   `idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * dl / avgdl))`; sum over distinct query terms; results are tmdb_ids
   directly. A cold query reads the bm25 index and the term shards of the query, nothing else. G1 golden queries
@@ -559,9 +559,10 @@ through `docs.parquet` (tmdb_id and dl per posting); I4 `N`, `total_dl` = 03's d
 **Sizes (P2B-07; 50K Measured, full E1 Estimate).** labels 38.45 B/film (84 shards, median 22,910 B, max 24,930 B)
 -> ≈ 46.9 MB / 2,049 files at full. bm25 format 2: 3.936 B/posting at 50K (real ids; the 50K sample is sparse in id
 space, so gaps are larger than at full); 3.227 B/posting with full-scale id density (scratch simulation, Estimate)
--> ≈ 79 MB / 2,049 files at full (term shard ≈ 39 KB; upper bound ≈ 97 MB at 3.936 B). cards (-4.2 MB) and the docs
+-> ≈ 79 MB / 4,097 files at full (term shard ≈ 19 KB; upper bound ≈ 97 MB at 3.936 B). cards (-4.2 MB) and the docs
 file (-3.6 MB) are gone. poollabels 18.39 B/pool film -> ≈ 5.1 MB / 513 files at full. Full E1 total ≈ 443 MB
-(upper ≈ 460 MB), ≈ 7,807 files (was ≈ 376 MB, ≈ 7,295).
+(upper ≈ 460 MB), ≈ 9,855 files, ≈ 9,900 with `web/` (Estimate; 7,807 with the earlier 2,048 term shards). That leaves
+about 100 files under the 10,000-file guard. The bm25 index is ≈ 78 KB raw at full (Estimate; was ≈ 39 KB).
 
 ## 3. Validation (S9, fails the build; runs on `staging/<build_id>/` before promotion)
 

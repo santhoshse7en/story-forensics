@@ -38,7 +38,7 @@ shard ratio when --kind films=... is given; --films N / --pool N set them direct
 per-shard record counts and scales overview length so stored bytes approach the plan's per-shard bytes;
 neighbours, BM25, titles, labels, poollabels and cards sizes follow from the generated content, and --kind for those
 kinds sets the shard count only (bytes are ignored; titles leaves follow the cap). Compare with per_kind.
-Full E1 shape (P2B): --kind films=2048:<bytes> --kind neighbours=512:0 --kind bm25=2048:0 --kind labels=2048:0
+Full E1 shape (P2B): --kind films=2048:<bytes> --kind neighbours=512:0 --kind bm25=4096:0 --kind labels=2048:0
 --kind poollabels=512:0 [--films 1222899 --pool 280123].
 
 The output passes check_site.py --mode test (noindex page, robots Disallow, public false, allow-listed keys).

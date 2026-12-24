@@ -59,13 +59,14 @@ class Params:
 
 
 V1 = Params()
-# P2B: bm25 4,096 -> 2,048 term shards and labels 2,048 shards, so the full E1 file count stays ~7,300 (P2B-07).
-FULL_V2 = Params(schema=2, films_mod=2048, nb_mod=512, bm25_shards=2048, labels_mod=2048, pool_labels_mod=512)
+# bm25 4,096 term shards (owner, 2026-12-24): P2B's 2,048 made repeat searches read about twice the bytes. Costs about
+# 2,048 more files at full size, close to the max_files guard in config/site.toml (P2B-00-fixes-2026-12-24).
+FULL_V2 = Params(schema=2, films_mod=2048, nb_mod=512, bm25_shards=4096, labels_mod=2048, pool_labels_mod=512)
 # proof-s50000: moduli scaled so per-shard bytes match the full E1 build (P2A-07):
 #   films 2048 x 50,000 / 1,219,849 = 83.9 -> 84; neighbours 512 x 11,485 / 279,624 = 21.0 -> 21;
-#   bm25 2,048 x 1,006,939 postings / ~25.8 M (03's Heaps Estimate at 1,036,958 docs) = 79.9 -> 80;
+#   bm25 4,096 x 1,006,939 postings / ~25.8 M (03's Heaps Estimate at 1,036,958 docs) = 159.9 -> 160;
 #   labels as films (every film, tmdb_id mod): 84; poollabels as neighbours (pool films): 512 x 11,485 / 279,624 -> 21.
-S50000_V2 = Params(schema=2, films_mod=84, nb_mod=21, bm25_shards=80, labels_mod=84, pool_labels_mod=21)
+S50000_V2 = Params(schema=2, films_mod=84, nb_mod=21, bm25_shards=160, labels_mod=84, pool_labels_mod=21)
 # proof-s50000-2026-12-22 (snapshot 2026-12-22, 02 SNAPSHOT_2026-12-22): same moduli. Re-derived: films
 #   2048 x 50,000 / 1,222,899 = 83.7 -> 84; neighbours and poollabels 512 x 11,472 / 280,123 = 21.0 -> 21.
 PROFILES = {"proof-s5000": V1, "proof-s50000": S50000_V2, "proof-s50000-2026-12-22": S50000_V2}

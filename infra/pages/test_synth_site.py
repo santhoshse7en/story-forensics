@@ -365,7 +365,7 @@ class SynthP2BTest(unittest.TestCase):
 
     @unittest.skipUnless((REAL50B / "manifest.json").is_file(), "local P2B 50K build not present")
     def test_faithful_p2b_full_shape_shard_counts(self):
-        """--kind sets labels/poollabels/bm25 shard counts (E1 shape uses 2048/512/2048); small films to stay fast."""
+        """--kind sets labels/poollabels/bm25 shard counts (E1 shape uses 2048/512/4096); small films to stay fast."""
         out = self.tmp / "e1"
         s = synth_site.build_faithful(REAL50B, out, {"labels": (128, 0), "poollabels": (32, 0), "bm25": (64, 0)}, 2,
                                       120, n_films=3000, n_pool=700)
