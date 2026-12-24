@@ -3,7 +3,7 @@
 import { h, $, icon, markGlyph, clear } from "./dom.js";
 import { C } from "./copy.js";
 import { manifest, prefetchRoute } from "./data.js";
-import { stateBlock } from "./components.js";
+import { stateBlock, errorState } from "./components.js";
 
 const routes = [
   [/^\/?$/, () => import("./views/home.js"), "home"],
@@ -78,7 +78,16 @@ function fillFooter() {
 
 let current = null;
 
+// Keyboard and screen-reader users land on the new page's heading, not on the body.
+function focusHeading(h1) {
+  h1.setAttribute("tabindex", "-1");
+  h1.focus({ preventScroll: true });
+}
+
 async function render() {
+  // Taken before any await: a view module that arrives after the visitor has gone elsewhere must not be shown.
+  const token = (render.token = (render.token || 0) + 1);
+  const from = document.activeElement; // the link that was followed, or the body
   const { path, params } = parseHash();
   const main = $("#main");
   const hit = routes.map(([re, load, nav]) => ({ m: path.match(re), load, nav })).find((r) => r.m);
@@ -94,10 +103,17 @@ async function render() {
     return;
   }
   prefetchRoute(path); // data reads start while the view module loads
-  const mod = await hit.load();
-  const token = (render.token = (render.token || 0) + 1);
-  const view = mod.default({ match: hit.m, params, path });
+  let mod;
+  try {
+    mod = await hit.load();
+  } catch (err) {
+    if (token !== render.token) return;
+    // Browsers may remember a failed module, so trying again means loading the page again.
+    clear(main).append(h("div", { class: "wrap" }, errorState(err, () => location.reload())));
+    return;
+  }
   if (token !== render.token) return;
+  const view = mod.default({ match: hit.m, params, path });
   current = view;
   clear(main).append(view.el);
   document.title = view.title ? `${view.title} · ${C.brand}` : `${C.brand}: ${C.tagline}`;
@@ -106,7 +122,16 @@ async function render() {
     const target = anchor && document.getElementById(anchor);
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
     const h1 = main.querySelector("h1");
-    if (h1) { h1.setAttribute("tabindex", "-1"); h1.focus({ preventScroll: true }); }
+    if (h1) focusHeading(h1);
+    // Views that load first (film, compare) have no heading yet: focus it when it is there, unless the visitor has
+    // moved on or has already put the focus somewhere on the page.
+    else if (view.ready) {
+      view.ready.then(() => {
+        const at = document.activeElement;
+        const late = view.el.querySelector("h1");
+        if (late && current === view && (!at || at === from || at === document.body)) focusHeading(late);
+      });
+    }
   }
   render.first = false;
 }

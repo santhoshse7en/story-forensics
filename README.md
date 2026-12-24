@@ -128,6 +128,10 @@ node --test web/ui/test/ui.test.mjs
 ```
 
 ```bash
+node --test web/ui/test/robust.test.mjs
+```
+
+```bash
 python3 -m unittest infra/pages/test_check_site.py infra/pages/test_serve.py infra/pages/test_synth_site.py
 ```
 

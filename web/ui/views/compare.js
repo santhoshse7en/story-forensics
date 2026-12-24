@@ -2,7 +2,7 @@
 
 import { h, icon, clear } from "../dom.js";
 import { C } from "../copy.js";
-import { film, storyDna, manifest, titleSearch, titleNeighbours, warmWorker, langName, yearText, runtimeText, tmdbUrl } from "../data.js";
+import { film, filmHead, storyDna, manifest, titleSearch, titleNeighbours, warmWorker, langName, yearText, runtimeText, tmdbUrl } from "../data.js";
 import { poster, howChips, note, stateBlock, errorState, sheet, evKeys, disclose, filmMeta } from "../components.js";
 import { sharedTerms, linedText, linkEvidence, drawMarginRules, drawGutterLinks } from "../lining.js";
 import { flattenDna, SLOTS, verdictChip } from "../dna.js";
@@ -16,8 +16,8 @@ export default function compare({ match, path, params }) {
   if (path.startsWith("/compare/text/")) {
     const id = Number(match[1]);
     const q = params.get("q") || "";
-    const load = () => Promise.all([film(id), manifest()]).then(([r, m]) => el.replaceChildren(textVsFilm(q, r, m))).catch((e) => fail(e, load));
-    load();
+    const load = () => Promise.all([filmHead(id), manifest()]).then(([r, m]) => el.replaceChildren(textVsFilm(q, r, m, params.get("mode") || "synopsis"))).catch((e) => fail(e, load));
+    view.ready = load();
     view.title = "Your text, lined";
     return view;
   }
@@ -30,7 +30,7 @@ export default function compare({ match, path, params }) {
       const nb = r.neighbours ? await titleNeighbours(r.neighbours.slice(0, 24)) : r.neighbours;
       el.replaceChildren(pickSecond({ ...r, neighbours: nb }));
     }).catch((e) => fail(e, load));
-    load();
+    view.ready = load();
     view.title = C.pickSecond;
     return view;
   }
@@ -42,10 +42,10 @@ export default function compare({ match, path, params }) {
         return;
       }
       const fa = A.film || A.card, fb = B.film || B.card;
-      document.title = `${fa.t} and ${fb.t} · ${C.brand}`;
+      if (el.isConnected) document.title = `${fa.t} and ${fb.t} · ${C.brand}`; // not if another page is open by now
       el.replaceChildren(twoFilms(A, B, fa, fb, m, dA, dB));
     }).catch((e) => fail(e, load));
-  load();
+  view.ready = load();
   return view;
 }
 
@@ -75,6 +75,9 @@ function linedPages(fa, fb, xa, xb, headA, headB) {
   linkEvidence(sec);
   return sec;
 }
+
+// The same directors listed in another order are the same directors.
+const sameNames = (a, b) => [...(a || [])].sort().join("\n") === [...(b || [])].sort().join("\n");
 
 const ty = (f) => `${f.t} (${f.y || "n.d."})`;
 
@@ -130,8 +133,8 @@ function twoFilms(A, B, fa, fb, m, dA, dB) {
   }
 
   // Documented facts
-  const fact = (k, va, vb) => {
-    const same = va === vb;
+  // A value missing on either side cannot be compared: pass null for it, never a "not recorded" text.
+  const fact = (k, va, vb, same = va === vb) => {
     return h("tr", {}, h("th", { scope: "row" }, k), h("td", {}, va || "Not recorded"), h("td", {}, vb || "Not recorded"),
       h("td", { class: "fact-diff" }, va && vb ? (same ? "Same" : "Differs") : "Cannot be compared"));
   };
@@ -142,8 +145,8 @@ function twoFilms(A, B, fa, fb, m, dA, dB) {
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, ""), h("th", { scope: "col" }, `A · ${fa.t}`), h("th", { scope: "col" }, `B · ${fb.t}`), h("th", { scope: "col" }, ""))),
       h("tbody", {},
         fact("Year", fa.y ? String(fa.y) : null, fb.y ? String(fb.y) : null),
-        fact("Original language", langName(fa.l), langName(fb.l)),
-        fact("Directed by", fa.d && fa.d.join(", "), fb.d && fb.d.join(", ")),
+        fact("Original language", fa.l ? langName(fa.l) : null, fb.l ? langName(fb.l) : null),
+        fact("Directed by", fa.d && fa.d.join(", "), fb.d && fb.d.join(", "), sameNames(fa.d, fb.d)),
         fact("Runtime", runtimeText(fa.rt), runtimeText(fb.rt))))));
 
   const cannot = h("section", { class: "cmp-sec", "aria-labelledby": "cannot-h" },
@@ -176,11 +179,11 @@ function twoFilms(A, B, fa, fb, m, dA, dB) {
     dnaSec, facts, cannot, prov);
 }
 
-function textVsFilm(q, r, m) {
+function textVsFilm(q, r, m, mode) {
   const f = r.film || r.card;
   if (!f) return h("div", { class: "wrap" }, stateBlock({ title: C.notFound("?") }));
   const you = { t: C.yourText };
-  const back = h("a", { class: "btn btn-quiet", href: `#/investigate?${new URLSearchParams({ q, mode: "synopsis" })}` }, icon("back"), "Back to results");
+  const back = h("a", { class: "btn btn-quiet", href: `#/investigate?${new URLSearchParams({ q, mode })}` }, icon("back"), "Back to results");
   return h("div", { class: "wrap cmp" },
     h("header", { class: "cmp-head" },
       back,
@@ -206,7 +209,7 @@ function pickSecond(r) {
       if (my !== t) return;
       if (res.tooShort) { clear(out).append(h("li", { class: "small muted" }, C.titleTooShort(res.minChars))); return; }
       renderList(res.rows.filter((x) => x.id !== fa.id), false, res.partial);
-    }).catch(() => {});
+    }).catch((e) => { if (my === t) clear(out).append(h("li", {}, errorState(e))); });
   });
   function renderList(rows, isNeighbours, partial = false) {
     clear(out);

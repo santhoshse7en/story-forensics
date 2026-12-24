@@ -42,6 +42,10 @@ export class Element extends Node {
   }
   get children() { return this.childNodes.filter((c) => c instanceof Element); }
   get options() { return this.children; }
+  get open() { return "open" in this.attrs; }
+  set open(v) { const was = this.open; if (v) this.attrs.open = ""; else delete this.attrs.open; if (was !== !!v) this.dispatchEvent({ type: "toggle" }); }
+  contains(n) { for (; n; n = n.parentNode) if (n === this) return true; return false; }
+  closest(sel) { for (let n = this; n instanceof Element; n = n.parentNode) if (n.matches(sel)) return n; return null; }
   setAttribute(k, v) { this.attrs[k] = String(v); if (k.startsWith("data-")) this.dataset[k.slice(5)] = String(v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
   removeAttribute(k) { delete this.attrs[k]; }
@@ -52,9 +56,11 @@ export class Element extends Node {
   }
   set value(v) { this.val = String(v); }
   getBoundingClientRect() { return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; } // no layout here
+  getClientRects() { return []; }
   focus() { globalThis.document.activeElement = this; }
   click() { if (!this.disabled) this.dispatchEvent({ type: "click", preventDefault() {} }); }
-  matches(sel) { // tag, #id, .class and [attr=value] on one element
+  matches(sel) { // comma lists of: tag, #id, .class and [attr=value] on one element
+    if (sel.includes(",")) return sel.split(",").some((s) => this.matches(s.trim()));
     return sel.match(/#[\w-]+|\.[\w-]+|\[[^\]]+\]|^[\w-]+/g).every((p) => {
       if (p[0] === "#") return this.attrs.id === p.slice(1);
       if (p[0] === ".") return this.classList.contains(p.slice(1));
@@ -64,7 +70,7 @@ export class Element extends Node {
   }
   querySelectorAll(sel) { // comma lists and descendant selectors ("a b", "a > b" treated as "a b")
     const out = [];
-    const chains = sel.split(",").map((s) => s.trim().split(/[\s>]+/));
+    const chains = sel.split(",").map((s) => s.trim().replace(/^:scope\s*>\s*/, "").split(/[\s>]+/));
     const hit = (el, chain) => {
       if (!el.matches(chain.at(-1))) return false;
       let k = chain.length - 2;
@@ -109,18 +115,29 @@ export function install(files, hash = "#/none") {
     return { ok: true, status: 200, arrayBuffer: async () => u8.slice().buffer };
   };
   // Runs the real worker module in this thread.
-  const workers = { hold: null };
+  // workers.fail: the worker script does not load (error event, no message is ever answered). workers.started counts.
+  const workers = { hold: null, fail: false, started: 0 };
   class Worker {
     constructor(url) {
+      workers.started++;
+      if (workers.fail) { this.dead = true; setTimeout(() => this.onerror({ message: "" }), 0); return; }
       const port = { postMessage: (data) => Promise.resolve(workers.hold).then(() => this.onmessage({ data: structuredClone(data) })) };
       globalThis.self = port;
-      this.ready = import(url.href).then(() => port);
+      // A second worker needs its own module instance: worker.js sets self.onmessage when it is evaluated.
+      this.ready = import(workers.started > 1 ? `${url.href}?w=${workers.started}` : url.href).then(() => port);
     }
-    postMessage(data) { this.ready.then((p) => p.onmessage({ data: structuredClone(data) })); }
+    terminate() { this.dead = true; }
+    postMessage(data) { if (!this.dead) this.ready.then((p) => p.onmessage({ data: structuredClone(data) })); }
   }
-  Object.assign(globalThis, { document, Node, fetch, Worker, window: { addEventListener() {}, scrollTo() {} },
-    location: { hash, search: "" }, history: { replaceState() {} },
+  const onWindow = {};
+  // go(hash): change the fragment and fire hashchange, as a link does.
+  const go = (to) => { globalThis.location.hash = to; for (const f of onWindow.hashchange || []) f(); };
+  globalThis.self ||= {};
+  globalThis.matchMedia ||= () => ({ matches: false });
+  globalThis.CSS ||= { escape: (v) => v };
+  Object.assign(globalThis, { document, Node, fetch, Worker, window: { addEventListener(t, f) { (onWindow[t] ||= []).push(f); }, scrollTo() {} },
+    location: { hash, search: "", reload() {} }, history: { replaceState() {} },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     requestAnimationFrame: (fn) => setTimeout(fn, 0) });
-  return { main, net, workers };
+  return { main, net, workers, go };
 }

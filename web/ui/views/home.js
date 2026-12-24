@@ -48,7 +48,7 @@ export function modeConsole({ mode = "synopsis", q = "", onSubmit, compact = fal
   });
   ta.addEventListener("input", updateCount);
   // The search worker starts when someone begins to type, not on page load (data.js workerReady).
-  ta.addEventListener("focus", warmWorker, { once: true });
+  ta.addEventListener("focus", () => warmWorker(["bm25", "labels"]), { once: true });
   ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) form.requestSubmit(); });
   const form = h("form", { class: `console${compact ? " console-compact" : ""}`, role: "search", "aria-label": "Investigate a story" },
     tabs,

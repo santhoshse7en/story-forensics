@@ -7,6 +7,7 @@ import { filmPage, titleNeighbourRows } from "../js/engine/pages.js";
 import { posterPath } from "../js/util.js";
 
 let worker = null;
+let workerInitP = null;
 let seq = 0;
 const pending = new Map();
 let manifestP = null;
@@ -30,7 +31,12 @@ function startWorker() {
     if (ok) p.resolve(result);
     else p.reject(Object.assign(new Error(error ? error.message : "worker error"), error || {}));
   };
+  // The script did not load, or it stopped on an uncaught error. A worker in that state may never answer again, so it is
+  // dropped: the next call starts a new one (otherwise "Try again" would wait for ever).
   worker.onerror = (e) => {
+    worker.terminate();
+    worker = null;
+    workerInitP = null;
     for (const p of pending.values()) p.reject(Object.assign(new Error(e.message || "worker failed"), { code: "worker" }));
     pending.clear();
   };
@@ -48,11 +54,11 @@ function call(type, payload = {}, onProgress) {
 // The search worker (BM25 scoring, title lookups) starts on the first search, or when a search view warms it. Pages
 // that only read records (home, film, compare, about) never start it: on a slow phone its module graph and its own
 // manifest read cost several round trips (P2B-08 phone measurements).
-let workerInitP = null;
 function workerReady() {
   if (!workerInitP) {
-    workerInitP = call("init", { base: dataBase() });
-    workerInitP.catch(() => { workerInitP = null; });
+    const p = call("init", { base: dataBase() });
+    workerInitP = p;
+    p.catch(() => { if (workerInitP === p) workerInitP = null; });
   }
   return workerInitP;
 }
@@ -91,14 +97,23 @@ function manifestSummary(m) {
 // Film page data (engine/pages.js filmPage) on the main thread: record, genres, pool flag, neighbour list. Only the
 // first NB_TITLED neighbour rows are titled (the rows the page shows first); titleNeighbours titles more on request.
 export const NB_TITLED = 10;
-export function film(id) {
+function filmEntry(id) {
   if (!filmCache.has(id)) {
-    const p = mainStore().then((s) => filmPage(s, id, { titleLimit: NB_TITLED }));
-    filmCache.set(id, p);
-    p.catch(() => filmCache.delete(id));
+    let onRecord;
+    const record = new Promise((r) => { onRecord = r; });
+    const full = mainStore().then((s) => filmPage(s, id, { titleLimit: NB_TITLED, onRecord }));
+    // The first of the two: the record alone, or the full answer when there is no record (or nothing loaded).
+    const head = Promise.race([record, full]);
+    head.catch(() => {});
+    const entry = { head, full };
+    filmCache.set(id, entry);
+    full.catch(() => { if (filmCache.get(id) === entry) filmCache.delete(id); });
   }
   return filmCache.get(id);
 }
+export function film(id) { return filmEntry(id).full; }
+// The film without its neighbour list: {id, film, card, genres, pool}, as soon as its record is read.
+export function filmHead(id) { return filmEntry(id).head; }
 
 // Titles for neighbour rows without one (rows after NB_TITLED). Returns new rows in the same order.
 export async function titleNeighbours(rows) {

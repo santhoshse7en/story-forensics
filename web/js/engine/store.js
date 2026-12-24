@@ -190,9 +190,11 @@ export class Store {
 
   // Labels for many ids at once; each shard is fetched once. Returns Map id -> row (missing ids absent). A shard that
   // fails to load leaves its ids out and is listed in failed (ids), so the caller can say what is missing. A 404 counts
-  // as failed too: labelShard has already refetched the manifest and tried once more.
+  // as failed too: labelShard has already refetched the manifest and tried once more. A kind index that does not load
+  // fails every id: titles are missing then, but the caller's list (neighbours, ranked ids) is still good.
   async labelsFor(kind, ids) {
-    const ix = await this.kindIndex(kind);
+    let ix;
+    try { ix = await this.withRetry(() => this.kindIndex(kind)); } catch { return { rows: new Map(), failed: [...ids] }; }
     const byShard = new Map();
     for (const id of ids) {
       const n = id % ix.shards;

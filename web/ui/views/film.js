@@ -2,7 +2,7 @@
 
 import { h, icon } from "../dom.js";
 import { C } from "../copy.js";
-import { film, storyDna, manifest, titleNeighbours, langName, yearText, runtimeText, tmdbUrl } from "../data.js";
+import { film, filmHead, storyDna, manifest, titleNeighbours, langName, yearText, runtimeText, tmdbUrl } from "../data.js";
 import { poster, filmMeta, howChips, howLegend, note, stateBlock, errorState, skeletonStrips, sheet, disclose } from "../components.js";
 import { spannedText, linkEvidence, drawMarginRules } from "../lining.js";
 import { flattenDna, strand, elementIndex } from "../dna.js";
@@ -16,13 +16,14 @@ export default function filmView({ match }) {
 
   async function load() {
     try {
-      const [res, m, dna] = await Promise.all([film(id), manifest(), storyDna(id)]);
+      // The record first: on a slow connection the similar-films list takes seconds more (P2B-09).
+      const [res, m, dna] = await Promise.all([filmHead(id), manifest(), storyDna(id)]);
       if (!res.film && !res.card) {
         el.replaceChildren(h("div", { class: "wrap" }, stateBlock({ title: C.notFound(id), action: h("a", { class: "btn btn-ghost", href: "#/explore" }, C.nav.explore) })));
         return;
       }
       const f = res.film || { ...res.card };
-      document.title = `${f.t} (${f.y || "n.d."}) · ${C.brand}`;
+      if (el.isConnected) document.title = `${f.t} (${f.y || "n.d."}) · ${C.brand}`; // not if another page is open by now
       el.replaceChildren(render(f, res, m, dna));
       linkEvidence(el);
       const syn = el.querySelector(".profile-main > .sheet .sheet-body");
@@ -31,7 +32,7 @@ export default function filmView({ match }) {
       el.replaceChildren(h("div", { class: "wrap" }, errorState(err, load)));
     }
   }
-  load();
+  view.ready = load();
   return view;
 }
 
@@ -43,13 +44,15 @@ function render(f, res, m, dna) {
   const fullChars = dna ? dna.source.chars : excerpt.length;
 
   // Identity
+  // One div per pair: the grid places pairs, so a value can never end up under another label.
+  const pair = (label, value, cls) => h("div", {}, h("dt", {}, label), h("dd", { class: cls }, value));
   const facts = h("dl", { class: "facts" },
-    f.ot && f.ot !== f.t ? [h("dt", {}, C.originalTitle), h("dd", {}, f.ot)] : null,
-    h("dt", {}, "Year"), h("dd", { class: "num" }, yearText(f.y)),
-    h("dt", {}, "Original language"), h("dd", {}, langName(f.l)),
-    f.rt ? [h("dt", {}, "Runtime"), h("dd", { class: "num" }, runtimeText(f.rt))] : null,
-    res.genres && res.genres.length ? [h("dt", {}, "Genres"), h("dd", {}, res.genres.join(", "))] : null,
-    f.d && f.d.length ? [h("dt", {}, C.directedBy), h("dd", {}, f.d.join(", "))] : null);
+    f.ot && f.ot !== f.t ? pair(C.originalTitle, f.ot) : null,
+    pair("Year", yearText(f.y), "num"),
+    pair("Original language", langName(f.l)),
+    f.rt ? pair("Runtime", runtimeText(f.rt), "num") : null,
+    res.genres && res.genres.length ? pair("Genres", res.genres.join(", ")) : null,
+    f.d && f.d.length ? pair(C.directedBy, f.d.join(", ")) : null);
 
   const head = h("section", { class: "profile-head" },
     h("div", { class: "wrap profile-head-in" },
@@ -90,6 +93,7 @@ function render(f, res, m, dna) {
   // Completeness
   const stated = flat ? flat.slots.filter((s) => s.status === "stated").length : 0;
   const vcount = flat ? flat.elements.reduce((a, e) => { const v = e.verdict ? e.verdict.v : "none"; a[v] = (a[v] || 0) + 1; return a; }, {}) : {};
+  const listState = h("span", {}, outside ? C.noListOutsidePool : C.loading);
   const comp = h("aside", { class: "profile-side", "aria-labelledby": "comp-h" },
     h("h2", { class: "panel-h", id: "comp-h" }, C.completeness),
     h("table", { class: "ledger compact" }, h("tbody", {},
@@ -99,32 +103,57 @@ function render(f, res, m, dna) {
       row("Story DNA", flat ? `${stated} of 11 elements stated` : "Not extracted"),
       flat ? row("Review", `${Object.entries(vcount).map(([k, n]) => `${n} ${REVIEW_WORD[k] || k}`).join(", ")} (pilot, read by its author)`) : null,
       row("Ending described", flat ? (flat.slots.find((s) => s.key === "resolution").status === "stated" ? "Yes" : "No") : "Unknown"),
-      row("Similar-films list", outside ? C.noListOutsidePool : (res.neighbours ? `${res.neighbours.length} films` : "None")),
+      row("Similar-films list", listState),
       row("Scene text", "None in the data"))),
     h("p", { class: "tiny faint" }, `TMDB id ${f.id}. Snapshot ${m.snapshot_date}.`));
 
   // Similar films
-  const sim = h("section", { class: "profile-sec", "aria-labelledby": "sim-h" },
+  const sim = h("section", { class: "profile-sec", "aria-labelledby": "sim-h", "aria-busy": "false" },
     h("h2", { class: "h3", id: "sim-h" }, C.similarHead));
   if (outside) sim.append(note(C.outsidePoolNote, { strong: `${C.outsidePool}.` }), h("p", { class: "small muted measure" }, C.poolRule));
   else sim.append(h("p", { class: "small muted measure" }, C.similarExplain), howLegend());
-  if (outside) { /* no list by design */ } else if (!res.neighbours || !res.neighbours.length) sim.append(note(C.noNeighbours));
-  else {
+  // The list has its own loading and error state, so a failure here leaves the record and the synopsis on the page.
+  const listBox = h("div", {});
+  async function loadList() {
+    sim.setAttribute("aria-busy", "true");
+    listState.textContent = C.loading;
+    listBox.replaceChildren(skeletonStrips(4));
+    try {
+      const { neighbours } = await film(f.id);
+      listState.textContent = neighbours ? `${neighbours.length} films` : "None";
+      showList(neighbours);
+    } catch (err) {
+      listState.textContent = C.detailsFailed;
+      listBox.replaceChildren(errorState(err, loadList));
+    }
+    sim.setAttribute("aria-busy", "false");
+  }
+  function showList(rows) {
+    if (!rows || !rows.length) { listBox.replaceChildren(note(C.noNeighbours)); return; }
+    let neighbours = rows;
     const list = h("ol", { class: "strips" });
-    const add = (from, to) => res.neighbours.slice(from, to).forEach((n) => list.append(neighbourRow(f, n)));
+    const add = (from, to) => neighbours.slice(from, to).forEach((n) => list.append(neighbourRow(f, n)));
     add(0, FIRST);
-    sim.append(list);
-    if (res.neighbours.length > FIRST) {
-      const more = h("button", { class: "btn btn-ghost", type: "button" }, C.showMore(res.neighbours.length - FIRST));
+    listBox.replaceChildren(list);
+    if (neighbours.length > FIRST) {
+      const more = h("button", { class: "btn btn-ghost", type: "button" }, C.showMore(neighbours.length - FIRST));
       // Rows after the first FIRST get their titles now (one label shard per row group; data.js NB_TITLED).
       more.addEventListener("click", () => {
         more.disabled = true;
-        titleNeighbours(res.neighbours).then((rows) => { res.neighbours = rows; add(FIRST, rows.length); more.parentNode.remove(); })
+        titleNeighbours(neighbours).then((titled) => {
+          neighbours = titled;
+          add(FIRST, titled.length);
+          more.parentNode.remove();
+          // The button is gone: keyboard focus goes to the first film it added.
+          const next = list.children[FIRST].querySelector(".strip-title a");
+          if (next) next.focus({ preventScroll: true });
+        })
           .catch((e) => { more.disabled = false; more.parentNode.after(errorState(e)); });
       });
-      sim.append(h("div", { class: "more-row" }, more));
+      listBox.append(h("div", { class: "more-row" }, more));
     }
   }
+  if (!outside) { sim.append(listBox); loadList(); }
 
   return h("div", {}, head,
     h("div", { class: "wrap profile-grid" },

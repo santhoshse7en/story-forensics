@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-22 by 00. Phase: **P2B licensing-independent engineering, in progress** (owner approval 2026-12-23) (plan and owner decisions:
+Last updated: 2026-12-24 by 00. Phase: **P2B licensing-independent engineering, in progress** (owner approval 2026-12-23) (plan and owner decisions:
 `docs/agents/reports/P2A-00-chief-orchestrator.md`). P1 proof slice is on `main`.
 
 ## P2A (owner approval 2026-12-22)
@@ -181,12 +181,20 @@ work. No commit or push until the visible-Chrome timer check (owner's Chrome, Cl
   open. Owner then approved pushing `main` to origin after that commit (includes 69a63b7). P2B files by name; SNAP's own files stay out (`SESSION_SPLIT.md`).
 - SNAP (from `SNAP-00-cleanup-2026-12-23.md`): owner accepted ADR 0005 Amendment 1. GitHub Pages disabled,
   `pages-test` branches and `data/synth/` removed (owner-approved).
+- **Fixes of 2026-12-24** (owner: "fix everything as much as possible"; `docs/agents/reports/P2B-00-fixes-2026-12-24.md`).
+  Committed to `main` with owner approval, not pushed. Film page shows record and synopsis before the list (title, emulated, n=3 median: 8,629 → 6,327 ms
+  phone, 1,343 → 997 ms laptop); the 10th similar film is unchanged, so 09's targets are still missed. Also fixed: film
+  facts shown under the wrong labels, search stuck after a worker crash, late pages replacing newer ones, compare
+  wording, keyboard focus, R3 and R4. Tests: web 1248, UI 22, new robust 21, infra 101, publish 89/89, export 27 (none
+  skipped, on builds e2059018 and 19a0f52a). 06 has not re-reviewed R3/R4; no independent UI review.
+- Repeat-search slowdown: likely cause is larger word shards (75 → 241 KB median per query, Measured). 160 shards instead of
+  80 gives 132 KB, but about 2,048 more files at full size, near the 10,000-file guard. **Owner decision; not changed.**
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.
 - P0 deliverables from 01, 02, 03, 06, 10 written; key numbers independently verified by 00.
   Consolidated report: `docs/agents/reports/P0-00-chief-orchestrator.md`.
-- No product code. Experiments only in `experiments/retrieval/p0/`. Nothing committed yet.
+- P0 had no product code (experiments only, `experiments/retrieval/p0/`). Later phases are recorded above.
 - Source DB untouched (read-only access only).
 
 ## Verified facts (00)

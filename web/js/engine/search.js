@@ -75,7 +75,9 @@ export async function bm25Progressive(store, q, { limit = 20, onTitles = () => {
   if (labels) {
     const got = new Map(); // row index -> label
     const labelFailed = [];
-    const ix = await store.kindIndex("labels");
+    // No labels index: no titles, but the ranked list stands. Every row is reported as failed.
+    const ix = await store.kindIndex("labels").catch(() => null);
+    if (!ix) return { ...head, labelFailed: rows.map((x) => x.id), rows: rows.map((x) => ({ ...x })) };
     // Shards in rank order of their first row, so the top rows are requested first.
     const byShard = new Map();
     rows.forEach((row, i) => {

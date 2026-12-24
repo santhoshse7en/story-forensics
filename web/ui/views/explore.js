@@ -10,6 +10,7 @@ const FEATURED = CASEBOOK.flatMap((c) => [c.a, c.b]);
 const letterFirst = (t) => /^\p{L}/u.test(String(t).replace(/^[^\p{L}\p{N}]+/u, ""));
 
 const PAGE = 48;
+const NO_LANG = "none"; // option value for films whose record has no language
 const collator = new Intl.Collator("en", { sensitivity: "base", ignorePunctuation: true, numeric: true });
 
 export default function explore() {
@@ -68,7 +69,7 @@ export default function explore() {
     for (const f of seenFilms.values()) { langs.set(f.l, (langs.get(f.l) || 0) + 1); if (f.y) decs.add(Math.floor(f.y / 10) * 10); }
     const keepL = langSel.value, keepD = decSel.value;
     langSel.replaceChildren(h("option", { value: "all" }, C.filters.all),
-      ...[...langs.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => h("option", { value: l }, `${langName(l)} (${n.toLocaleString("en")})`)));
+      ...[...langs.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => h("option", { value: l || NO_LANG }, `${langName(l)} (${n.toLocaleString("en")})`)));
     decSel.replaceChildren(h("option", { value: "all" }, C.filters.all), ...[...decs].sort((a, b) => b - a).map((d) => h("option", { value: d }, `${d}s`)));
     langSel.value = [...langSel.options].some((o) => o.value === keepL) ? keepL : "all";
     decSel.value = [...decSel.options].some((o) => o.value === keepD) ? keepD : "all";
@@ -77,7 +78,7 @@ export default function explore() {
   function apply() {
     hint.replaceChildren();
     const l = langSel.value, d = decSel.value, s = sortSel.value;
-    list = all.filter((f) => (l === "all" || f.l === l) && (d === "all" || (f.y && Math.floor(f.y / 10) * 10 === Number(d))));
+    list = all.filter((f) => (l === "all" || (f.l || NO_LANG) === l) && (d === "all" || (f.y && Math.floor(f.y / 10) * 10 === Number(d))));
     if (s === "featured") {
       const rank = (f) => { const i = FEATURED.indexOf(f.id); return i < 0 ? 999 : i; };
       list.sort((a, b) => (rank(a) - rank(b)) || ((b.y || 0) - (a.y || 0)));

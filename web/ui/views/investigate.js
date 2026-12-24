@@ -4,27 +4,29 @@ import { h, icon, clear, announce } from "../dom.js";
 import { C } from "../copy.js";
 import { keywordSearch, filmRecord, filmRow, warmWorker, langName, readHistory, saveHistory, clearHistory, manifest } from "../data.js";
 import { poster, filmMeta, note, stateBlock, errorState, skeletonStrips, statusLine, disclose, whenVisible } from "../components.js";
-import { tokenize, linedText, linkEvidence } from "../lining.js";
+import { tokenize, wordRanges, linedText, linkEvidence } from "../lining.js";
 import { modeConsole } from "./home.js";
 import { setQuery } from "../app.js";
 
 const SNIPPET = 420;
 
-function snippetAround(text, terms) {
-  if (!text) return "";
+// The part of a synopsis around its first matched index word (whole words, the tokenizer's rule: "art" is not in
+// "party"). An ellipsis marks each side where text was left out.
+export function snippetAround(synopsis, terms) {
+  if (!synopsis) return "";
+  const { text, words } = wordRanges(synopsis);
   if (text.length <= SNIPPET) return text;
-  const lower = text.toLowerCase();
-  let first = text.length;
-  for (const w of terms.keys()) { const i = lower.indexOf(w); if (i >= 0 && i < first) first = i; }
-  const start = Math.max(0, Math.min(first - 80, text.length - SNIPPET));
+  const hit = words.find((r) => terms.has(r.w));
+  const start = Math.max(0, Math.min((hit ? hit.start : 0) - 80, text.length - SNIPPET));
   const cut = text.slice(start, start + SNIPPET);
-  return `${start > 0 ? "…" : ""}${cut.replace(/^\S*\s/, start > 0 ? "" : "$&")}…`;
+  return `${start > 0 ? "…" : ""}${start > 0 ? cut.replace(/^\S*\s/, "") : cut}${start + SNIPPET < text.length ? "…" : ""}`;
 }
 
 export default function investigate({ params }) {
   const mode = params.get("mode") || "synopsis";
   const q = params.get("q") || "";
   let lastRun = null;
+  const opened = new Set(); // ids of the rows whose "Why this film is here" is open, for the current search
   let state = { rows: [], lang: "all", decade: "all", sort: "rank", terms: new Map(), res: null };
 
   const read = h("section", { class: "read-panel", "aria-labelledby": "read-h" });
@@ -65,6 +67,9 @@ export default function investigate({ params }) {
     read.append(h("p", { class: "small muted num" }, C.words(words.length)), list);
     if (words.some(isMiss)) read.append(h("p", { class: "tiny faint" }, "Struck words appear in no indexed synopsis of this build."));
     if (failed.length) read.append(h("p", { class: "tiny faint" }, `Not searched because of a network problem: ${failed.join(", ")}.`));
+    // Words typed since: neither struck nor numbered, so say that they were not looked up (06 R4).
+    const late = res ? words.filter((w) => !searched.has(w)) : [];
+    if (late.length) read.append(h("p", { class: "tiny faint" }, `Not in this search: ${late.join(", ")}. Search again to include ${late.length === 1 ? "it" : "them"}.`));
     read.append(note(C.dnaNotInBrowser));
   }
 
@@ -81,6 +86,7 @@ export default function investigate({ params }) {
   async function run({ mode: m, q: text }) {
     setQuery("/investigate", { mode: m, q: text });
     lastRun = { mode: m, q: text };
+    opened.clear();
     const token = (run.t = (run.t || 0) + 1);
     results.setAttribute("aria-busy", "true");
     ui.button.disabled = true;
@@ -109,7 +115,7 @@ export default function investigate({ params }) {
       if (token !== run.t) return;
       // Number the index words in query order, so a word carries the same number everywhere on the page.
       show(res);
-      announce(res.rows.length ? `${res.rows.length} films found.` : "No films found.");
+      if (el.isConnected) announce(res.rows.length ? `${res.rows.length} films found.` : "No films found.");
       // Fill in directors once the film shards are cached. Lazy rows (schema 2) get them with their record instead.
       if (!res.lazy) {
         Promise.all(res.rows.map((r) => filmRecord(r.id).then((f) => { r.d = f && f.d; }).catch(() => {})))
@@ -139,7 +145,31 @@ export default function investigate({ params }) {
     if (!to.labelled) for (const k of ["t", "y", "l", "p", "pool"]) if (from[k] !== undefined) to[k] = from[k];
   }
 
+  // Results are rendered again when titles arrive and when a filter changes. The control that has the focus is found
+  // again afterwards, by row and position in it, or by id / data-fk. Opened explanations are kept in `opened`.
+  const CONTROLS = "a, button, summary";
+  function keep(root) {
+    const at = document.activeElement;
+    const had = at && root.contains(at) ? at : null;
+    const li = had && had.closest("li.strip");
+    const before = li ? [...li.querySelectorAll(CONTROLS)] : [];
+    const key = had && !li ? (had.id ? `#${had.id}` : had.dataset.fk ? `[data-fk="${had.dataset.fk}"]` : null) : null;
+    return () => {
+      const row = li && results.querySelector(`li.strip[data-id="${li.dataset.id}"]`);
+      const now = row ? [...row.querySelectorAll(CONTROLS)] : [];
+      // A row that gained or lost a control (a "Try again" that worked): its title, not whatever sits there now.
+      const next = row ? (now.length === before.length ? now[before.indexOf(had)] : row.querySelector(".strip-title a")) : key ? results.querySelector(key) : null;
+      if (next) next.focus({ preventScroll: true });
+    };
+  }
+
   function renderResults() {
+    const restore = keep(results);
+    paintResults();
+    restore();
+  }
+
+  function paintResults() {
     const { res } = state;
     clear(results);
     if (!res) return;
@@ -172,7 +202,7 @@ export default function investigate({ params }) {
 
     const langChips = h("div", { class: "filter-chips", role: "group", "aria-label": C.filters.language },
       [["all", C.filters.all, res.rows.length], ...[...langs.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => [l, langName(l), n])]
-        .map(([v, label, n]) => h("button", { type: "button", class: "chip", "aria-pressed": String(state.lang === v),
+        .map(([v, label, n]) => h("button", { type: "button", class: "chip", "data-fk": `lang-${v}`, "aria-pressed": String(state.lang === v),
           onclick: () => { state.lang = v; renderResults(); } }, label, h("span", { class: "faint num" }, String(n)))));
     const decadeSel = h("select", { class: "select", id: "f-decade", onchange: (e) => { state.decade = e.target.value; renderResults(); } },
       h("option", { value: "all" }, C.filters.all),
@@ -242,7 +272,7 @@ export default function investigate({ params }) {
     const needsRecord = !!(state.res && state.res.lazy && !r.filled);
     const lazyRow = needsRecord && !r.labelled;
     const mine = new Map(r.matched.map((w) => [w, state.terms.get(w)]).filter(([, n]) => n).sort((a, b) => a[1] - b[1]));
-    const f = { id: r.id, t: lazyRow && r.fillError ? `Film ${r.id}` : r.t, y: r.y, l: r.l, d: r.d, p: lazyRow || r.p === null ? "" : r.p };
+    const f = { id: r.id, t: lazyRow ? `Film ${r.id}` : r.t, y: r.y, l: r.l, d: r.d, p: lazyRow || r.p === null ? "" : r.p };
     const title = lazyRow ? (r.fillError ? `Film ${r.id}` : C.rowLoading) : (r.t || `Film ${r.id}`);
     const li = h("li", { class: "strip", "data-id": r.id },
         h("span", { class: "strip-rank num", "aria-label": `Rank ${rank}` }, String(rank)),
@@ -261,6 +291,8 @@ export default function investigate({ params }) {
             h("span", { class: "field-label" }, C.matched),
             h("ul", { class: "ev-list" }, [...mine.entries()].map(([w, n]) => h("li", {},
               h("span", { class: "ev-key", "data-ev": n, "aria-hidden": "true" }, String(n)), h("span", { class: "ev-word" }, w))))),
+          !lazyRow && r.fillError
+            ? h("p", { class: "strip-meta" }, h("span", {}, C.detailsFailed, " "), h("button", { class: "btn btn-quiet btn-sm", type: "button", onclick: () => refill(r, li, rank) }, C.retry)) : null,
           r.x ? h("p", { class: "strip-snippet lined" }, linedText(snippetAround(r.x, mine), mine)) : null,
           disclose(C.whyHere,
             h("p", {}, C.whyBody(mine.size, state.terms.size)),
@@ -273,13 +305,16 @@ export default function investigate({ params }) {
     // Labels builds: the films record (snippet, director) is read once the row has its labels, so the films shard
     // (~100 KB) does not compete with the labels shards for the titles on a slow connection.
     const waitLabels = state.res && state.res.labels && !r.labelled && !Array.isArray(state.res.labelFailed);
+    const why = li.querySelector("details");
+    if (opened.has(r.id)) why.open = true;
+    why.addEventListener("toggle", () => { if (why.open) opened.add(r.id); else opened.delete(r.id); });
     if (needsRecord && !r.fillError && !waitLabels) whenVisible(li, () => refill(r, li, rank));
     return li;
   }
 
   function refill(r, li, rank) {
     const res = state.res;
-    fillRow(r).then(() => { if (state.res === res && li.isConnected) li.replaceWith(strip(r, rank)); });
+    fillRow(r).then(() => { if (state.res === res && li.isConnected) { const restore = keep(li); li.replaceWith(strip(r, rank)); restore(); } });
   }
 
   const sample = h("p", { class: "tiny faint" });

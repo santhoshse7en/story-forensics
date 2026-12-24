@@ -170,7 +170,6 @@ h1:focus { outline: none; }
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--s-4) var(--s-5); margin: 0; }
 .facts dt { font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ivory-3); }
 .facts dd { margin: var(--s-1) 0 0; color: var(--ivory); }
-.facts > dt:nth-of-type(n) { grid-row: auto; }
 .profile-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .profile-grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(16rem, 4fr); gap: var(--s-7); padding-top: var(--s-7); align-items: start; }
 .profile-main { display: grid; gap: var(--s-8); min-width: 0; }
@@ -191,10 +190,6 @@ h1:focus { outline: none; }
   .profile-title { font-size: var(--fs-46); }
   .facts { grid-template-columns: 1fr 1fr; }
 }
-
-/* Facts list as definition pairs */
-.facts { grid-auto-flow: row; }
-.facts dt, .facts dd { display: block; }
 
 /* ---------- Story DNA strand ---------- */
 .strand { display: grid; gap: 0; border-top: 1px solid var(--rule); }

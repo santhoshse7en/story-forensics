@@ -14,8 +14,10 @@ import { withCards, withLabels } from "./search.js";
 // Not earlier: the shard would then share the connection with the record and slow every page outside the pool.
 // titleLimit: title only the first n neighbour rows (label kinds; rows after it have no t key until
 // titleNeighbourRows fills them). Cards (schema 1, 2.8) are one file, so every row is titled there.
+// onRecord({id, film, card: null, genres, pool}): called once the film's record is read, before its neighbour list
+// (not called when the film has no record). The page can show the film while the list is still loading.
 // Returns {id, film, card, genres, neighbours, pool}; pool is true / false, or null when the film is not published.
-export async function filmPage(store, id, { titleLimit = Infinity } = {}) {
+export async function filmPage(store, id, { titleLimit = Infinity, onRecord = null } = {}) {
   const all = store.cardsCoverAll();
   const nbEarly = all ? store.neighbours(id) : null;
   const kind = store.neighbourTitleKind();
@@ -30,12 +32,13 @@ export async function filmPage(store, id, { titleLimit = Infinity } = {}) {
   filmP.then((f) => store.inPool(f)).then((yes) => { if (!yes) cancel(); }).catch(cancel);
   const [film, genres, fix] = await Promise.all([filmP, store.genres(), store.kindIndex("films")]);
   const pool = film ? isPoolRecord(film, fix) : null;
+  const g = film && Array.isArray(film.g) ? film.g.map((x) => genres.names[x] || `genre ${x}`) : [];
+  if (film && onRecord) onRecord({ id, film, card: null, genres: g, pool });
   let nb = null;
   if (nbEarly) nb = await nbEarly;
   else if (pool) nb = await store.neighbours(id);
   let card = null;
   if (!film && all) card = await store.card(id);
-  const g = film && Array.isArray(film.g) ? film.g.map((x) => genres.names[x] || `genre ${x}`) : [];
   let neighbours = null;
   if (nb) {
     const n = kind === "cards" ? nb.length : Math.max(0, Math.min(nb.length, titleLimit));

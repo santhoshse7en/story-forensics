@@ -14,7 +14,7 @@ export const films = Array.from({ length: 200 }, (_, i) => {
     p: null, tr: "dense", x: `Synopsis of film ${id}.` };
 });
 const NEIGHBOURS = { 1000: [1001, 1002, 1003], 1008: [1013, 1003], 1016: [1014, 1001] };
-const POSTINGS = { shark: [1001, 1006], beach: [1001] };
+const POSTINGS = { shark: [1001, 1006], beach: [1001], harbour: [1007], lantern: [1012], anchor: [1021] };
 
 export function build() {
   const files = new Map();
