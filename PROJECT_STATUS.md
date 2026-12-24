@@ -205,6 +205,14 @@ work. No commit or push until the visible-Chrome timer check (owner's Chrome, Cl
   Check on 46db4c9 (emulated, HTTP/1.1, medians): normal 1,061 ms (phone 2,000 met; laptop 1,000 missed); slow title 5,570 of
   6,000, 10th film 6,963 of 7,500, picked in the site 3,646 of 4,500. Open: 12 of the first 20 slow loads showed the title at about
   6.7 s, not reproduced in 108 later loads, cause unknown; real phone check.
+- **`sfb-v1` benchmark started** (owner request, 2026-12-24; `docs/qa/SFB_V1_SUPPLY.md`, scripts in `benchmarks/sfb_v1/`).
+  Candidates only, none validated: 948 remake pairs for test (needs 300), 493 Indian cross-language (needs 60; Wikidata alone gave 32,
+  the rest come from Wikipedia remake categories). Missing: hard negatives (need the full-pool Qwen3 run, about 81 min, approved below),
+  about 9 Indian influence cases, native-speaker queries. Next: 01 validates in hash order.
+- **Full-pool Qwen3 run approved by the owner (2026-12-24)**, snapshot 2026-12-22, local only; not the 1.22 M export. Corpus slice
+  `data/corpus/pool-2026-12-22/` built (`pipelines/corpus/p2b/build_pool.py`; 280,123 pool films, text equal to 03's extract). Pre-flight
+  passed; backup `data/cache/embed-backup-10eadc5018d5-20261224`. `experiments/retrieval/p2b/run_full_pool.py` waits for mains power,
+  runs the pilot (stops below 40 films/s), then the full run. **Not finished**; logs in `data/runs/embed-pool-2026-12-22*.log`.
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.
@@ -347,7 +355,7 @@ Earlier plan (kept for history):
 Owner review of P1, then the P1 proof slice (5,000-film export + minimal page + private test deploy), then P2.
 
 ## Owner decisions needed
-1. Full-pool Qwen3 embedding run (~96 min) now, or after P1 sign-off?
+1. ~~Full-pool Qwen3 embedding run~~ Approved 2026-12-24.
 2. Download one Qwen3 ONNX file (~567 MB) to measure browser speed and vector agreement?
 3. 60,275 films with missing runtime (3,033 Indian-language): keep excluded or add back?
 4. Data repo for deploys: private data repo (10's default) or other?
