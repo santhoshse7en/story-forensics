@@ -56,18 +56,18 @@ It reports evidence. It never says a film was copied, and it never claims to pro
 All the heavy work happens once, offline, on a laptop. The website is only files.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph L["Offline, on my laptop"]
-    A[("TMDB snapshot<br>read-only")] --> B["Clean film list"]
+    A[("TMDB snapshot, read-only")] --> B["Clean film list"]
     B --> C["Qwen3 vectors"]
     B --> D["Keyword index"]
-    C --> E["50 similar films<br>per title"]
+    C --> E["50 similar films per title"]
     D --> E
-    D --> F["Small compressed files<br>checked before use"]
+    D --> F["Small compressed files, checked before use"]
     E --> F
   end
   subgraph W["In your browser"]
-    G["Plain JavaScript"] --> H["Search, compare, explore"]
+    G["Search, compare and explore in plain JavaScript"]
   end
   F -->|"static hosting"| G
 ```
