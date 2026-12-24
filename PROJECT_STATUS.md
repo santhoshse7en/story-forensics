@@ -195,11 +195,16 @@ work. No commit or push until the visible-Chrome timer check (owner's Chrome, Cl
   `2026-12-15-dcdc0e83-s50000` (57/57), `2026-12-15-d30e7222-s5000` (46/46); same data files as the dirty build that was
   timed. check_site 0 errors, 0 warnings; web 1248, UI 22, robust 21, export 27 (none skipped), infra 101, publish 89/89.
 - **Film page list speed** (owner request, 2026-12-24; `docs/agents/reports/P2B-00-film-page-speed-2026-12-24.md`). Committed
-  locally, not pushed. `web/ui/early.js` requests a film page's data beside the page code; reader only, no data change. 10th similar
+  and pushed (46db4c9). `web/ui/early.js` requests a film page's data beside the page code; reader only, no data change. 10th similar
   film, emulated median: phone 8,592 → 6,933 ms (HTTP/1.1), 6,822 → 5,916 (HTTP/2); laptop 1,328 → 1,107 and 1,058 → 898.
   The laptop target (1 s) is met over HTTP/2 only; the phone target (2 s) is not reachable cold (3.45 s of download). Cost: home
   first paint about 0.3 s later on phone HTTP/1.1, same time to usable. Tests all pass. Open for the owner: a top-10 file with
   titles (needs a data-format change and about 512 more files, over the 10,000-file guard), or a new phone target.
+- **Film page targets** (owner-approved, 2026-12-24; `P1_ACCEPTANCE_CRITERIA.md` §2.6): 2 s phone target kept for the normal
+  network (10 Mbit/s, 80 ms), slow-network limits added. The phone had been judged on the slow profile only. No top-10 file for now.
+  Check on 46db4c9 (emulated, HTTP/1.1, medians): normal 1,061 ms (phone 2,000 met; laptop 1,000 missed); slow title 5,570 of
+  6,000, 10th film 6,963 of 7,500, picked in the site 3,646 of 4,500. Open: 12 of the first 20 slow loads showed the title at about
+  6.7 s, not reproduced in 108 later loads, cause unknown; real phone check.
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.

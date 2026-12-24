@@ -253,7 +253,7 @@ Reference devices and network (targets; the exact machines are an owner question
 | Typical session (search + 3 comparisons) | ≤ 15 MB transferred (10's ceiling) |
 | Time to usable search box, cold | laptop ≤ 2.5 s, phone ≤ 5 s (p50); p95 ≤ 2× p50 |
 | Time to first result, title search from a catalogue film | laptop ≤ 1.0 s cold / 0.2 s warm; phone ≤ 2.0 s cold / 0.5 s warm (p50) |
-| Neighbour list for a selected film | laptop ≤ 1.0 s cold; phone ≤ 2.0 s cold (one shard fetch) |
+| Film page, cold (median) | See "Film page targets" below (owner, 2026-12-24; replaces "Neighbour list for a selected film") |
 | Free-text lexical query (p95) | laptop ≤ 2.5 s cold / 0.3 s warm; phone ≤ 4 s cold / 0.8 s warm. 03 measured the fetch per query at 37-493 KB median depending on shard count (`bm25_fullpool.json`), so cold time is network-bound |
 | Comparison view (Story DNA + evidence) for a precomputed pair | laptop ≤ 1.5 s cold; phone ≤ 3 s |
 | Peak JS heap | laptop ≤ 300 MB, phone ≤ 150 MB |
@@ -262,6 +262,23 @@ Reference devices and network (targets; the exact machines are an owner question
 | Offline repeat visit | With the service worker, a repeat visit for an already-viewed film makes 0 data requests except `manifest.json` |
 | Third-party requests | Only `https://image.tmdb.org` for posters (owner request, 00, 2026-12-22; was 0, 10 §9). Any other host fails. Poster load failures (e.g. a blocking proxy) are not a failure; the placeholder must show. e2e network log checks every request host |
 | Data-gap messaging | Films outside the pool or with short overviews show "insufficient evidence", never a comparison (04 rule 6) |
+
+**Film page targets** (owner-approved, 2026-12-24). Median of ≥ 20 runs, nothing cached, a film inside the pool. "Similar
+film" = the 10th row of the list, with its title.
+
+| Network | Clock starts | Measure | Target |
+|---|---|---|---|
+| Normal (the profile above), phone | film link opened | 10th similar film | ≤ 2.0 s (unchanged) |
+| Normal, laptop | film link opened | 10th similar film | ≤ 1.0 s (unchanged) |
+| Slow, phone | film link opened | title and synopsis | ≤ 6.0 s |
+| Slow, phone | film link opened | 10th similar film | ≤ 7.5 s |
+| Slow, phone | film picked inside the site, home page loaded | 10th similar film | ≤ 4.5 s |
+
+- **Slow network** = `slow4g` in `tests/e2e/`: 1.44 Mbit/s down, 562.5 ms delay. Until this change the phone target was
+  judged on this profile, although it was written for the normal one.
+- The slow limits are about 8 % above what was measured when they were set. They guard against regressions; they do not
+  say that 7.5 s is a good experience.
+- Emulation can only give "met in emulation". The phone targets are met when a real mid-range Android phone meets them.
 
 ### 2.7 Build reproducibility (gates P2, P3, P4)
 
