@@ -191,7 +191,9 @@ work. No commit or push until the visible-Chrome timer check (owner's Chrome, Cl
   80 gives 132 KB. **Owner chose 160 (2026-12-24)**; full scale is 4,096. Builds `2026-12-22-9d5af1af-s50000-dirty` and
   `2026-12-15-ad8e2afb-s50000-dirty`, 57/57 each. Phone emulation, list median: first search 1,964 → 1,362 ms, later
   searches 1,415 → 1,204 ms (n = 15 / 19). Full size ≈ 9,900 files with `web/` (Estimate), about 100 under the guard.
-  Pending: clean rebuild after commit.
+  Committed and pushed (22ebafe). **Clean rebuild** from it (Measured): `2026-12-22-215ee1bb-s50000` and
+  `2026-12-15-dcdc0e83-s50000` (57/57), `2026-12-15-d30e7222-s5000` (46/46); same data files as the dirty build that was
+  timed. check_site 0 errors, 0 warnings; web 1248, UI 22, robust 21, export 27 (none skipped), infra 101, publish 89/89.
 
 ## Current state
 - Organisation: 11 agents defined (`.agents/roles/`, `.claude/agents/`), ownership and ADR 0001 in place.
